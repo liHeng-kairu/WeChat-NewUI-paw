@@ -1853,7 +1853,7 @@ final class ChatGlassHook {
             panelVisibleSeen.put(panel, Boolean.FALSE);
             return false;
         }
-        float radius = Ui.dp(activity, 26f);
+        float radius = Ui.dp(activity, 20f);
         // The panel is its own floating card: a 6dp gap above it separates it
         // from the input row. Sides stay flush with the footer margins.
         float gap = Ui.dp(activity, 6f);
