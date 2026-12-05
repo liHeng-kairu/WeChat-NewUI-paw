@@ -14,7 +14,7 @@
 - Store release tag：`4-1.2.1`（Xposed-Modules-Repo 的 bot 会把 `v.x.y` 自动规范成 `<versionCode>-x.y`）
 - 备份仓 `C:\git\wechat_chat_ui` HEAD `ece57ae`，工作树干净；三个仓库都有 v1.2.1
 
-## 0.2 两条硬规则（用户明确要求，任何对话 / 模型都不得绕过）
+## 0.2 三条硬规则（用户明确要求，任何对话 / 模型都不得绕过）
 
 1. **每次编译成功后必须提交到 `C:\git\wechat_chat_ui` 备份**（`publish.ps1`：镜像源码 + commit + 快照）。
    Gradle 的 `assembleRelease` 与 `build.ps1` 已自动调用 `publish.ps1`；如果用了其它方式编译（或只跑了部分任务），必须手动补跑
@@ -23,6 +23,13 @@
    改方法语义（`setResult` / `invokeOriginalMethod`）、hook 全局或系统类、`hookAllMethods`、触碰消息 / 账号 / DB / 网络 / 支付。
    提方案时必须写清四件事：**目标类与方法 → 为什么必须 hook → 不用 hook 的替代方案 → 封号风险评估**，等用户同意后再写代码。
    只读 UI 属性、纯本地绘制、在**已有** hook 内加分支不算新增 hook，可以自行实施，但要在回复里说明改了哪里、为什么安全。
+3. **找实际对象，不找名字**。类名 / 资源 id / 混淆字段名只能作为**进入对象图的入口**（如 hook 的类名、`findViewById` 的 id），
+   拿到对象之后，一律用对象关系与框架 API 推进：`getAdapter()` / `getItem()` / `performItemClick()` / `getChildAt()` /
+   `instanceof` / 结构校验（尺寸、层级、可见性、字段类型），**不得**再用字符串匹配、硬编码 id 或文本内容去判断行为。
+   具体禁止：新增 `className.contains("...")` 式的行为分支、新增魔数 id（`0x7f0a....`）、按标题文字判断当前页面、
+   按 JADX 字段名反射（运行时会改名）。已有代码允许保留，按「改到哪、顺手改哪」逐步替换，不要求一次性重写。
+   理由见 `微信聊天页MD化-坑与方案.md`：微信的 item 是运行时 `new`/`addView` 拼出来的，`getIdentifier` 会返回错的 id，
+   同一消息类型有多套渲染器，名字在升级后必变。
 
 ## 0.3 环境与设备注意
 
