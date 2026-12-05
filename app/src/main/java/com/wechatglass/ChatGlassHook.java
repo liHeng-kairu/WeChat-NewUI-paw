@@ -1863,6 +1863,7 @@ final class ChatGlassHook {
         if (com.wechatglass.liquid.LiquidPanelFactory.isPanelGlass(bg)) {
             com.wechatglass.liquid.LiquidPanelFactory.setPanelRadii(bg, radius, radius);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(bg, gap, side);
+            com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(bg, list);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
             return true;
@@ -1874,6 +1875,7 @@ final class ChatGlassHook {
             return false;
         }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(glass, gap, side);
+        com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(glass, list);
         panel.setBackground(glass);
         android.util.Log.i(TAG, "panel glass set on " + panel.getClass().getSimpleName()
                 + "@" + Integer.toHexString(System.identityHashCode(panel))

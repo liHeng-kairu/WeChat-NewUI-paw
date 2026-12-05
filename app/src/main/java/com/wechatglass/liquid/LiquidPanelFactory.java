@@ -85,6 +85,13 @@ public final class LiquidPanelFactory {
         }
     }
 
+    /** The live message list that the panel glass should refract. */
+    public static void setPanelContent(android.graphics.drawable.Drawable d, View content) {
+        if (d instanceof PanelGlassDrawable) {
+            ((PanelGlassDrawable) d).setContentView(content);
+        }
+    }
+
     public static void setPanelTheme(android.graphics.drawable.Drawable d, boolean night) {
         if (d instanceof PanelGlassDrawable) {
             ((PanelGlassDrawable) d).setTheme(night);

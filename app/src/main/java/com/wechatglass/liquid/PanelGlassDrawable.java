@@ -54,6 +54,13 @@ public final class PanelGlassDrawable extends Drawable {
 
     private final View target;
     private final ViewGroup backdrop;
+    /**
+     * Live message list, drawn on top of the backdrop capture. The chat page
+     * paints the wallpaper above the list in its own z-order, so a plain
+     * backdrop capture can contain the wallpaper only; layering the list in
+     * explicitly makes the panel refract the messages that sit behind it.
+     */
+    private View contentView;
     private final float density;
     private final int pad;
 
@@ -308,11 +315,9 @@ public final class PanelGlassDrawable extends Drawable {
     private int drawsLogged;
     private long lastTune;
     private float tuneBlur = BLUR_DP;
-    // A light wash (20%, same as the input capsule's dye) is what makes the
-    // panel read as glass instead of "the wallpaper, unblurred". With no wash
-    // the blur is invisible over a flat chat wallpaper. Tuned down from 40%
-    // (which looked like a white film); debug.wxglass.panel.wash overrides it.
-    private int tuneWash = 51;
+    // No white film: the panel is pure glass — blur, saturation, rim and the
+    // live messages behind it. debug.wxglass.panel.wash can raise it on device.
+    private int tuneWash = 0;
 
     /**
      * Live tuning from `adb shell setprop`, so the glass can be dialled in on
@@ -376,6 +381,41 @@ public final class PanelGlassDrawable extends Drawable {
     }
 
     /**
+     * The message list painted behind the panel. Kept as an object (not a class
+     * name): whatever view the chat page uses to render messages is passed in.
+     */
+    void setContentView(View view) {
+        if (contentView == view) {
+            return;
+        }
+        contentView = view;
+        captured = false;
+        invalidateSelf();
+    }
+
+    /** Draws the live message list into the capture, above the backdrop fill. */
+    private void drawContent(RecordingCanvas rc, int nw, int nh, int capLeft, int capTop) {
+        View v = contentView;
+        if (v == null || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            return;
+        }
+        int[] vl = new int[2];
+        v.getLocationOnScreen(vl);
+        float dx = vl[0] - (capLeft - pad);
+        float dy = vl[1] - (capTop - pad);
+        int save = rc.save();
+        rc.clipRect(0, 0, nw, nh);
+        rc.translate(dx, dy);
+        try {
+            v.draw(rc);
+        } catch (Throwable ignored) {
+            // A list that refuses to redraw simply stays out of the capture.
+        } finally {
+            rc.restoreToCount(save);
+        }
+    }
+
+    /**
      * Records the wallpaper right under the panel.
      *
      * <p>The panel's own screen position cannot be used for this. WeChat slides
@@ -414,6 +454,7 @@ public final class PanelGlassDrawable extends Drawable {
                 // different photo than the page above it.
                 Backdrop.captureWallpaper = false;
                 Backdrop.draw(rc, backdrop, night, capLeft - pad, capTop - pad, nw, nh);
+                drawContent(rc, nw, nh, capLeft, capTop);
             } finally {
                 Backdrop.captureWallpaper = wallpaper;
                 node.endRecording();
