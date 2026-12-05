@@ -74,6 +74,14 @@ public final class PanelGlassDrawable extends Drawable {
     private boolean night;
     private float topRadius;
     private float bottomRadius;
+    /**
+     * The glass card is painted inset inside the panel's bounds, so an open
+     * panel reads as its own floating card instead of the bottom half of the
+     * input row's card. Content still fills the view; only the material shrinks.
+     */
+    private float insetTop;
+    private float insetSide;
+    private final Rect glassBounds = new Rect();
 
     private final Path clip = new Path();
     private final Path rimPath = new Path();
@@ -156,21 +164,51 @@ public final class PanelGlassDrawable extends Drawable {
         topRadius = top;
         bottomRadius = bottom;
         chain = null;
-        Rect b = getBounds();
+        Rect b = glassRect(glassBounds);
         buildPaths(b.width(), b.height());
         captured = false;
         invalidateSelf();
     }
 
+    /**
+     * Insets the painted glass inside the view: {@code top} is the gap that
+     * separates the panel from the input row, {@code side} keeps it off the
+     * screen edges. Only the material moves; layout is never touched.
+     */
+    void setInsets(float top, float side) {
+        if (insetTop == top && insetSide == side) {
+            return;
+        }
+        insetTop = top;
+        insetSide = side;
+        chain = null;
+        Rect b = glassRect(glassBounds);
+        buildPaths(b.width(), b.height());
+        captured = false;
+        invalidateSelf();
+    }
+
+    /** Bounds the glass is actually painted in, after the visual insets. */
+    private Rect glassRect(Rect out) {
+        Rect b = getBounds();
+        int left = b.left + Math.round(insetSide);
+        int right = Math.max(left, b.right - Math.round(insetSide));
+        int top = b.top + Math.round(insetTop);
+        int bottom = Math.max(top, b.bottom);
+        out.set(left, top, right, bottom);
+        return out;
+    }
+
     @Override
     protected void onBoundsChange(Rect bounds) {
-        buildPaths(bounds.width(), bounds.height());
+        Rect b = glassRect(glassBounds);
+        buildPaths(b.width(), b.height());
         captured = false;
     }
 
     /** Clip and rim live in bounds space; rebuilt only when those change. */
     private void buildPaths(int w, int h) {
-        Rect b = getBounds();
+        Rect b = glassRect(glassBounds);
         radii[0] = topRadius;
         radii[1] = topRadius;
         radii[2] = topRadius;
@@ -196,7 +234,7 @@ public final class PanelGlassDrawable extends Drawable {
     @Override
     public void draw(Canvas canvas) {
         lastDrawAt = android.os.SystemClock.uptimeMillis();
-        Rect b = getBounds();
+        Rect b = glassRect(glassBounds);
         int w = b.width();
         int h = b.height();
         if (w <= 0 || h <= 0) {

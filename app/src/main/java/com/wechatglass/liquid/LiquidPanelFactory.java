@@ -77,6 +77,14 @@ public final class LiquidPanelFactory {
         }
     }
 
+    /** Insets the panel's painted glass, leaving a gap to the input row. */
+    public static void setPanelInsets(android.graphics.drawable.Drawable d,
+                                      float topInset, float sideInset) {
+        if (d instanceof PanelGlassDrawable) {
+            ((PanelGlassDrawable) d).setInsets(topInset, sideInset);
+        }
+    }
+
     public static void setPanelTheme(android.graphics.drawable.Drawable d, boolean night) {
         if (d instanceof PanelGlassDrawable) {
             ((PanelGlassDrawable) d).setTheme(night);

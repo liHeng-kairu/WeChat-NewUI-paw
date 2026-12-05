@@ -1514,9 +1514,7 @@ final class ChatGlassHook {
         // isShown() reports false for this panel even while it is painted (the
         // footer sits at a layout position off the bottom of the window and is
         // slid into view), so visibility has to be judged by flags and size.
-        boolean emojiOpen = isLaidOutVisible(smileyPanel);
         boolean plusOpen = isLaidOutVisible(resolveFooterPanel());
-        boolean anyPanelOpen = emojiOpen || plusOpen;
         if (footer.getBackground() instanceof GlassBarDrawable) {
             GlassBarDrawable glass = (GlassBarDrawable) footer.getBackground();
             if (footerHeight > 0 && lastVisibleFooterHeight > 0) {
@@ -1528,11 +1526,11 @@ final class ChatGlassHook {
                 clearLargePanelBackgrounds(footerPanel, 0);
             }
         }
-        // One card: the input row squares its bottom off against the panel.
+        // The input row stays a full capsule even while a panel is open: the
+        // panel is a separate card now, not the bottom half of this one.
         if (inputRow != null && inputRow.getBackground() instanceof GlassFooterDrawable) {
             float r = inputRow.getHeight() / 2f;
-            ((GlassFooterDrawable) inputRow.getBackground())
-                    .setRadii(r, anyPanelOpen ? 0f : r);
+            ((GlassFooterDrawable) inputRow.getBackground()).setRadii(r, r);
         }
 
         applyListPadding(lastVisibleFooterHeight > 0 ? lastVisibleFooterHeight : footerHeight);
@@ -1856,20 +1854,26 @@ final class ChatGlassHook {
             return false;
         }
         float radius = Ui.dp(activity, 26f);
+        // The panel is its own floating card: a 6dp gap above it separates it
+        // from the input row, and 10dp off each side keeps it off the edges.
+        float gap = Ui.dp(activity, 6f);
+        float side = Ui.dp(activity, 10f);
         boolean night = Ui.isNight(activity);
         android.graphics.drawable.Drawable bg = panel.getBackground();
         if (com.wechatglass.liquid.LiquidPanelFactory.isPanelGlass(bg)) {
-            com.wechatglass.liquid.LiquidPanelFactory.setPanelRadii(bg, 0f, radius);
+            com.wechatglass.liquid.LiquidPanelFactory.setPanelRadii(bg, radius, radius);
+            com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(bg, gap, side);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
             return true;
         }
         android.graphics.drawable.Drawable glass =
                 com.wechatglass.liquid.LiquidPanelFactory.createPanelGlass(
-                        panel, chatContentGroup, night, 0f, radius);
+                        panel, chatContentGroup, night, radius, radius);
         if (glass == null) {
             return false;
         }
+        com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(glass, gap, side);
         panel.setBackground(glass);
         android.util.Log.i(TAG, "panel glass set on " + panel.getClass().getSimpleName()
                 + "@" + Integer.toHexString(System.identityHashCode(panel))
@@ -1976,7 +1980,7 @@ final class ChatGlassHook {
         watchPanel(panel);
         ensurePanelGlass(panel);
         if (footer.getBackground() instanceof GlassBarDrawable) {
-            ((GlassBarDrawable) footer.getBackground()).setRadii(radius, 0f);
+            ((GlassBarDrawable) footer.getBackground()).setRadii(radius, radius);
         }
         clearEmojiBackgrounds(panel, 0);
         View tabBar = Ui.findByClassContains(panel, "RecyclerView");
