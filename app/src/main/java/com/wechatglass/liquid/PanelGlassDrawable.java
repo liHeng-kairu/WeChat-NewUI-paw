@@ -315,9 +315,9 @@ public final class PanelGlassDrawable extends Drawable {
     private int drawsLogged;
     private long lastTune;
     private float tuneBlur = BLUR_DP;
-    // No white film: the panel is pure glass — blur, saturation, rim and the
-    // live messages behind it. debug.wxglass.panel.wash can raise it on device.
-    private int tuneWash = 0;
+    // Same dye as the input capsule: 0x33FFFFFF light / 0x33000000 dark.
+    // debug.wxglass.panel.wash overrides the alpha on device.
+    private int tuneWash = 51;
 
     /**
      * Live tuning from `adb shell setprop`, so the glass can be dialled in on
@@ -348,7 +348,8 @@ public final class PanelGlassDrawable extends Drawable {
     }
 
     private void applyWashColor() {
-        int rgb = night ? 0x2C2C2E : 0xF2F2F7;
+        // Exactly the input capsule's dye: 20% white in light, 20% black in dark.
+        int rgb = night ? 0x000000 : 0xFFFFFF;
         wash.setColor((tuneWash << 24) | rgb);
     }
 
@@ -438,11 +439,16 @@ public final class PanelGlassDrawable extends Drawable {
         int bw = backdrop.getWidth();
         int bh = backdrop.getHeight();
         int capLeft = bl[0] + Math.max(0, (bw - w) / 2);
-        int capTop = bl[1] + Math.max(0, bh - h);
+        // Capture the whole view, including the 6dp gap that the glass card is
+        // inset by. Bottom-aligning only the glass height left the sampled
+        // content shifted down by that gap; extending the capture and letting
+        // the card use the lower part keeps it pixel-aligned with the chat.
+        int gapPx = Math.round(insetTop);
+        int capTop = bl[1] + Math.max(0, bh - h - gapPx);
 
         int nw = w + pad * 2;
-        int nh = h + pad * 2;
-        boolean stale = !captured || capturedW != w || capturedH != h
+        int nh = h + gapPx + pad * 2;
+        boolean stale = !captured || capturedW != w || capturedH != h + gapPx
                 || capturedAt[0] != capLeft || capturedAt[1] != capTop;
         if (stale) {
             node.setPosition(0, 0, nw, nh);
@@ -462,7 +468,7 @@ public final class PanelGlassDrawable extends Drawable {
             capturedAt[0] = capLeft;
             capturedAt[1] = capTop;
             capturedW = w;
-            capturedH = h;
+            capturedH = h + gapPx;
             captured = true;
             LiquidGlassModule.logPanelCapture(nw, nh, capLeft, capTop);
         }
@@ -478,7 +484,7 @@ public final class PanelGlassDrawable extends Drawable {
                 float effRefraction = Math.min(REFRACTION_DP * density,
                         Math.min(w, h) * 0.45f);
                 lens.setFloatUniform("size", w, h);
-                lens.setFloatUniform("offset", -pad, -pad);
+                lens.setFloatUniform("offset", -pad, -pad - gapPx);
                 lens.setFloatUniform("cornerRadii", topRadius, topRadius,
                         bottomRadius, bottomRadius);
                 lens.setFloatUniform("refractionHeight", effRefraction);
