@@ -1515,6 +1515,9 @@ final class ChatGlassHook {
         // footer sits at a layout position off the bottom of the window and is
         // slid into view), so visibility has to be judged by flags and size.
         boolean plusOpen = isLaidOutVisible(resolveFooterPanel());
+        if (plusOpen || isLaidOutVisible(smileyPanel)) {
+            dumpChatLayout(plusOpen ? resolveFooterPanel() : smileyPanel);
+        }
         if (footer.getBackground() instanceof GlassBarDrawable) {
             GlassBarDrawable glass = (GlassBarDrawable) footer.getBackground();
             if (footerHeight > 0 && lastVisibleFooterHeight > 0) {
@@ -1540,6 +1543,55 @@ final class ChatGlassHook {
         styleFooterPanel();
         ensureNavFiller();
         debugDumpIfRequested(smileyPanel);
+    }
+
+    private long lastLayoutDump;
+
+    /**
+     * One layout line while a panel is open: where the message list, the footer
+     * and the panel really are, in screen pixels. Used to size the glass capture
+     * without guessing.
+     */
+    private void dumpChatLayout(View panel) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastLayoutDump < 1500L) {
+            return;
+        }
+        lastLayoutDump = now;
+        StringBuilder sb = new StringBuilder("LAYOUT screen=")
+                .append(decor == null ? 0 : decor.getHeight())
+                .append(" visibleFooter=").append(lastVisibleFooterHeight)
+                .append(" origBottomMargin=").append(footerOriginalBottomMargin);
+        appendLayout(sb, "root", chatRoot);
+        appendLayout(sb, "content", contentFrame);
+        appendLayout(sb, "scroll", scrollLayout);
+        appendLayout(sb, "chatContent", chatContentGroup);
+        appendLayout(sb, "list", list);
+        appendLayout(sb, "footer", footer);
+        appendLayout(sb, "panel", panel);
+        Log.i(TAG, sb.toString());
+    }
+
+    private static void appendLayout(StringBuilder sb, String name, View v) {
+        sb.append(' ').append(name).append('=');
+        if (v == null) {
+            sb.append("null");
+            return;
+        }
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        sb.append(v.getClass().getSimpleName())
+                .append(' ').append(v.getWidth()).append('x').append(v.getHeight())
+                .append(" @").append(loc[0]).append(',').append(loc[1])
+                .append(" ty=").append(Math.round(v.getTranslationY()))
+                .append(" pad=").append(v.getPaddingTop()).append('/').append(v.getPaddingBottom())
+                .append(" vis=").append(v.getVisibility())
+                .append(" a=").append(v.getAlpha());
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) lp;
+            sb.append(" m=").append(m.topMargin).append('/').append(m.bottomMargin);
+        }
     }
 
     /** Periodic tree dump while debug.wxglass.panel.log=1; 1 per 2s. */
