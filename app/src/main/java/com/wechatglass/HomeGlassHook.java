@@ -323,22 +323,7 @@ final class HomeGlassHook {
      * with it; put it back on the new instance instead of staying native.
      */
     private void keepNativeBarHidden() {
-        if (actionBar != null) {
-            if (actionBar.getVisibility() != View.GONE) {
-                actionBar.setVisibility(View.GONE);
-            }
-            if (actionBar.getAlpha() != 0f) {
-                actionBar.setAlpha(0f);
-            }
-        }
-        if (toolbar != null) {
-            if (toolbar.getVisibility() != View.GONE) {
-                toolbar.setVisibility(View.GONE);
-            }
-            if (toolbar.getAlpha() != 0f) {
-                toolbar.setAlpha(0f);
-            }
-        }
+        suppressNativeBars(decor);
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             overlay.bringToFront();
         }
@@ -421,28 +406,71 @@ final class HomeGlassHook {
      * every tick: re-resolve the bar when the old instance detached, then force
      * it gone before it can paint.
      */
+    private static final int BAR_GUARD_TAG_KEY = 0x7F0A7778;
+
+    private final View.OnLayoutChangeListener barGuardListener = new View.OnLayoutChangeListener() {
+        @Override
+        public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                   int oldLeft, int oldTop, int oldRight, int oldBottom) {
+            if (v.getVisibility() != View.GONE) {
+                v.setVisibility(View.GONE);
+            }
+            if (v.getAlpha() != 0f) {
+                v.setAlpha(0f);
+            }
+        }
+    };
+
     private void refreshNativeBars() {
         try {
-            if (actionBar == null || actionBar.getParent() == null
-                    || !actionBar.isAttachedToWindow()) {
-                View ab = Ui.findByClass(decor, "androidx.appcompat.widget.ActionBarContainer");
-                if (ab != null) {
-                    actionBar = ab;
-                    toolbar = Ui.findByClass(ab, "androidx.appcompat.widget.Toolbar");
-                    if (toolbar == null) {
-                        toolbar = ab;
-                    }
-                }
-            }
-            if (actionBar != null && actionBar.getVisibility() != View.GONE) {
-                actionBar.setAlpha(0f);
-                actionBar.setVisibility(View.GONE);
-            }
-            if (toolbar != null && toolbar != actionBar
-                    && toolbar.getVisibility() != View.GONE) {
-                toolbar.setVisibility(View.GONE);
-            }
+            suppressNativeBars(decor);
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Walks only the top shell of the view tree (skipping ViewPager/lists) so it
+     * is safe to run in OnPreDrawListener and catches newly inflated or
+     * re-shown ActionBarContainer/Toolbar instances on 通讯录/发现.
+     */
+    private void suppressNativeBars(View view) {
+        if (view == null) {
+            return;
+        }
+        String name = view.getClass().getName();
+        if (name.contains("ActionBarContainer")
+                || name.endsWith(".Toolbar")
+                || name.contains("ActionMenuView")) {
+            if (view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
+            }
+            if (view.getAlpha() != 0f) {
+                view.setAlpha(0f);
+            }
+            if (!Boolean.TRUE.equals(view.getTag(BAR_GUARD_TAG_KEY))) {
+                view.setTag(BAR_GUARD_TAG_KEY, Boolean.TRUE);
+                view.addOnLayoutChangeListener(barGuardListener);
+            }
+            if (name.contains("ActionBarContainer")
+                    && (actionBar == null || !actionBar.isAttachedToWindow())) {
+                actionBar = view;
+            }
+        }
+        // Skip heavy list/self-built subtrees, but allow descending through
+        // ViewPager / FrostedContentView in case a tab hosts its own ActionBar.
+        if (name.contains("ListView")
+                || name.contains("RecyclerView")
+                || name.contains("M3ContactsPage")
+                || name.contains("M3GridPage")
+                || name.contains("HomeCategoryPage")
+                || name.contains("LiquidGlassHostLayout")) {
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                suppressNativeBars(group.getChildAt(i));
+            }
         }
     }
     private void install() {
@@ -1300,6 +1328,21 @@ final class HomeGlassHook {
         }
         if (toolbar != null) {
             toolbar.setVisibility(View.GONE);
+        }
+        suppressNativeBars(decor);
+        if (tab >= 1 && decor != null) {
+            decor.post(new Runnable() {
+                @Override
+                public void run() {
+                    suppressNativeBars(decor);
+                }
+            });
+            decor.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    suppressNativeBars(decor);
+                }
+            }, 80L);
         }
         boolean full = mode == 0;
         boolean unified = HookConfig.unifiedList(activity);

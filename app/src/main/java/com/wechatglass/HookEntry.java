@@ -403,6 +403,21 @@ private static void hookHomeBottomTab(ClassLoader cl) {
             XposedHelpers.findAndHookMethod(
                     "androidx.appcompat.widget.ActionBarContainer",
                     lpparam.classLoader, "setVisibility", int.class, hook);
+            XposedHelpers.findAndHookMethod(
+                    "androidx.appcompat.widget.ActionBarContainer",
+                    lpparam.classLoader, "setAlpha", float.class, new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                if (((Float) param.args[0]) > 0f
+                                        && param.thisObject instanceof View
+                                        && isLauncherContext(((View) param.thisObject).getContext())) {
+                                    param.args[0] = 0f;
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
         } catch (Throwable throwable) {
             XposedBridge.log(TAG + " visibility hook skipped: " + throwable);
         }
