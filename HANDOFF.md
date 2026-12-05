@@ -14,10 +14,15 @@
 - Store release tag：`4-1.2.1`（Xposed-Modules-Repo 的 bot 会把 `v.x.y` 自动规范成 `<versionCode>-x.y`）
 - 备份仓 `C:\git\wechat_chat_ui` HEAD `ece57ae`，工作树干净；三个仓库都有 v1.2.1
 
-## 0.2 两条硬规则（用户明确要求）
+## 0.2 两条硬规则（用户明确要求，任何对话 / 模型都不得绕过）
 
-1. **每次编译成功后必须 `.\publish.ps1 -Message "..."` 提交到 `C:\git\wechat_chat_ui`**（生成快照 + commit）。
-2. **任何新增封号风险的 hook 必须先经用户批准**：改方法语义（`setResult`/`invokeOriginalMethod`）、全局/系统类 hook、`hookAllMethods`、触碰消息/账号/DB/网络/支付。只读 UI 属性、本地绘制、在已有 hook 里加分支不需要批准。
+1. **每次编译成功后必须提交到 `C:\git\wechat_chat_ui` 备份**（`publish.ps1`：镜像源码 + commit + 快照）。
+   Gradle 的 `assembleRelease` 与 `build.ps1` 已自动调用 `publish.ps1`；如果用了其它方式编译（或只跑了部分任务），必须手动补跑
+   `.\publish.ps1 -Message "..."`，不允许出现「编译成功但备份仓没更新」。
+2. **任何新增 Hook 必须先经用户明确批准，没有例外**。包括但不限于：新增 `findAndHookMethod`、扩大已有 hook 的作用域、
+   改方法语义（`setResult` / `invokeOriginalMethod`）、hook 全局或系统类、`hookAllMethods`、触碰消息 / 账号 / DB / 网络 / 支付。
+   提方案时必须写清四件事：**目标类与方法 → 为什么必须 hook → 不用 hook 的替代方案 → 封号风险评估**，等用户同意后再写代码。
+   只读 UI 属性、纯本地绘制、在**已有** hook 内加分支不算新增 hook，可以自行实施，但要在回复里说明改了哪里、为什么安全。
 
 ## 0.3 环境与设备注意
 
