@@ -1855,9 +1855,9 @@ final class ChatGlassHook {
         }
         float radius = Ui.dp(activity, 26f);
         // The panel is its own floating card: a 6dp gap above it separates it
-        // from the input row, and 10dp off each side keeps it off the edges.
+        // from the input row. Sides stay flush with the footer margins.
         float gap = Ui.dp(activity, 6f);
-        float side = Ui.dp(activity, 10f);
+        float side = 0f;
         boolean night = Ui.isNight(activity);
         android.graphics.drawable.Drawable bg = panel.getBackground();
         if (com.wechatglass.liquid.LiquidPanelFactory.isPanelGlass(bg)) {
