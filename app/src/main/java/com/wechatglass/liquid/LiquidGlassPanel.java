@@ -54,7 +54,7 @@ final class LiquidGlassPanel extends View {
     /** RenderNode capture and RenderEffect blur; below this there is no glass panel. */
     static final int MIN_SDK = 31;
     /** AGSL, for the refracting rim and the drag highlight. */
-    static final int LENS_MIN_SDK = 99;
+    static final int LENS_MIN_SDK = 33;
 
     /** KernelSU: lens(refractionHeight = 24.dp, refractionAmount = 24.dp). */
     private static final float REFRACTION_DP = 24f;
@@ -87,7 +87,7 @@ final class LiquidGlassPanel extends View {
             + "    }\n"
             + "}\n";
 
-    private static final String LENS_SHADER = ""
+    static final String LENS_SHADER = ""
             + "uniform shader content;\n"
             + "uniform float2 size;\n"
             + "uniform float2 offset;\n"
@@ -96,18 +96,23 @@ final class LiquidGlassPanel extends View {
             + "uniform float refractionAmount;\n"
             + "uniform float depthEffect;\n"
             + SDF_SOURCE
-            + "float circleMap(float x) { return 1.0 - sqrt(1.0 - x * x); }\n"
+            + "float circleMap(float x) { return 1.0 - sqrt(max(0.0, 1.0 - x * x)); }\n"
             + "half4 main(float2 coord) {\n"
             + "    float2 halfSize = size * 0.5;\n"
             + "    float2 centeredCoord = (coord + offset) - halfSize;\n"
-            + "    float radius = radiusAt(coord, cornerRadii);\n"
+            + "    float radius = radiusAt(centeredCoord, cornerRadii);\n"
             + "    float sd = sdRoundedRect(centeredCoord, halfSize, radius);\n"
             + "    if (-sd >= refractionHeight) { return content.eval(coord); }\n"
             + "    sd = min(sd, 0.0);\n"
-            + "    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;\n"
+            + "    float t = clamp(1.0 - (-sd) / max(0.001, refractionHeight), 0.0, 1.0);\n"
+            + "    float d = circleMap(t) * refractionAmount;\n"
             + "    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));\n"
-            + "    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize,"
-            + "            gradRadius) + depthEffect * normalize(centeredCoord));\n"
+            + "    float2 g = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);\n"
+            + "    if (depthEffect != 0.0 && length(centeredCoord) > 0.001) {\n"
+            + "        g += depthEffect * normalize(centeredCoord);\n"
+            + "    }\n"
+            + "    float gLen = length(g);\n"
+            + "    float2 grad = gLen > 0.001 ? g / gLen : float2(0.0);\n"
             + "    float2 refractedCoord = coord + d * grad;\n"
             + "    return content.eval(refractedCoord);\n"
             + "}\n";
@@ -132,6 +137,7 @@ final class LiquidGlassPanel extends View {
     private RenderEffect mChain;
     private int mChainW;
     private int mChainH;
+    private float mChainRadius = -1f;
     private final RenderEffect mSaturate;
 
     /**
@@ -231,6 +237,7 @@ final class LiquidGlassPanel extends View {
 
     void setCornerRadius(float px) {
         mRadiusOverride = px;
+        mChain = null;
         invalidate();
     }
 
@@ -465,17 +472,19 @@ final class LiquidGlassPanel extends View {
         // Every uniform here is a function of the pill's size, so the whole
         // chain only has to be rebuilt when that changes. Building it per frame
         // meant three native effect objects churned on every single frame.
-        if (mChain == null || mChainW != w || mChainH != h) {
+        if (mChain == null || mChainW != w || mChainH != h || mChainRadius != radius) {
             float blur = BLUR_DP * mDensity;
             RenderEffect frost = RenderEffect.createBlurEffect(blur, blur, mSaturate,
                     Shader.TileMode.CLAMP);
             if (mLens != null) {
+                float effRefraction = Math.min(REFRACTION_DP * mDensity,
+                        Math.min(w, h) * 0.45f);
                 mLens.setFloatUniform("size", w, h);
                 mLens.setFloatUniform("offset", -mPad, -mPad);
                 mLens.setFloatUniform("cornerRadii", radius, radius, radius, radius);
-                mLens.setFloatUniform("refractionHeight", REFRACTION_DP * mDensity);
+                mLens.setFloatUniform("refractionHeight", effRefraction);
                 // KernelSU passes the amount negated.
-                mLens.setFloatUniform("refractionAmount", -REFRACTION_DP * mDensity);
+                mLens.setFloatUniform("refractionAmount", -effRefraction);
                 mLens.setFloatUniform("depthEffect", 0f);
                 mChain = RenderEffect.createChainEffect(
                         RenderEffect.createRuntimeShaderEffect(mLens, "content"), frost);
@@ -484,6 +493,7 @@ final class LiquidGlassPanel extends View {
             }
             mChainW = w;
             mChainH = h;
+            mChainRadius = radius;
         }
         node.setRenderEffect(mChain);
 

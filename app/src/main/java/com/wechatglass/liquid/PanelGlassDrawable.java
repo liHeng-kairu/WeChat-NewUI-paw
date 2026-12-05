@@ -52,30 +52,6 @@ public final class PanelGlassDrawable extends Drawable {
     /** Rim refraction band, dp — LiquidGlassPanel's value. */
     private static final float REFRACTION_DP = 24f;
 
-    private static final String LENS_SHADER = ""
-            + "uniform shader content;\n"
-            + "uniform float2 size;\n"
-            + "uniform float2 offset;\n"
-            + "uniform float4 cornerRadii;\n"
-            + "uniform float refractionHeight;\n"
-            + "uniform float refractionAmount;\n"
-            + "uniform float depthEffect;\n"
-            + LiquidGlassPanel.SDF_SOURCE
-            + "float circleMap(float x) { return 1.0 - sqrt(1.0 - x * x); }\n"
-            + "half4 main(float2 coord) {\n"
-            + "    float2 halfSize = size * 0.5;\n"
-            + "    float2 centeredCoord = (coord + offset) - halfSize;\n"
-            + "    float radius = radiusAt(coord, cornerRadii);\n"
-            + "    float sd = sdRoundedRect(centeredCoord, halfSize, radius);\n"
-            + "    if (-sd >= refractionHeight) { return content.eval(coord); }\n"
-            + "    sd = min(sd, 0.0);\n"
-            + "    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;\n"
-            + "    float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));\n"
-            + "    float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize,"
-            + "            gradRadius) + depthEffect * normalize(centeredCoord));\n"
-            + "    return content.eval(coord + d * grad);\n"
-            + "}\n";
-
     private final View target;
     private final ViewGroup backdrop;
     private final float density;
@@ -120,7 +96,7 @@ public final class PanelGlassDrawable extends Drawable {
         this.bottomRadius = bottomRadius;
         if (Build.VERSION.SDK_INT >= LiquidGlassPanel.LENS_MIN_SDK) {
             try {
-                lens = new RuntimeShader(LENS_SHADER);
+                lens = new RuntimeShader(LiquidGlassPanel.LENS_SHADER);
             } catch (Throwable t) {
                 lens = null;
                 LiquidGlassModule.logErr("panel lens shader rejected", t);
@@ -179,6 +155,7 @@ public final class PanelGlassDrawable extends Drawable {
         }
         topRadius = top;
         bottomRadius = bottom;
+        chain = null;
         Rect b = getBounds();
         buildPaths(b.width(), b.height());
         captured = false;
@@ -418,12 +395,14 @@ public final class PanelGlassDrawable extends Drawable {
                     RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm)),
                     Shader.TileMode.CLAMP);
             if (lens != null) {
+                float effRefraction = Math.min(REFRACTION_DP * density,
+                        Math.min(w, h) * 0.45f);
                 lens.setFloatUniform("size", w, h);
                 lens.setFloatUniform("offset", -pad, -pad);
                 lens.setFloatUniform("cornerRadii", topRadius, topRadius,
                         bottomRadius, bottomRadius);
-                lens.setFloatUniform("refractionHeight", REFRACTION_DP * density);
-                lens.setFloatUniform("refractionAmount", -REFRACTION_DP * density);
+                lens.setFloatUniform("refractionHeight", effRefraction);
+                lens.setFloatUniform("refractionAmount", -effRefraction);
                 lens.setFloatUniform("depthEffect", 0f);
                 chain = RenderEffect.createChainEffect(
                         RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);
