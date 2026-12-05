@@ -1919,6 +1919,7 @@ final class ChatGlassHook {
             com.wechatglass.liquid.LiquidPanelFactory.setPanelRadii(bg, radius, radius);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(bg, gap, side);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(bg, list);
+            applyPanelCapture(bg, panel, gap);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
             return true;
@@ -1931,6 +1932,7 @@ final class ChatGlassHook {
         }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(glass, gap, side);
         com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(glass, list);
+        applyPanelCapture(glass, panel, gap);
         panel.setBackground(glass);
         android.util.Log.i(TAG, "panel glass set on " + panel.getClass().getSimpleName()
                 + "@" + Integer.toHexString(System.identityHashCode(panel))
@@ -1938,6 +1940,20 @@ final class ChatGlassHook {
                 + " h=" + panel.getHeight());
         keepPanelPainting(panel, glass);
         return true;
+    }
+
+    /** Tells the panel glass exactly which screen rectangle to sample. */
+    private void applyPanelCapture(android.graphics.drawable.Drawable bg, View panel,
+                                   float gap) {
+        if (bg == null || panel == null) {
+            return;
+        }
+        int[] pl = new int[2];
+        panel.getLocationOnScreen(pl);
+        int gapPx = Math.round(gap);
+        com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
+                bg, pl[0], pl[1] + gapPx,
+                panel.getWidth(), Math.max(1, panel.getHeight() - gapPx));
     }
 
     /** Rate limit for the repaint watchdog's log line. */

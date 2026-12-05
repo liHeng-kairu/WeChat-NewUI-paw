@@ -89,6 +89,12 @@ public final class PanelGlassDrawable extends Drawable {
     private float insetTop;
     private float insetSide;
     private final Rect glassBounds = new Rect();
+    /** Explicit on-screen capture rectangle; disables the bottom-align guess. */
+    private boolean explicitCapture;
+    private int capRectLeft;
+    private int capRectTop;
+    private int capRectW;
+    private int capRectH;
 
     private final Path clip = new Path();
     private final Path rimPath = new Path();
@@ -192,6 +198,25 @@ public final class PanelGlassDrawable extends Drawable {
         Rect b = glassRect(glassBounds);
         buildPaths(b.width(), b.height());
         captured = false;
+        invalidateSelf();
+    }
+
+    /**
+     * Explicit on-screen rectangle of the panel, measured from the view itself.
+     * Once set, the capture no longer guesses from the backdrop's bottom edge.
+     */
+    void setCaptureRect(int left, int top, int w, int h) {
+        if (explicitCapture && capRectLeft == left && capRectTop == top
+                && capRectW == w && capRectH == h) {
+            return;
+        }
+        explicitCapture = true;
+        capRectLeft = left;
+        capRectTop = top;
+        capRectW = Math.max(1, w);
+        capRectH = Math.max(1, h);
+        captured = false;
+        chain = null;
         invalidateSelf();
     }
 
@@ -434,21 +459,33 @@ public final class PanelGlassDrawable extends Drawable {
      * whole slide-in animation.
      */
     private void drawGlass(Canvas canvas, Rect b, int w, int h, boolean raw) {
-        int[] bl = new int[2];
-        backdrop.getLocationOnScreen(bl);
-        int bw = backdrop.getWidth();
-        int bh = backdrop.getHeight();
-        int capLeft = bl[0] + Math.max(0, (bw - w) / 2);
-        // Capture the whole view, including the 6dp gap that the glass card is
-        // inset by. Bottom-aligning only the glass height left the sampled
-        // content shifted down by that gap; extending the capture and letting
-        // the card use the lower part keeps it pixel-aligned with the chat.
-        int gapPx = Math.round(insetTop);
-        int capTop = bl[1] + Math.max(0, bh - h - gapPx);
+        int capLeft;
+        int capTop;
+        int capW;
+        int capH;
+        if (explicitCapture) {
+            // Measured rectangle of the panel as it is on screen, 1:1 with the
+            // card. No bottom-align guess, so animation and insets cannot shift
+            // the sampled content.
+            capLeft = capRectLeft;
+            capTop = capRectTop;
+            capW = Math.max(1, capRectW);
+            capH = Math.max(1, capRectH);
+        } else {
+            int[] bl = new int[2];
+            backdrop.getLocationOnScreen(bl);
+            int bw = backdrop.getWidth();
+            int bh = backdrop.getHeight();
+            int gapPx = Math.round(insetTop);
+            capLeft = bl[0] + Math.max(0, (bw - w) / 2);
+            capTop = bl[1] + Math.max(0, bh - h - gapPx);
+            capW = w;
+            capH = h + gapPx;
+        }
 
-        int nw = w + pad * 2;
-        int nh = h + gapPx + pad * 2;
-        boolean stale = !captured || capturedW != w || capturedH != h + gapPx
+        int nw = capW + pad * 2;
+        int nh = capH + pad * 2;
+        boolean stale = !captured || capturedW != capW || capturedH != capH
                 || capturedAt[0] != capLeft || capturedAt[1] != capTop;
         if (stale) {
             node.setPosition(0, 0, nw, nh);
@@ -467,13 +504,13 @@ public final class PanelGlassDrawable extends Drawable {
             }
             capturedAt[0] = capLeft;
             capturedAt[1] = capTop;
-            capturedW = w;
-            capturedH = h + gapPx;
+            capturedW = capW;
+            capturedH = capH;
             captured = true;
             LiquidGlassModule.logPanelCapture(nw, nh, capLeft, capTop);
         }
 
-        if (chain == null || chainW != w || chainH != h) {
+        if (chain == null || chainW != capW || chainH != capH) {
             float blur = tuneBlur * density;
             ColorMatrix cm = new ColorMatrix();
             cm.setSaturation(SATURATION);
@@ -482,9 +519,10 @@ public final class PanelGlassDrawable extends Drawable {
                     Shader.TileMode.CLAMP);
             if (lens != null) {
                 float effRefraction = Math.min(REFRACTION_DP * density,
-                        Math.min(w, h) * 0.45f);
-                lens.setFloatUniform("size", w, h);
-                lens.setFloatUniform("offset", -pad, -pad - gapPx);
+                        Math.min(capW, capH) * 0.45f);
+                float offsetY = explicitCapture ? -pad : -pad - Math.round(insetTop);
+                lens.setFloatUniform("size", capW, capH);
+                lens.setFloatUniform("offset", -pad, offsetY);
                 lens.setFloatUniform("cornerRadii", topRadius, topRadius,
                         bottomRadius, bottomRadius);
                 lens.setFloatUniform("refractionHeight", effRefraction);
@@ -495,8 +533,8 @@ public final class PanelGlassDrawable extends Drawable {
             } else {
                 chain = frost;
             }
-            chainW = w;
-            chainH = h;
+            chainW = capW;
+            chainH = capH;
         }
         node.setRenderEffect(raw ? null : chain);
 

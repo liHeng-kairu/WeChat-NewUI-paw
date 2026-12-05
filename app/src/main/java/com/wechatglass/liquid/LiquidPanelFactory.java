@@ -92,6 +92,14 @@ public final class LiquidPanelFactory {
         }
     }
 
+    /** Explicit on-screen rectangle the panel glass samples, in screen pixels. */
+    public static void setPanelCaptureRect(android.graphics.drawable.Drawable d,
+                                           int left, int top, int width, int height) {
+        if (d instanceof PanelGlassDrawable) {
+            ((PanelGlassDrawable) d).setCaptureRect(left, top, width, height);
+        }
+    }
+
     public static void setPanelTheme(android.graphics.drawable.Drawable d, boolean night) {
         if (d instanceof PanelGlassDrawable) {
             ((PanelGlassDrawable) d).setTheme(night);
