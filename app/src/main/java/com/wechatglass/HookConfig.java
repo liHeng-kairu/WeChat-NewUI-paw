@@ -29,6 +29,7 @@ final class HookConfig {
     /** Sender avatars are clipped to circles (only meaningful under Material Design). */
     static final String KEY_ROUND_AVATAR = "round_avatar";
     static final String KEY_BALANCE_CARD = "balance_card";
+    static final String KEY_UNIFIED_LIST = "unified_list";
     static final int DEFAULT_SEED = 0xFF07C160;
 
     private static final AtomicBoolean REGISTERED = new AtomicBoolean(false);
@@ -68,6 +69,7 @@ final class HookConfig {
                         reply.putExtra(KEY_MEDIA_BUBBLE, mediaBubbleEnabled(ctx));
                         reply.putExtra(KEY_ROUND_AVATAR, roundAvatarEnabled(ctx));
                         reply.putExtra(KEY_BALANCE_CARD, balanceCardEnabled(ctx));
+                        reply.putExtra(KEY_UNIFIED_LIST, unifiedList(ctx));
                         ctx.sendBroadcast(reply);
                         android.util.Log.i("WeChatGlassCfg", "STATE sent");
                         return;
@@ -83,6 +85,7 @@ final class HookConfig {
                     boolean mediaBubble = intent.getBooleanExtra(KEY_MEDIA_BUBBLE, false);
                     boolean roundAvatar = intent.getBooleanExtra(KEY_ROUND_AVATAR, false);
                     boolean balanceCard = intent.getBooleanExtra(KEY_BALANCE_CARD, false);
+                    boolean unifiedList = intent.getBooleanExtra(KEY_UNIFIED_LIST, false);
                     ctx.getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_GLASS, glass)
                             .putBoolean(KEY_NATIVE_LIST, nativeList)
@@ -92,6 +95,7 @@ final class HookConfig {
                             .putBoolean(KEY_MEDIA_BUBBLE, mediaBubble)
                             .putBoolean(KEY_ROUND_AVATAR, roundAvatar)
                             .putBoolean(KEY_BALANCE_CARD, balanceCard)
+                            .putBoolean(KEY_UNIFIED_LIST, unifiedList)
                             .apply();
                     com.wechatglass.m3.M3Theme.refresh();
                     android.util.Log.i("WeChatGlass", "config broadcast glass=" + glass
@@ -164,6 +168,10 @@ final class HookConfig {
 
     static boolean roundAvatarEnabled(Context context) {
         return boolWithModuleFallback(context, KEY_ROUND_AVATAR, false);
+    }
+
+    static boolean unifiedList(Context context) {
+        return boolWithModuleFallback(context, KEY_UNIFIED_LIST, false);
     }
 
     /**

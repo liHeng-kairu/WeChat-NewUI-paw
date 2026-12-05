@@ -1193,6 +1193,8 @@ final class HomeGlassHook {
     /** Applies a live GUI change (native list / glass / wallpaper). */
     private void applyConfig() {
         boolean nativeList = HookConfig.nativeList(activity);
+        boolean unified = HookConfig.unifiedList(activity);
+        HomeConversationFilter.setUnified(unified);
         // A colour change replaces the M3 scheme; rebuild the page so every
         // row picks up the new surface/primary tokens immediately.
         if (categoryPage != null && categoryPage.getParent() instanceof ViewGroup) {
@@ -1300,9 +1302,11 @@ final class HomeGlassHook {
             toolbar.setVisibility(View.GONE);
         }
         boolean full = mode == 0;
+        boolean unified = HookConfig.unifiedList(activity);
         if (categoryBar != null) {
             categoryBar.setVisibility(
-                    full && HomeConversationFilter.active() ? View.VISIBLE : View.GONE);
+                    full && !unified && HomeConversationFilter.active()
+                            ? View.VISIBLE : View.GONE);
         }
         boolean nativeList = HookConfig.nativeList(activity);
         if (categoryPage != null) {
@@ -1323,7 +1327,12 @@ final class HomeGlassHook {
         setChipVisible(searchChip, full);
         setChipVisible(plusChip, full);
         setChipVisible(scanChip, full);
-        setChipVisible(titleChip, false);
+        setChipVisible(titleChip, full && unified);
+        if (full && unified && titleChip != null) {
+            titleChip.setLabel("微信",
+                    Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
+                    Ui.dp(activity, 17f));
+        }
         if (overlay != null) {
             overlay.setVisibility(full && !miniProgramShown ? View.VISIBLE : View.GONE);
         }
@@ -2503,6 +2512,61 @@ final class HomeGlassHook {
             chip.setLayoutParams(params);
         }
         chip.setGlass(radius, tint, border);
+        syncChipLiquid(chip, x, y, width, height);
+    }
+
+    private void syncChipLiquid(View chip, int x, int y, int width, int height) {
+        if (overlay == null || activity == null) {
+            return;
+        }
+        View liquid = null;
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View child = overlay.getChildAt(i);
+            if (child.getTag() == chip) {
+                liquid = child;
+                break;
+            }
+        }
+        boolean visible = chip.getVisibility() == View.VISIBLE && width > 0 && height > 0;
+        if (liquid == null) {
+            if (!visible) {
+                return;
+            }
+            View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+            if (!(bg instanceof ViewGroup)) {
+                return;
+            }
+            liquid = com.wechatglass.liquid.LiquidPanelFactory.create(
+                    activity, (ViewGroup) bg,
+                    activity.getResources().getDisplayMetrics().density,
+                    Ui.isNight(activity));
+            if (liquid == null) {
+                return;
+            }
+            liquid.setTag(chip);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height);
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.leftMargin = x;
+            lp.topMargin = y;
+            overlay.addView(liquid, Math.max(0, overlay.indexOfChild(chip)), lp);
+            return;
+        }
+        liquid.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) {
+            return;
+        }
+        ViewGroup.LayoutParams raw = liquid.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            if (lp.width != width || lp.height != height
+                    || lp.leftMargin != x || lp.topMargin != y) {
+                lp.width = width;
+                lp.height = height;
+                lp.leftMargin = x;
+                lp.topMargin = y;
+                liquid.setLayoutParams(lp);
+            }
+        }
     }
 
     private void destroy() {

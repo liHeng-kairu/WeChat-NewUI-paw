@@ -21,6 +21,7 @@ final class HomeConversationFilter {
     static final int SYSTEM = 2;
 
     private static volatile int mode = FRIEND;
+    private static volatile boolean unified;
     private static volatile FilteredConversationAdapter current;
     private static volatile boolean initialSelectionDone;
 
@@ -29,6 +30,18 @@ final class HomeConversationFilter {
 
     static int mode() {
         return mode;
+    }
+
+    static boolean isUnified() {
+        return unified;
+    }
+
+    static void setUnified(boolean next) {
+        if (unified == next) {
+            return;
+        }
+        unified = next;
+        refresh();
     }
 
     static void setMode(int next) {
@@ -72,6 +85,7 @@ final class HomeConversationFilter {
             return current != null;
         }
         try {
+            unified = HookConfig.unifiedList(listView.getContext());
             android.widget.ListAdapter adapter =
                     (android.widget.ListAdapter) listView.getAdapter();
             if (adapter == null) {
@@ -172,6 +186,20 @@ final class HomeConversationFilter {
             return username instanceof String ? (String) username : null;
         } catch (Throwable ignored) {
             return null;
+        }
+    }
+
+    static boolean isPinned(Object adapter, int position) {
+        Object conversation = itemOf(adapter, position);
+        if (conversation == null) {
+            return false;
+        }
+        try {
+            long flag = de.robv.android.xposed.XposedHelpers
+                    .getLongField(conversation, "field_flag");
+            return (flag & 0x4000000000000000L) != 0L;
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
