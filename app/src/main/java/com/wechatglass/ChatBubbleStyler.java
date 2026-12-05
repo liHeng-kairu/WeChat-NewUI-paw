@@ -1573,8 +1573,8 @@ final class ChatBubbleStyler {
         boolean panelThumbnail = panelThumbnails
                 && isPanelStickerThumbnail(view, context);
         if (isStickerView(view) || panelThumbnail) {
-            // Softer corners than before: panel thumbnails 8dp, chat stickers 14dp.
-            final float radius = M3Theme.dpF(context, panelThumbnail ? 8f : 14f);
+            // Softer corners than before: panel thumbnails 4dp, chat stickers 10dp.
+            final float radius = M3Theme.dpF(context, panelThumbnail ? 4f : 10f);
             boolean firstClip = ROUNDED_STICKERS.put(view, Boolean.TRUE) == null;
 
             // ImageViews are rounded through their drawable instead of clipToOutline.
