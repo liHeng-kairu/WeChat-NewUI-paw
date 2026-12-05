@@ -1584,6 +1584,8 @@ final class ChatGlassHook {
         sb.append(v.getClass().getSimpleName())
                 .append(' ').append(v.getWidth()).append('x').append(v.getHeight())
                 .append(" @").append(loc[0]).append(',').append(loc[1])
+                .append(" top=").append(v.getTop())
+                .append(" sy=").append(v.getScrollY())
                 .append(" ty=").append(Math.round(v.getTranslationY()))
                 .append(" pad=").append(v.getPaddingTop()).append('/').append(v.getPaddingBottom())
                 .append(" vis=").append(v.getVisibility())
