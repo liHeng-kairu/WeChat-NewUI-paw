@@ -1515,9 +1515,9 @@ final class ChatGlassHook {
         // footer sits at a layout position off the bottom of the window and is
         // slid into view), so visibility has to be judged by flags and size.
         boolean plusOpen = isLaidOutVisible(resolveFooterPanel());
-        if (plusOpen || isLaidOutVisible(smileyPanel)) {
-            dumpChatLayout(plusOpen ? resolveFooterPanel() : smileyPanel);
-        }
+        // Temporary: log the real geometry every 1.5s so the capture size can be
+        // derived from measurements instead of guesses.
+        dumpChatLayout(smileyPanel);
         if (footer.getBackground() instanceof GlassBarDrawable) {
             GlassBarDrawable glass = (GlassBarDrawable) footer.getBackground();
             if (footerHeight > 0 && lastVisibleFooterHeight > 0) {
@@ -1568,7 +1568,8 @@ final class ChatGlassHook {
         appendLayout(sb, "chatContent", chatContentGroup);
         appendLayout(sb, "list", list);
         appendLayout(sb, "footer", footer);
-        appendLayout(sb, "panel", panel);
+        appendLayout(sb, "panelEmoji", panel);
+        appendLayout(sb, "panelPlus", resolveFooterPanel());
         Log.i(TAG, sb.toString());
     }
 
