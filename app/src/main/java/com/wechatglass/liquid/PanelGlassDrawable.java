@@ -308,10 +308,11 @@ public final class PanelGlassDrawable extends Drawable {
     private int drawsLogged;
     private long lastTune;
     private float tuneBlur = BLUR_DP;
-    // No wash: it read as a white film over the chat wallpaper. The panel is
-    // pure glass — blur, saturation and rim only. debug.wxglass.panel.wash can
-    // still raise it on device without a rebuild.
-    private int tuneWash = 0;
+    // A light wash (20%, same as the input capsule's dye) is what makes the
+    // panel read as glass instead of "the wallpaper, unblurred". With no wash
+    // the blur is invisible over a flat chat wallpaper. Tuned down from 40%
+    // (which looked like a white film); debug.wxglass.panel.wash overrides it.
+    private int tuneWash = 51;
 
     /**
      * Live tuning from `adb shell setprop`, so the glass can be dialled in on
