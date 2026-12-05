@@ -1665,10 +1665,10 @@ final class ChatGlassHook {
     }
 
     /**
-     * The "+"/更多 panel: same liquid glass as the emoji panel. It used to get a
+     * The "+"/鏇村 panel: same liquid glass as the emoji panel. It used to get a
      * {@link GlassBarDrawable}, which is flat, and it was only ever called from
      * nowhere, so the panel itself was transparent over the footer's opaque
-     * fill — a white slab.
+     * fill 鈥?a white slab.
      */
     private void styleFooterPanel() {
         logPanelStyle("plus", footerPanel);
@@ -1690,11 +1690,11 @@ final class ChatGlassHook {
     }
 
     /**
-     * Gives the 笑脸/表情 panel the same liquid glass as the top islands.
+     * Gives the 绗戣劯/琛ㄦ儏 panel the same liquid glass as the top islands.
      *
      * <p>It used to get a {@link GlassBarDrawable}, which is the flat path:
      * {@code GlassRenderer.setGlassEnabled} pins {@code glass=false}, so that
-     * drawable paints {@link #tint} — an opaque white — over the panel and over
+     * drawable paints {@link #tint} 鈥?an opaque white 鈥?over the panel and over
      * whatever sat behind it. Nothing about that could ever blur.
      *
      * <p>The panel is <em>in</em> the footer, below the message list, so no chat
@@ -1791,7 +1791,7 @@ final class ChatGlassHook {
      * A panel is "open" when it is laid out with a size and not GONE/INVISIBLE.
      * {@code isShown()} cannot be used: WeChat keeps the footer at a layout
      * position below the window and slides it in, so isShown() reports false for
-     * a panel that is plainly on screen — gating on it silently skipped the
+     * a panel that is plainly on screen 鈥?gating on it silently skipped the
      * glass pass and left the panel transparent after the first re-open.
      */
     private static boolean isLaidOutVisible(View view) {
@@ -1804,7 +1804,7 @@ final class ChatGlassHook {
 
     /**
      * The "+" panel is inflated lazily (ViewStub) and re-created by WeChat, so a
-     * cached reference can point at a view that is no longer in the tree — the
+     * cached reference can point at a view that is no longer in the tree 鈥?the
      * panel then silently stops being styled and renders transparent. Re-resolve
      * whenever the cached view is gone or detached.
      */
@@ -1898,6 +1898,20 @@ final class ChatGlassHook {
                 ensurePanelGlass(v);
             }
         });
+        // The footer slides by translation only, so no layout callback fires
+        // while the panel is moving. Track the settled rectangle per frame, but
+        // commit it only when two consecutive frames agree: re-recording a
+        // 1032x933 strip on every animation frame is what made the glass flicker.
+        panel.getViewTreeObserver().addOnPreDrawListener(
+                new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        if (isLaidOutVisible(panel)) {
+                            updatePanelCapture(panel);
+                        }
+                        return true;
+                    }
+                });
         android.util.Log.i(TAG, "watch panel " + panel.getClass().getSimpleName());
     }
 
@@ -1919,7 +1933,7 @@ final class ChatGlassHook {
             com.wechatglass.liquid.LiquidPanelFactory.setPanelRadii(bg, radius, radius);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(bg, gap, side);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(bg, list);
-            applyPanelCapture(bg, panel, gap);
+            updatePanelCapture(panel);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
             return true;
@@ -1932,7 +1946,7 @@ final class ChatGlassHook {
         }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(glass, gap, side);
         com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(glass, list);
-        applyPanelCapture(glass, panel, gap);
+        updatePanelCapture(panel);
         panel.setBackground(glass);
         android.util.Log.i(TAG, "panel glass set on " + panel.getClass().getSimpleName()
                 + "@" + Integer.toHexString(System.identityHashCode(panel))
@@ -1942,18 +1956,47 @@ final class ChatGlassHook {
         return true;
     }
 
-    /** Tells the panel glass exactly which screen rectangle to sample. */
-    private void applyPanelCapture(android.graphics.drawable.Drawable bg, View panel,
-                                   float gap) {
-        if (bg == null || panel == null) {
+    /** Consecutive frames the measured panel top has stayed the same. */
+    private int captureRectTop = Integer.MIN_VALUE;
+    private int captureRectHits;
+
+    /**
+     * Tells the panel glass which screen rectangle to sample, from the panel's
+     * real position — but only once that position has been stable for a few
+     * frames. While the footer slides, the previous rectangle stays in use, so
+     * the glass keeps its content instead of flickering.
+     */
+    private void updatePanelCapture(View panel) {
+        if (panel == null) {
+            return;
+        }
+        android.graphics.drawable.Drawable bg = panel.getBackground();
+        if (!com.wechatglass.liquid.LiquidPanelFactory.isPanelGlass(bg)) {
             return;
         }
         int[] pl = new int[2];
         panel.getLocationOnScreen(pl);
-        int gapPx = Math.round(gap);
+        int screenH = decor == null ? 0 : decor.getHeight();
+        if (screenH > 0 && pl[1] > screenH * 3 / 4) {
+            // Still parked below the screen while opening: keep the last rect.
+            return;
+        }
+        int gapPx = Math.round(Ui.dp(activity, 6f));
+        int top = pl[1] + gapPx;
+        if (top == captureRectTop) {
+            captureRectHits++;
+        } else {
+            captureRectTop = top;
+            captureRectHits = 0;
+            return;
+        }
+        if (captureRectHits < 2) {
+            return;
+        }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
-                bg, pl[0], pl[1] + gapPx,
-                panel.getWidth(), Math.max(1, panel.getHeight() - gapPx));
+                bg, pl[0], top,
+                Math.max(1, panel.getWidth()),
+                Math.max(1, panel.getHeight() - gapPx));
     }
 
     /** Rate limit for the repaint watchdog's log line. */
@@ -1969,7 +2012,7 @@ final class ChatGlassHook {
      * during that slide, and afterwards the subtree stops being painted, so a
      * background applied after that first frame never reaches the screen. That
      * is the "glass on the first open only" bug, and it is object-based on
-     * purpose — no class name is involved.
+     * purpose 鈥?no class name is involved.
      *
      * <p>Only the open transition forces the pass. An idle watchdog was tried
      * and rejected: waiting for the drawable to go quiet delayed the glass by
@@ -2409,3 +2452,4 @@ final class ChatGlassHook {
         return Math.max(min, Math.min(value, max));
     }
 }
+
