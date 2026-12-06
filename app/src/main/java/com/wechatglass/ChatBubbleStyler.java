@@ -2063,22 +2063,26 @@ final class ChatBubbleStyler {
      * second bubble, so flatten nested containers that have a background and
      * hold more than one text (the quote card) back to transparent.
      */
-    /** White when the toggle is on, otherwise the message keeps WeChat's colour. */
+    /** White when the toggle is on, otherwise WeChat's native message colour. */
     private static void applyMessageTextColor(View target) {
         if (forceWhiteText) {
             Integer original = TEXT_ORIGINAL.get(target);
             if (original == null) {
                 original = readTextColor(target);
-                if (original != null) {
-                    TEXT_ORIGINAL.put(target, original);
+                // A recycled row may still carry our white; remember native black
+                // instead so turning the toggle off really restores it.
+                if (original == null || original == 0xFFFFFFFF) {
+                    original = 0xFF000000;
                 }
+                TEXT_ORIGINAL.put(target, original);
             }
             writeTextColor(target, 0xFFFFFFFF);
         } else {
             Integer original = TEXT_ORIGINAL.remove(target);
-            if (original != null) {
-                writeTextColor(target, original);
+            if (original == null || original == 0xFFFFFFFF) {
+                original = 0xFF000000;
             }
+            writeTextColor(target, original);
         }
     }
 
