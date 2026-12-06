@@ -262,6 +262,7 @@ final class HomeGlassHook {
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
             // and the native one hidden without running the full geometry pass.
             keepNativeBarHidden();
+            suppressTaskBarHeader();
             if (tabMode == 0) {
                 // WeChat repaints the status strip on resume/scroll; re-clear it
                 // on the existing tick instead of hooking its setter.
@@ -1063,13 +1064,23 @@ final class HomeGlassHook {
         }
         boolean otherTab = bottomTab > 0;
         if (otherTab) {
+            // WeChat re-shows this header from its own scroll/animation code, so
+            // GONE alone is not enough: also fade it out and push it off-screen.
             if (taskBar.getVisibility() != View.GONE) {
                 taskBar.setVisibility(View.GONE);
+            }
+            if (taskBar.getAlpha() != 0f) {
+                taskBar.setAlpha(0f);
+            }
+            if (taskBar.getTranslationY() != -taskBar.getHeight()) {
+                taskBar.setTranslationY(-taskBar.getHeight());
             }
             taskBarSuppressed = true;
         } else if (taskBarSuppressed) {
             taskBarSuppressed = false;
             taskBar.setVisibility(View.VISIBLE);
+            taskBar.setAlpha(1f);
+            taskBar.setTranslationY(0f);
         }
     }
 
