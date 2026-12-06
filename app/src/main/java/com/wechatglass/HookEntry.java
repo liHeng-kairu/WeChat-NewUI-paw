@@ -39,7 +39,6 @@ public class HookEntry implements IXposedHookLoadPackage {
             hookResume(LAUNCHER_UI, lpparam, false);
             hookHomeAdapterSetter(lpparam.classLoader);
             hookHomeBottomTab(lpparam.classLoader);
-            FrostedGradient.install(lpparam.classLoader);
             if (WECHAT.equals(lpparam.processName)) {
                 com.wechatglass.liquidtab.LiquidTabHook.install(lpparam.classLoader);
             }

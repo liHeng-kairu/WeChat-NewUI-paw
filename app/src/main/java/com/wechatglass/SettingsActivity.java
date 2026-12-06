@@ -63,6 +63,7 @@ public class SettingsActivity extends Activity {
     private M3Switch roundAvatarSwitch;
     private M3Switch mediaBubbleSwitch;
     private M3Switch bubbleTailSwitch;
+    private M3Switch chatTextWhiteSwitch;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -72,8 +73,8 @@ public class SettingsActivity extends Activity {
     private static final String KEY_ROUND_AVATAR = "round_avatar";
     private static final String KEY_MEDIA_BUBBLE = "media_bubble";
     private static final String KEY_BUBBLE_TAIL = "bubble_tail";
+    private static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
-    private static final String KEY_GLASS_BLUR_BOTTOM = "glass_blur_bottom_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
     private static final String KEY_GLASS_WASH = "glass_wash_alpha";
@@ -257,8 +258,7 @@ public class SettingsActivity extends Activity {
         glassHint.setTextSize(13f);
         glassHint.setTextColor(onVar);
         root.addView(glassHint, lp(-1, -2, 0, dp(4)));
-        addGlassSlider(root, onBg, "顶部模糊", KEY_GLASS_BLUR, 0, 24, 12);
-        addGlassSlider(root, onBg, "底部模糊", KEY_GLASS_BLUR_BOTTOM, 0, 24, 4);
+        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 0, 24, 12);
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
         addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
@@ -269,7 +269,6 @@ public class SettingsActivity extends Activity {
         resetGlass.setOnClickListener(v -> {
             getSharedPreferences(PREFS, 0).edit()
                     .putInt(KEY_GLASS_BLUR, 12)
-                    .putInt(KEY_GLASS_BLUR_BOTTOM, 4)
                     .putInt(KEY_GLASS_REFRACTION, 38)
                     .putInt(KEY_GLASS_AMOUNT, 140)
                     .putInt(KEY_GLASS_WASH, 51)
@@ -298,6 +297,32 @@ public class SettingsActivity extends Activity {
         styleButton(pick, false);
         pick.setAlpha(0.4f);
         root.addView(pick, lp(-1, dp(72), 0, dp(8)));
+
+        // 聊天文字颜色（默认关闭 = 微信原生黑色）
+        root.addView(section("聊天文字", card, onBg, onVar));
+
+        LinearLayout whiteTextRow = new LinearLayout(this);
+        whiteTextRow.setOrientation(LinearLayout.HORIZONTAL);
+        whiteTextRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView whiteTextLabel = new TextView(this);
+        whiteTextLabel.setText("聊天文字强制白色");
+        whiteTextLabel.setTextSize(16f);
+        whiteTextLabel.setTextColor(onBg);
+        whiteTextRow.addView(whiteTextLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        chatTextWhiteSwitch = new M3Switch(this);
+        chatTextWhiteSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_CHAT_TEXT_WHITE, false));
+        chatTextWhiteSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !chatTextWhiteSwitch.isChecked();
+            chatTextWhiteSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_CHAT_TEXT_WHITE, on).commit();
+            pushConfig();
+        });
+        whiteTextRow.addView(chatTextWhiteSwitch);
+        root.addView(whiteTextRow, lp(-1, -2, 0, dp(8)));
 
         // 5-8. Material Design 相关
         root.addView(section("Material Design", card, onBg, onVar));
@@ -640,6 +665,14 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_TAIL, tail).apply();
                 }
+                if (intent.hasExtra("chat_text_white")) {
+                    boolean white = intent.getBooleanExtra("chat_text_white", false);
+                    if (chatTextWhiteSwitch != null) {
+                        chatTextWhiteSwitch.setCheckedNoAnim(white);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_CHAT_TEXT_WHITE, white).apply();
+                }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
                     if (unifiedListSwitch != null) {
@@ -721,10 +754,10 @@ public class SettingsActivity extends Activity {
                     mediaBubbleSwitch != null && mediaBubbleSwitch.isChecked());
             intent.putExtra("bubble_tail",
                     bubbleTailSwitch != null && bubbleTailSwitch.isChecked());
+            intent.putExtra("chat_text_white",
+                    chatTextWhiteSwitch != null && chatTextWhiteSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
-            intent.putExtra("glass_blur_bottom_dp",
-                    glassPrefs.getInt(KEY_GLASS_BLUR_BOTTOM, 4));
             intent.putExtra("glass_refraction_dp",
                     glassPrefs.getInt(KEY_GLASS_REFRACTION, 38));
             intent.putExtra("glass_amount_pct", glassPrefs.getInt(KEY_GLASS_AMOUNT, 140));

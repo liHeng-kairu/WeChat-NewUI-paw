@@ -67,25 +67,6 @@ public final class PanelGlassDrawable extends Drawable {
     private final RenderNode node = new RenderNode("wxPanelGlass");
     private RenderEffect chain;
     private RuntimeShader lens;
-    /** Gradient-blur mask: alpha = 1 at the top, 0 below the split. */
-    private static final String MASK_SHADER = ""
-            + "uniform shader content;\n"
-            + "uniform float2 size;\n"
-            + "uniform float split;\n"
-            + "uniform float band;\n"
-            + "half4 main(float2 p) {\n"
-            + "    float t = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);\n"
-            + "    float w = 1.0 - smoothstep(split - band, split + band, t);\n"
-            + "    half4 c = content.eval(p);\n"
-            + "    return half4(c.rgb * w, c.a * w);\n"
-            + "}\n";
-    private RuntimeShader maskShader;
-    private final RenderNode passBottom = new RenderNode("wxPanelGlassBottom");
-    private final RenderNode passTop = new RenderNode("wxPanelGlassTop");
-    private int passW;
-    private int passH;
-    private int passTopBlur = -1;
-    private int passBottomBlur = -1;
     private int chainW;
     private int chainH;
 
@@ -142,12 +123,6 @@ public final class PanelGlassDrawable extends Drawable {
             } catch (Throwable t) {
                 lens = null;
                 LiquidGlassModule.logErr("panel lens shader rejected", t);
-            }
-            try {
-                maskShader = new RuntimeShader(MASK_SHADER);
-            } catch (Throwable t) {
-                maskShader = null;
-                LiquidGlassModule.logErr("panel mask shader rejected", t);
             }
         }
         paintSpec();
@@ -373,7 +348,6 @@ public final class PanelGlassDrawable extends Drawable {
     private float tuneBlur = BLUR_DP;
     private int tuneWash = 51;
     private int cfgBlur = -1;
-    private int cfgBlurBottom = -1;
     private int cfgRefraction = -1;
     private int cfgAmount = -1;
     private int cfgWash = -1;
@@ -580,98 +554,44 @@ public final class PanelGlassDrawable extends Drawable {
             chain = null;
         }
 
-        int cfgB2 = com.wechatglass.HookConfig.glassBlurBottom(ctx);
-        if (cfgB2 != cfgBlurBottom) {
-            cfgBlurBottom = cfgB2;
-            chain = null;
-        }
-
-        boolean gradient = !raw && maskShader != null && cfgBlurBottom != cfgBlur;
-        if (!gradient) {
-            if (chain == null || chainW != capW || chainH != capH) {
-                chain = buildGlassChain(cfgBlur, true, capW, capH, null);
-                chainW = capW;
-                chainH = capH;
+        if (chain == null || chainW != capW || chainH != capH) {
+            float blur = tuneBlur * density;
+            // Real colours: no saturation boost, only the blur. A radius of 0
+            // means "no blur at all", leaving just the refraction.
+            RenderEffect frost = blur <= 0.5f ? null
+                    : RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP);
+            if (lens != null) {
+                float effRefraction = Math.min(Math.max(1, cfgRefraction) * density,
+                        Math.min(capW, capH) * 0.45f);
+                float offsetY = explicitCapture ? -pad : -pad - Math.round(insetTop);
+                lens.setFloatUniform("size", capW, capH);
+                lens.setFloatUniform("offset", -pad, offsetY);
+                lens.setFloatUniform("cornerRadii", topRadius, topRadius,
+                        bottomRadius, bottomRadius);
+                lens.setFloatUniform("refractionHeight", effRefraction);
+                lens.setFloatUniform("refractionAmount",
+                        -effRefraction * (Math.max(10, cfgAmount) / 100f));
+                lens.setFloatUniform("depthEffect", 0.08f);
+                RenderEffect lensEffect =
+                        RenderEffect.createRuntimeShaderEffect(lens, "content");
+                chain = frost == null ? lensEffect
+                        : RenderEffect.createChainEffect(lensEffect, frost);
+            } else {
+                chain = frost;
             }
-            node.setRenderEffect(raw ? null : chain);
-            canvas.save();
-            canvas.clipPath(clip);
-            canvas.translate(b.left - pad, b.top - pad);
-            canvas.drawRenderNode(node);
-            canvas.restore();
-            return;
+            android.util.Log.i("WeChatGlass", "panel glass cfg blur=" + tuneBlur
+                    + " ref=" + cfgRefraction + " amount=" + cfgAmount
+                    + " wash=" + tuneWash);
+            chainW = capW;
+            chainH = capH;
         }
+        node.setRenderEffect(raw ? null : chain);
 
-        if (passW != capW || passH != capH || passTopBlur != cfgBlur
-                || passBottomBlur != cfgBlurBottom) {
-            buildGradientPasses(capW, capH);
-            passW = capW;
-            passH = capH;
-            passTopBlur = cfgBlur;
-            passBottomBlur = cfgBlurBottom;
-        }
         canvas.save();
         canvas.clipPath(clip);
         canvas.translate(b.left - pad, b.top - pad);
-        canvas.drawRenderNode(passBottom);
-        canvas.drawRenderNode(passTop);
+        canvas.drawRenderNode(node);
         canvas.restore();
-    }
-
-    /** Blur (optionally lens + gradient mask) chain for one gradient pass. */
-    private RenderEffect buildGlassChain(int blurDp, boolean withLens, int w, int h,
-                                         RenderEffect mask) {
-        float blur = blurDp * density;
-        RenderEffect frost = blur <= 0.5f ? null
-                : RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP);
-        RenderEffect effect = frost;
-        if (withLens && lens != null) {
-            float effRefraction = Math.min(Math.max(1, cfgRefraction) * density,
-                    Math.min(w, h) * 0.45f);
-            float offsetY = explicitCapture ? -pad : -pad - Math.round(insetTop);
-            lens.setFloatUniform("size", w, h);
-            lens.setFloatUniform("offset", -pad, offsetY);
-            lens.setFloatUniform("cornerRadii", topRadius, topRadius,
-                    bottomRadius, bottomRadius);
-            lens.setFloatUniform("refractionHeight", effRefraction);
-            lens.setFloatUniform("refractionAmount",
-                    -effRefraction * (Math.max(10, cfgAmount) / 100f));
-            lens.setFloatUniform("depthEffect", 0.08f);
-            RenderEffect lensEffect =
-                    RenderEffect.createRuntimeShaderEffect(lens, "content");
-            effect = frost == null ? lensEffect
-                    : RenderEffect.createChainEffect(lensEffect, frost);
-        }
-        if (mask != null) {
-            effect = effect == null ? mask : RenderEffect.createChainEffect(mask, effect);
-        }
-        return effect;
-    }
-
-    /** Renders the capture twice: weak blur everywhere, strong blur on top. */
-    private void buildGradientPasses(int w, int h) {
-        int nw = w + pad * 2;
-        int nh = h + pad * 2;
-        node.setRenderEffect(null);
-
-        RenderEffect bottom = buildGlassChain(cfgBlurBottom, true, w, h, null);
-        recordPass(passBottom, nw, nh);
-        passBottom.setRenderEffect(bottom);
-
-        maskShader.setFloatUniform("size", w, h);
-        maskShader.setFloatUniform("split", 0.5f);
-        maskShader.setFloatUniform("band", 0.25f);
-        RenderEffect mask = RenderEffect.createRuntimeShaderEffect(maskShader, "content");
-        RenderEffect top = buildGlassChain(cfgBlur, false, w, h, mask);
-        recordPass(passTop, nw, nh);
-        passTop.setRenderEffect(top);
-    }
-
-    private void recordPass(RenderNode pass, int nw, int nh) {
-        pass.setPosition(0, 0, nw, nh);
-        RecordingCanvas rc = pass.beginRecording(nw, nh);
-        rc.drawRenderNode(node);
-        pass.endRecording();
     }
 
     @Override

@@ -140,21 +140,6 @@ final class LiquidGlassPanel extends View {
     private int cfgRefraction = -1;
     private int cfgAmount = -1;
     private int cfgWash = -1;
-    private final RenderNode mPassWeak = new RenderNode("wxGlassWeak");
-    private final RenderNode mPassStrong = new RenderNode("wxGlassStrong");
-    private RuntimeShader maskShader;
-    private static final String MASK_SHADER = ""
-            + "uniform shader content;\n"
-            + "uniform float2 size;\n"
-            + "uniform float toTop;\n"
-            + "half4 main(float2 p) {\n"
-            + "    float t = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);\n"
-            + "    float w = toTop > 0.5\n"
-            + "        ? 1.0 - smoothstep(0.25, 0.75, t)\n"
-            + "        : smoothstep(0.25, 0.75, t);\n"
-            + "    half4 c = content.eval(p);\n"
-            + "    return half4(c.rgb * w, c.a * w);\n"
-            + "}\n";
     private int mChainH;
     private float mChainRadius = -1f;
     private RenderEffect mSaturate;
@@ -241,12 +226,6 @@ final class LiquidGlassPanel extends View {
                 // Still frosted, just without the bent rim.
                 mLens = null;
                 LiquidGlassModule.logErr("lens shader rejected", t);
-            }
-            try {
-                maskShader = new RuntimeShader(MASK_SHADER);
-            } catch (Throwable t) {
-                maskShader = null;
-                LiquidGlassModule.logErr("gradient mask shader rejected", t);
             }
         }
         setTheme(night);
@@ -500,60 +479,6 @@ final class LiquidGlassPanel extends View {
         invalidate();
     }
 
-    /** Two masked blur passes: strong at the outer edge, weak towards the middle. */
-    private void drawGradient(Canvas canvas, RenderNode content, int w, int h,
-                              float radius, int nw, int nh, int strong, int weak) {
-        buildPass(mPassWeak, content, w, h, radius, nw, nh, weak, true, false);
-        buildPass(mPassStrong, content, w, h, radius, nw, nh, strong, false, true);
-        int save = canvas.save();
-        canvas.clipPath(mClip);
-        canvas.translate(-mPad, -mPad);
-        canvas.drawRenderNode(mPassWeak);
-        android.graphics.Paint plus = new android.graphics.Paint();
-        plus.setBlendMode(android.graphics.BlendMode.PLUS);
-        int layer = canvas.saveLayer(null, plus);
-        canvas.drawRenderNode(mPassStrong);
-        canvas.restoreToCount(layer);
-        canvas.restoreToCount(save);
-    }
-
-    private void buildPass(RenderNode pass, RenderNode content, int w, int h,
-                           float radius, int nw, int nh, int blurDp,
-                           boolean withLens, boolean top) {
-        pass.setPosition(0, 0, nw, nh);
-        RecordingCanvas rc = pass.beginRecording(nw, nh);
-        rc.drawRenderNode(content);
-        pass.endRecording();
-
-        float blur = Math.max(0, blurDp) * mDensity;
-        RenderEffect effect = blur <= 0.5f ? null
-                : RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP);
-        if (withLens && mLens != null) {
-            float effRefraction = Math.min(Math.max(1, cfgRefraction) * mDensity,
-                    Math.min(w, h) * 0.45f);
-            mLens.setFloatUniform("size", w, h);
-            mLens.setFloatUniform("offset", -mPad, -mPad);
-            mLens.setFloatUniform("cornerRadii", radius, radius, radius, radius);
-            mLens.setFloatUniform("refractionHeight", effRefraction);
-            mLens.setFloatUniform("refractionAmount",
-                    -effRefraction * (Math.max(10, cfgAmount) / 100f));
-            mLens.setFloatUniform("depthEffect", 0f);
-            RenderEffect lensEffect =
-                    RenderEffect.createRuntimeShaderEffect(mLens, "content");
-            effect = effect == null ? lensEffect
-                    : RenderEffect.createChainEffect(lensEffect, effect);
-        }
-        if (maskShader != null) {
-            maskShader.setFloatUniform("size", w, h);
-            maskShader.setFloatUniform("toTop", top ? 1f : 0f);
-            RenderEffect mask = RenderEffect.createRuntimeShaderEffect(
-                    maskShader, "content");
-            effect = effect == null ? mask
-                    : RenderEffect.createChainEffect(mask, effect);
-        }
-        pass.setRenderEffect(effect);
-    }
-
     private void drawGlass(Canvas canvas, int w, int h, float radius,
                            RenderNode node, int[] self, float captureScale) {
         ViewGroup pager = mBackdropRef.get();
@@ -565,14 +490,6 @@ final class LiquidGlassPanel extends View {
         int nw = w + mPad * 2;
         int nh = h + mPad * 2;
         node.setPosition(0, 0, nw, nh);
-        int strongBlur = cfgBlur;
-        int weakBlur = com.wechatglass.HookConfig.glassBlurBottom(getContext());
-        if (weakBlur != strongBlur && maskShader != null) {
-            // Gradient: record the backdrop once, then draw two differently
-            // blurred copies with complementary top/bottom masks (Kimi style).
-            drawGradient(canvas, node, w, h, radius, nw, nh, strongBlur, weakBlur);
-            return;
-        }
 
         RecordingCanvas rc = node.beginRecording(nw, nh);
         try {

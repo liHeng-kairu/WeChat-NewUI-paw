@@ -31,15 +31,15 @@ public final class HookConfig {
     static final String KEY_BALANCE_CARD = "balance_card";
     /** Draw the little tail on message bubbles; off = plain rounded rectangle. */
     static final String KEY_BUBBLE_TAIL = "bubble_tail";
+    /** Force chat message text to white; off keeps WeChat's native black. */
+    static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
     /** Glass tuning, pushed from the GUI. Values are plain ints. */
     static final String KEY_GLASS_BLUR = "glass_blur_dp";
-    static final String KEY_GLASS_BLUR_BOTTOM = "glass_blur_bottom_dp";
     static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
     static final String KEY_GLASS_WASH = "glass_wash_alpha";
     static final String KEY_GLASS_SATURATION = "glass_saturation_pct";
     static final int DEFAULT_GLASS_BLUR = 12;
-    static final int DEFAULT_GLASS_BLUR_BOTTOM = 4;
     static final int DEFAULT_GLASS_REFRACTION = 38;
     static final int DEFAULT_GLASS_AMOUNT = 140;
     static final int DEFAULT_GLASS_WASH = 51;
@@ -85,8 +85,8 @@ public final class HookConfig {
                         reply.putExtra(KEY_ROUND_AVATAR, roundAvatarEnabled(ctx));
                         reply.putExtra(KEY_BALANCE_CARD, balanceCardEnabled(ctx));
                         reply.putExtra(KEY_BUBBLE_TAIL, bubbleTail(ctx));
+                        reply.putExtra(KEY_CHAT_TEXT_WHITE, chatTextWhite(ctx));
                         reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
-                        reply.putExtra(KEY_GLASS_BLUR_BOTTOM, glassBlurBottom(ctx));
                         reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
                         reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
                         reply.putExtra(KEY_GLASS_WASH, glassWash(ctx));
@@ -108,9 +108,8 @@ public final class HookConfig {
                     boolean roundAvatar = intent.getBooleanExtra(KEY_ROUND_AVATAR, false);
                     boolean balanceCard = intent.getBooleanExtra(KEY_BALANCE_CARD, false);
                     boolean bubbleTail = intent.getBooleanExtra(KEY_BUBBLE_TAIL, false);
+                    boolean chatTextWhite = intent.getBooleanExtra(KEY_CHAT_TEXT_WHITE, false);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
-                    int glassBlurBottom = intent.getIntExtra(KEY_GLASS_BLUR_BOTTOM,
-                            DEFAULT_GLASS_BLUR_BOTTOM);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
                     int glassAmount = intent.getIntExtra(KEY_GLASS_AMOUNT, DEFAULT_GLASS_AMOUNT);
@@ -128,8 +127,8 @@ public final class HookConfig {
                             .putBoolean(KEY_ROUND_AVATAR, roundAvatar)
                             .putBoolean(KEY_BALANCE_CARD, balanceCard)
                             .putBoolean(KEY_BUBBLE_TAIL, bubbleTail)
+                            .putBoolean(KEY_CHAT_TEXT_WHITE, chatTextWhite)
                             .putInt(KEY_GLASS_BLUR, glassBlur)
-                            .putInt(KEY_GLASS_BLUR_BOTTOM, glassBlurBottom)
                             .putInt(KEY_GLASS_REFRACTION, glassRefraction)
                             .putInt(KEY_GLASS_AMOUNT, glassAmount)
                             .putInt(KEY_GLASS_WASH, glassWash)
@@ -220,14 +219,13 @@ public final class HookConfig {
         return boolWithModuleFallback(context, KEY_BUBBLE_TAIL, false);
     }
 
-    public static int glassBlur(Context context) {
-        return intWithModuleFallback(context, KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
+    /** Force chat message text white; default off (WeChat's native colour). */
+    static boolean chatTextWhite(Context context) {
+        return boolWithModuleFallback(context, KEY_CHAT_TEXT_WHITE, false);
     }
 
-    /** Blur radius at the bottom of a gradient glass surface. */
-    public static int glassBlurBottom(Context context) {
-        return intWithModuleFallback(context, KEY_GLASS_BLUR_BOTTOM,
-                DEFAULT_GLASS_BLUR_BOTTOM);
+    public static int glassBlur(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
     }
 
     public static int glassRefraction(Context context) {

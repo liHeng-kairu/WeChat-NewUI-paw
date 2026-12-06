@@ -81,6 +81,10 @@ final class ChatBubbleStyler {
     private static volatile boolean active;
     /** Whether the bubble draws a tail; refreshed with the 600ms poller. */
     private static volatile boolean bubbleTail;
+    /** Force message text white; off leaves WeChat's native colour untouched. */
+    private static volatile boolean forceWhiteText;
+    private static final java.util.WeakHashMap<View, Integer> TEXT_ORIGINAL =
+            new java.util.WeakHashMap<>();
     private static int diagnosticItemsLogged;
     // The 600ms poller asks for the switch once per visible row; the hook side
     // may have to fall back to XSharedPreferences (file IO) when the broadcast
@@ -306,6 +310,7 @@ final class ChatBubbleStyler {
                     boolean enabled = !HookConfig.nativeList(activity);
                     session.enabled = enabled;
                     bubbleTail = HookConfig.bubbleTail(activity);
+                    forceWhiteText = HookConfig.chatTextWhite(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -584,14 +589,13 @@ final class ChatBubbleStyler {
         }
         if (target instanceof TextView) {
             remember(target);
-            ((TextView) target).setTextColor(textColor);
+            applyMessageTextColor(target);
             M3Type.apply((TextView) target, M3Type.BODY_LARGE);
         } else {
             // MMNeat7extView extends View, not TextView.
             try {
                 remember(target);
-                target.getClass().getMethod("setTextColor", int.class)
-                        .invoke(target, textColor);
+                applyMessageTextColor(target);
             } catch (Throwable ignored) {
             }
         }
@@ -2052,6 +2056,48 @@ final class ChatBubbleStyler {
      * second bubble, so flatten nested containers that have a background and
      * hold more than one text (the quote card) back to transparent.
      */
+    /** White when the toggle is on, otherwise the message keeps WeChat's colour. */
+    private static void applyMessageTextColor(View target) {
+        if (forceWhiteText) {
+            Integer original = TEXT_ORIGINAL.get(target);
+            if (original == null) {
+                original = readTextColor(target);
+                if (original != null) {
+                    TEXT_ORIGINAL.put(target, original);
+                }
+            }
+            writeTextColor(target, 0xFFFFFFFF);
+        } else {
+            Integer original = TEXT_ORIGINAL.remove(target);
+            if (original != null) {
+                writeTextColor(target, original);
+            }
+        }
+    }
+
+    private static Integer readTextColor(View view) {
+        if (view instanceof TextView) {
+            return ((TextView) view).getCurrentTextColor();
+        }
+        try {
+            Object value = view.getClass().getMethod("getCurrentTextColor").invoke(view);
+            return value instanceof Integer ? (Integer) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void writeTextColor(View view, int color) {
+        if (view instanceof TextView) {
+            ((TextView) view).setTextColor(color);
+            return;
+        }
+        try {
+            view.getClass().getMethod("setTextColor", int.class).invoke(view, color);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void flattenNestedBubbles(View bubble, View content) {
         if (bubble instanceof ViewGroup) {
             flattenNested(bubble, content, 0);
