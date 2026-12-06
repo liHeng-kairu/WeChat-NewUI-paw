@@ -1649,7 +1649,7 @@ final class HomeGlassHook {
     }
 
     /** Native-language title for the unified list: 微信 / うぇいしん. */
-    private String wechatLabel(int unread) {
+    private String wechatLabel() {
         String base = "微信";
         if (activity != null) {
             android.content.res.Configuration config =
@@ -1660,7 +1660,7 @@ final class HomeGlassHook {
                 base = "うぇいしん";
             }
         }
-        return unread > 0 ? base + " " + unread : base;
+        return base;
     }
 
     private void updateTabState() {
@@ -1760,7 +1760,7 @@ final class HomeGlassHook {
         setChipVisible(scanChip, full);
         setChipVisible(titleChip, full && unified);
         if (full && unified && titleChip != null) {
-            titleChip.setLabel(wechatLabel(ConversationIndex.totalUnread()),
+            titleChip.setLabel(wechatLabel(),
                     Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
                     Ui.dp(activity, 17f));
         }
@@ -2939,7 +2939,7 @@ final class HomeGlassHook {
         }
 
         if (HookConfig.unifiedList(activity)) {
-            String label = wechatLabel(ConversationIndex.totalUnread());
+            String label = wechatLabel();
             if (titleChip != null) {
                 titleChip.setLabel(label,
                         Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
