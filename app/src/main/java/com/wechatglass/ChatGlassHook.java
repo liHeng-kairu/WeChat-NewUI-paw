@@ -1898,20 +1898,6 @@ final class ChatGlassHook {
                 ensurePanelGlass(v);
             }
         });
-        // The footer slides by translation only, so no layout callback fires
-        // while the panel is moving. Track the settled rectangle per frame, but
-        // commit it only when two consecutive frames agree: re-recording a
-        // 1032x933 strip on every animation frame is what made the glass flicker.
-        panel.getViewTreeObserver().addOnPreDrawListener(
-                new ViewTreeObserver.OnPreDrawListener() {
-                    @Override
-                    public boolean onPreDraw() {
-                        if (isLaidOutVisible(panel)) {
-                            updatePanelCapture(panel);
-                        }
-                        return true;
-                    }
-                });
         android.util.Log.i(TAG, "watch panel " + panel.getClass().getSimpleName());
     }
 
@@ -1956,15 +1942,10 @@ final class ChatGlassHook {
         return true;
     }
 
-    /** Consecutive frames the measured panel top has stayed the same. */
-    private int captureRectTop = Integer.MIN_VALUE;
-    private int captureRectHits;
-
     /**
-     * Tells the panel glass which screen rectangle to sample, from the panel's
-     * real position — but only once that position has been stable for a few
-     * frames. While the footer slides, the previous rectangle stays in use, so
-     * the glass keeps its content instead of flickering.
+     * Tells the panel glass which screen rectangle to sample. Called from the
+     * 600ms ticket (and on layout); no per-frame tracking, so the rectangle only
+     * changes a few times per second and the glass cannot flicker.
      */
     private void updatePanelCapture(View panel) {
         if (panel == null) {
@@ -1982,19 +1963,8 @@ final class ChatGlassHook {
             return;
         }
         int gapPx = Math.round(Ui.dp(activity, 6f));
-        int top = pl[1] + gapPx;
-        if (top == captureRectTop) {
-            captureRectHits++;
-        } else {
-            captureRectTop = top;
-            captureRectHits = 0;
-            return;
-        }
-        if (captureRectHits < 2) {
-            return;
-        }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
-                bg, pl[0], top,
+                bg, pl[0], pl[1] + gapPx,
                 Math.max(1, panel.getWidth()),
                 Math.max(1, panel.getHeight() - gapPx));
     }

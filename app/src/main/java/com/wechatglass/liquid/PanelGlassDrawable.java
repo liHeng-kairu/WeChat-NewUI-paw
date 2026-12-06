@@ -102,6 +102,8 @@ public final class PanelGlassDrawable extends Drawable {
     private final float[] radii = new float[8];
     private final Paint wash = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** WeChat-gray hairline around the card, so it reads as a surface. */
+    private final Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint flat = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     PanelGlassDrawable(View target, ViewGroup backdrop, float density, boolean night,
@@ -140,6 +142,9 @@ public final class PanelGlassDrawable extends Drawable {
         rim.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(Math.max(1f, density));
         rim.setColor(night ? 0x1FFFFFFF : 0x2EFFFFFF);
+        outline.setStyle(Paint.Style.STROKE);
+        outline.setStrokeWidth(Math.max(1f, density));
+        outline.setColor(night ? 0xFF3C3C3C : 0xFFD6D6D6);
         flat.setStyle(Paint.Style.FILL);
         flat.setColor(night ? 0xFF2C2C2C : 0xFFFFFFFF);
     }
@@ -334,6 +339,7 @@ public final class PanelGlassDrawable extends Drawable {
         if (!raw) {
             canvas.drawPath(clip, wash);
             canvas.drawPath(rimPath, rim);
+            canvas.drawPath(rimPath, outline);
         }
     }
 
