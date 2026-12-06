@@ -263,6 +263,7 @@ final class HomeGlassHook {
             // and the native one hidden without running the full geometry pass.
             keepNativeBarHidden();
             suppressTaskBarHeader();
+            clearStatusBarScrim();
             if (tabMode == 0) {
                 // WeChat repaints the status strip on resume/scroll; re-clear it
                 // on the existing tick instead of hooking its setter.
@@ -1102,6 +1103,45 @@ final class HomeGlassHook {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /**
+     * DrawStatusBarFrameLayout paints a 0..h rect with its own colour in
+     * dispatchDraw — that is the grey strip on 发现. It is a canvas draw, not a
+     * background, so zeroing the colour is the only way to hide it without a
+     * draw hook.
+     */
+    private void clearStatusBarScrim() {
+        if (decor == null) {
+            return;
+        }
+        View scrim = Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
+        if (scrim == null) {
+            return;
+        }
+        try {
+            if (readIntField(scrim, "i") != 0) {
+                setField(scrim, "i", 0);
+            }
+            if (readIntField(scrim, "m") != 0) {
+                setField(scrim, "m", 0);
+            }
+            if (scrim.getBackground() != null) {
+                scrim.setBackground(null);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private int readIntField(Object target, String name) {
+        try {
+            Object value = getField(target, name);
+            if (value instanceof Number) {
+                return ((Number) value).intValue();
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
     }
 
     /**
