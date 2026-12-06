@@ -1740,7 +1740,9 @@ final class HomeGlassHook {
         setChipVisible(scanChip, full);
         setChipVisible(titleChip, full && unified);
         if (full && unified && titleChip != null) {
-            titleChip.setLabel("微信",
+            int unread = ConversationIndex.totalUnread();
+            String label = unread > 0 ? "微信 " + unread : "微信";
+            titleChip.setLabel(label,
                     Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
                     Ui.dp(activity, 17f));
         }
@@ -2918,6 +2920,19 @@ final class HomeGlassHook {
             }
         }
 
+        if (HookConfig.unifiedList(activity)) {
+            int unread = ConversationIndex.totalUnread();
+            String label = unread > 0 ? "微信 " + unread : "微信";
+            titleChip.setLabel(label,
+                    Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
+                    Ui.dp(activity, 17f));
+            titleX = Ui.dp(activity, 8f);
+            titleW = Math.min(Ui.dp(activity, 120f),
+                    searchX - Ui.dp(activity, 6f) - titleX);
+            if (titleW < Ui.dp(activity, 72f)) {
+                titleW = Ui.dp(activity, 72f);
+            }
+        }
         applyChip(titleChip, titleX, top, titleW, chipHeight, Ui.dp(activity, 20f));
         applyChip(searchChip, searchX, top, chipHeight, chipHeight, chipHeight / 2f);
         applyChip(plusChip, plusX, top, chipHeight, chipHeight, chipHeight / 2f);

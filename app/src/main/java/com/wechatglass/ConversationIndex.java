@@ -58,6 +58,26 @@ final class ConversationIndex {
         return loaded;
     }
 
+    /** Total unread across friends, groups and system conversations. */
+    static int totalUnread() {
+        int total = 0;
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        total += sumUnread(FRIENDS, seen);
+        total += sumUnread(GROUPS, seen);
+        total += sumUnread(SYSTEM, seen);
+        return total;
+    }
+
+    private static int sumUnread(List<Entry> entries, java.util.HashSet<String> seen) {
+        int sum = 0;
+        for (Entry entry : entries) {
+            if (entry.unread > 0 && seen.add(entry.username)) {
+                sum += entry.unread;
+            }
+        }
+        return sum;
+    }
+
     static int version() {
         return version;
     }
