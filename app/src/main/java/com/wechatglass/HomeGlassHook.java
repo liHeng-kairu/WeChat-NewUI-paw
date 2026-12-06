@@ -1046,6 +1046,47 @@ final class HomeGlassHook {
         return bottomTab;
     }
 
+    private static int propInt(String key, int def) {
+        try {
+            Object value = Class.forName("android.os.SystemProperties")
+                    .getMethod("get", String.class, String.class)
+                    .invoke(null, key, "");
+            if (value instanceof String && !((String) value).isEmpty()) {
+                return Integer.parseInt((String) value);
+            }
+        } catch (Throwable ignored) {
+        }
+        return def;
+    }
+
+    /** Probe target by index; painted magenta to identify the layer on screen. */
+    private View probeTarget(int probe) {
+        switch (probe) {
+            case 2:
+                return actionBar;
+            case 3:
+                return decor == null ? null : decor.findViewById(android.R.id.content);
+            case 4:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "FirstScreenFrameLayout");
+            case 5:
+                if (pagerView instanceof ViewGroup) {
+                    ViewGroup pager = (ViewGroup) pagerView;
+                    int tab = currentTab();
+                    if (tab >= 0 && tab < pager.getChildCount()) {
+                        return pager.getChildAt(tab);
+                    }
+                }
+                return null;
+            case 6:
+                return pagerView;
+            case 7:
+                return decor;
+            default:
+                return null;
+        }
+    }
+
     private static boolean prop(String key) {
         try {
             Object value = Class.forName("android.os.SystemProperties")
@@ -1088,12 +1129,15 @@ final class HomeGlassHook {
             return;
         }
         boolean otherTab = currentTab() > 0;
-        if (prop("debug.wxglass.bar.probe")) {
-            // Magenta probe: paint the suspect layer so it is obvious on screen.
-            taskBar.setVisibility(View.VISIBLE);
-            taskBar.setAlpha(1f);
-            taskBar.setTranslationY(0f);
-            taskBar.setBackgroundColor(0xFFFF00FF);
+        int probe = propInt("debug.wxglass.bar.probe", 0);
+        if (probe > 0) {
+            // Magenta probe: paint one suspect layer so it is obvious on screen.
+            View target = probe == 1 ? taskBar : probeTarget(probe);
+            if (target != null) {
+                target.setVisibility(View.VISIBLE);
+                target.setAlpha(1f);
+                target.setBackgroundColor(0xFFFF00FF);
+            }
             return;
         }
         if (otherTab) {
