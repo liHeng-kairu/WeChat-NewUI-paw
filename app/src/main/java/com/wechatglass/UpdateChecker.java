@@ -184,7 +184,8 @@ final class UpdateChecker {
             }
             return release;
         } catch (Throwable t) {
-            android.util.Log.e("WeChatGlassUpdate", "fetch failed", t);
+            android.util.Log.e("WeChatGlassUpdate",
+                    "fetch failed: " + t.getClass().getName() + ": " + t.getMessage(), t);
             return null;
         } finally {
             if (connection != null) {
