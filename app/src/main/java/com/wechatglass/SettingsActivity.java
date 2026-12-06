@@ -177,6 +177,14 @@ public class SettingsActivity extends Activity {
         actions.addView(openButton, new LinearLayout.LayoutParams(0, dp(72), 1f));
         root.addView(actions, lp(-1, -2, 0, dp(8)));
 
+        Button updateButton = new Button(this);
+        updateButton.setText("检查更新");
+        updateButton.setAllCaps(false);
+        updateButton.setTextSize(15f);
+        updateButton.setOnClickListener(v -> UpdateChecker.checkNow(this));
+        styleButton(updateButton, false);
+        root.addView(updateButton, lp(-1, dp(56), 0, dp(8)));
+
         // 会话分类（排在「液态玻璃」前面）
         root.addView(section("会话分类", card, onBg, onVar));
 
@@ -610,6 +618,7 @@ public class SettingsActivity extends Activity {
         } else {
             hasResumed = true;
         }
+        UpdateChecker.maybeAutoCheck(this);
     }
 
     @Override
