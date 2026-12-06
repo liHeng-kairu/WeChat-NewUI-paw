@@ -1046,6 +1046,17 @@ final class HomeGlassHook {
         return bottomTab;
     }
 
+    private static boolean prop(String key) {
+        try {
+            Object value = Class.forName("android.os.SystemProperties")
+                    .getMethod("get", String.class, String.class)
+                    .invoke(null, key, "");
+            return value instanceof String && "1".equals(value);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /**
      * The TaskBar container is a header of the conversation list. It stays in
      * the pager and gets drawn above 通讯录/发现/我, which looked like the native
@@ -1077,6 +1088,14 @@ final class HomeGlassHook {
             return;
         }
         boolean otherTab = currentTab() > 0;
+        if (prop("debug.wxglass.bar.probe")) {
+            // Magenta probe: paint the suspect layer so it is obvious on screen.
+            taskBar.setVisibility(View.VISIBLE);
+            taskBar.setAlpha(1f);
+            taskBar.setTranslationY(0f);
+            taskBar.setBackgroundColor(0xFFFF00FF);
+            return;
+        }
         if (otherTab) {
             // WeChat re-shows this header from its own scroll/animation code, so
             // GONE alone is not enough: also fade it out and push it off-screen.
