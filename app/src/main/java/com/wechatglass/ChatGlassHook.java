@@ -1922,6 +1922,10 @@ final class ChatGlassHook {
             updatePanelCapture(panel);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
+            // WeChat paints an open panel into a cached layer and then stops
+            // repainting the subtree. Without this the background never gets a
+            // second draw, so the glass is set but never reaches the screen.
+            panel.invalidate();
             return true;
         }
         android.graphics.drawable.Drawable glass =
