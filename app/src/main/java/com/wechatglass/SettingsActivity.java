@@ -64,6 +64,7 @@ public class SettingsActivity extends Activity {
     private M3Switch mediaBubbleSwitch;
     private M3Switch bubbleTailSwitch;
     private M3Switch chatTextWhiteSwitch;
+    private M3Switch redPacketIconSwitch;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -74,6 +75,7 @@ public class SettingsActivity extends Activity {
     private static final String KEY_MEDIA_BUBBLE = "media_bubble";
     private static final String KEY_BUBBLE_TAIL = "bubble_tail";
     private static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
+    private static final String KEY_RED_PACKET_ICON = "red_packet_icon";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -425,6 +427,30 @@ public class SettingsActivity extends Activity {
         bubbleTailRow.addView(bubbleTailSwitch);
         root.addView(bubbleTailRow, lp(-1, -2, 0, dp(8)));
 
+        // 7.6 红包图标使用主题图标（默认微信原生）
+        LinearLayout redPacketRow = new LinearLayout(this);
+        redPacketRow.setOrientation(LinearLayout.HORIZONTAL);
+        redPacketRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView redPacketLabel = new TextView(this);
+        redPacketLabel.setText("红包图标使用MD图标");
+        redPacketLabel.setTextSize(16f);
+        redPacketLabel.setTextColor(onBg);
+        redPacketRow.addView(redPacketLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        redPacketIconSwitch = new M3Switch(this);
+        redPacketIconSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_RED_PACKET_ICON, false));
+        redPacketIconSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !redPacketIconSwitch.isChecked();
+            redPacketIconSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_RED_PACKET_ICON, on).commit();
+            pushConfig();
+        });
+        redPacketRow.addView(redPacketIconSwitch);
+        root.addView(redPacketRow, lp(-1, -2, 0, dp(8)));
+
         TextView gatedHint = new TextView(this);
         gatedHint.setText("圆形头像、媒体气泡、小尾巴与每条消息时间需先开启 Material Design，否则不可用。");
         gatedHint.setTextSize(13f);
@@ -673,6 +699,14 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_CHAT_TEXT_WHITE, white).apply();
                 }
+                if (intent.hasExtra("red_packet_icon")) {
+                    boolean md = intent.getBooleanExtra("red_packet_icon", false);
+                    if (redPacketIconSwitch != null) {
+                        redPacketIconSwitch.setCheckedNoAnim(md);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_RED_PACKET_ICON, md).apply();
+                }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
                     if (unifiedListSwitch != null) {
@@ -756,6 +790,8 @@ public class SettingsActivity extends Activity {
                     bubbleTailSwitch != null && bubbleTailSwitch.isChecked());
             intent.putExtra("chat_text_white",
                     chatTextWhiteSwitch != null && chatTextWhiteSwitch.isChecked());
+            intent.putExtra("red_packet_icon",
+                    redPacketIconSwitch != null && redPacketIconSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",

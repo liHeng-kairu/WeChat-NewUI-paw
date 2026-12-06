@@ -83,6 +83,11 @@ final class ChatBubbleStyler {
     private static volatile boolean bubbleTail;
     /** Force message text white; off leaves WeChat's native colour untouched. */
     private static volatile boolean forceWhiteText;
+    private static volatile boolean redPacketIconOn;
+    private static final java.util.WeakHashMap<View, Boolean> PAG_HIDDEN =
+            new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<android.widget.ImageView,
+            android.graphics.drawable.Drawable> ICON_ORIGINAL = new java.util.WeakHashMap<>();
     private static final java.util.WeakHashMap<View, Integer> TEXT_ORIGINAL =
             new java.util.WeakHashMap<>();
     private static int diagnosticItemsLogged;
@@ -311,6 +316,7 @@ final class ChatBubbleStyler {
                     session.enabled = enabled;
                     bubbleTail = HookConfig.bubbleTail(activity);
                     forceWhiteText = HookConfig.chatTextWhite(activity);
+                    redPacketIconOn = HookConfig.redPacketIcon(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -2106,11 +2112,37 @@ final class ChatBubbleStyler {
      * made invisible and the icon becomes the themed gift glyph.
      */
     private static void styleRedPacketCard(View card) {
+        if (!redPacketIconOn) {
+            restoreNativeRedPacket();
+            return;
+        }
         if (!hasPagLayer(card, 0)) {
             return;
         }
         hidePagLayer(card, 0);
         replaceCardIcon(card, 0);
+    }
+
+    /** Puts the PAG layer and the original icon back when the toggle is off. */
+    private static void restoreNativeRedPacket() {
+        if (PAG_HIDDEN.isEmpty() && ICON_ORIGINAL.isEmpty()) {
+            return;
+        }
+        for (View view : PAG_HIDDEN.keySet()) {
+            if (view != null) {
+                view.setVisibility(View.VISIBLE);
+            }
+        }
+        for (java.util.Map.Entry<android.widget.ImageView,
+                android.graphics.drawable.Drawable> entry : ICON_ORIGINAL.entrySet()) {
+            android.widget.ImageView image = entry.getKey();
+            if (image != null) {
+                image.setImageDrawable(entry.getValue());
+            }
+        }
+        PAG_HIDDEN.clear();
+        ICON_ORIGINAL.clear();
+        CARD_ICONS.clear();
     }
 
     private static boolean hasPagLayer(View root, int depth) {
@@ -2136,6 +2168,7 @@ final class ChatBubbleStyler {
             return;
         }
         if (root.getClass().getName().contains("PAGView")) {
+            PAG_HIDDEN.put(root, Boolean.TRUE);
             if (root.getVisibility() != View.INVISIBLE) {
                 root.setVisibility(View.INVISIBLE);
             }
@@ -2163,6 +2196,7 @@ final class ChatBubbleStyler {
             if (w > 0 && h > 0 && w <= M3Theme.dp(image.getContext(), 48f)
                     && image.getDrawable() != null) {
                 CARD_ICONS.put(image, Boolean.TRUE);
+                ICON_ORIGINAL.put(image, image.getDrawable());
                 image.setImageDrawable(new ThemedIconDrawable(0xFFFFFFFF));
             }
             return;

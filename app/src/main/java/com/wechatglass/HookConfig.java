@@ -33,6 +33,8 @@ public final class HookConfig {
     static final String KEY_BUBBLE_TAIL = "bubble_tail";
     /** Force chat message text to white; off keeps WeChat's native black. */
     static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
+    /** Replace the red packet card icon with the themed glyph; off = native. */
+    static final String KEY_RED_PACKET_ICON = "red_packet_icon";
     /** Glass tuning, pushed from the GUI. Values are plain ints. */
     static final String KEY_GLASS_BLUR = "glass_blur_dp";
     static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
@@ -86,6 +88,7 @@ public final class HookConfig {
                         reply.putExtra(KEY_BALANCE_CARD, balanceCardEnabled(ctx));
                         reply.putExtra(KEY_BUBBLE_TAIL, bubbleTail(ctx));
                         reply.putExtra(KEY_CHAT_TEXT_WHITE, chatTextWhite(ctx));
+                        reply.putExtra(KEY_RED_PACKET_ICON, redPacketIcon(ctx));
                         reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
                         reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
                         reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
@@ -109,6 +112,7 @@ public final class HookConfig {
                     boolean balanceCard = intent.getBooleanExtra(KEY_BALANCE_CARD, false);
                     boolean bubbleTail = intent.getBooleanExtra(KEY_BUBBLE_TAIL, false);
                     boolean chatTextWhite = intent.getBooleanExtra(KEY_CHAT_TEXT_WHITE, false);
+                    boolean redPacketIcon = intent.getBooleanExtra(KEY_RED_PACKET_ICON, false);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -128,6 +132,7 @@ public final class HookConfig {
                             .putBoolean(KEY_BALANCE_CARD, balanceCard)
                             .putBoolean(KEY_BUBBLE_TAIL, bubbleTail)
                             .putBoolean(KEY_CHAT_TEXT_WHITE, chatTextWhite)
+                            .putBoolean(KEY_RED_PACKET_ICON, redPacketIcon)
                             .putInt(KEY_GLASS_BLUR, glassBlur)
                             .putInt(KEY_GLASS_REFRACTION, glassRefraction)
                             .putInt(KEY_GLASS_AMOUNT, glassAmount)
@@ -222,6 +227,11 @@ public final class HookConfig {
     /** Force chat message text white; default off (WeChat's native colour). */
     static boolean chatTextWhite(Context context) {
         return boolWithModuleFallback(context, KEY_CHAT_TEXT_WHITE, false);
+    }
+
+    /** Use the Material themed icon on red packet cards; default native. */
+    static boolean redPacketIcon(Context context) {
+        return boolWithModuleFallback(context, KEY_RED_PACKET_ICON, false);
     }
 
     public static int glassBlur(Context context) {
