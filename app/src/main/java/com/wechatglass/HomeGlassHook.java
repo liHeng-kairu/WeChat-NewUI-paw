@@ -2520,10 +2520,56 @@ final class HomeGlassHook {
         return false;
     }
 
+    private long lastTopDump;
+
+    /** Diagnostic: what is actually visible in the top strip on tabs 1..3. */
+    private void logVisibleTop() {
+        if (bottomTab <= 0 || decor == null) {
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastTopDump < 3000L) {
+            return;
+        }
+        lastTopDump = now;
+        StringBuilder sb = new StringBuilder("top tab=" + bottomTab);
+        collectTop(decor, 0, sb, 0);
+        Log.i(TAG, sb.toString());
+    }
+
+    private int collectTop(View view, int depth, StringBuilder sb, int printed) {
+        if (view == null || depth > 12 || printed >= 14) {
+            return printed;
+        }
+        if (view instanceof ViewGroup && view.getVisibility() == View.VISIBLE) {
+            int[] loc = new int[2];
+            view.getLocationOnScreen(loc);
+            if (loc[1] >= 0 && loc[1] < 260 && view.getHeight() > 20) {
+                sb.append(' ').append(depth).append(':')
+                        .append(view.getClass().getSimpleName())
+                        .append('#').append(Integer.toHexString(view.getId()))
+                        .append('@').append(loc[1])
+                        .append(' ').append(view.getWidth()).append('x')
+                        .append(view.getHeight())
+                        .append(" a=").append(view.getAlpha())
+                        .append(" bg=").append(view.getBackground() == null ? "-" : "+");
+                printed++;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount() && printed < 14; i++) {
+                printed = collectTop(group.getChildAt(i), depth + 1, sb, printed);
+            }
+        }
+        return printed;
+    }
+
     private void updateGeometry() {
         if (!installed && renderer == null) {
             return;
         }
+        logVisibleTop();
         forceContentBehindTop();
         View contentRoot = decor.findViewById(android.R.id.content);
         clearTopPaddings(contentRoot);
