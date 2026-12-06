@@ -1513,6 +1513,8 @@ final class HomeGlassHook {
             } catch (Throwable ignored) {
             }
         }
+        bottomTab = tab;
+        suppressTaskBarHeader();
         int mode;
         if (tab >= 0) {
             // 0 = Weixin, 1 = Discover, 2 = Contacts, 3 = Me. Only the Weixin
@@ -2577,6 +2579,9 @@ final class HomeGlassHook {
         }
         lastTopDump = now;
         StringBuilder sb = new StringBuilder("top tab=" + bottomTab);
+        sb.append(" actionBar=").append(actionBar == null ? "null"
+                : actionBar.getVisibility() + " a=" + actionBar.getAlpha()
+                + " ty=" + Math.round(actionBar.getTranslationY()) + " h=" + actionBar.getHeight());
         collectTop(decor, 0, sb, 0);
         Log.i(TAG, sb.toString());
     }
