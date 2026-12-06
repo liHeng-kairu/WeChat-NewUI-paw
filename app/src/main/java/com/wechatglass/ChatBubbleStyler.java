@@ -2124,8 +2124,7 @@ final class ChatBubbleStyler {
                 android.graphics.drawable.Drawable drawable = image.getDrawable();
                 if (drawable != null) {
                     CARD_ICONS.put(image, Boolean.TRUE);
-                    image.setImageDrawable(
-                            whiteSilhouette(context, drawable, Math.max(w, h)));
+                    image.setImageDrawable(new ThemedIconDrawable(0xFFFFFFFF));
                 }
             }
             return;
