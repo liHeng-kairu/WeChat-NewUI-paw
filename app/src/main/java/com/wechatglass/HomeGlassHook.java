@@ -428,7 +428,7 @@ final class HomeGlassHook {
             if (bottomTab <= 0) {
                 hook.applyStatusBar(false);
             }
-            hook.restoreTabOnResume();
+            hook.logResumeState();
         }
     }
 
@@ -477,6 +477,22 @@ final class HomeGlassHook {
                 collectPagers(group.getChildAt(i), depth + 1, sb);
             }
         }
+    }
+
+    /** Diagnostic only: where the pager is when LauncherUI resumes. */
+    private void logResumeState() {
+        logAllPagers();
+        int index = -1;
+        if (pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+                if (current instanceof Integer) {
+                    index = (Integer) current;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        Log.i(TAG, "resume tab=" + index + " bottomTab=" + bottomTab + " (wechat-managed)");
     }
 
     private void restoreTabOnResume() {
@@ -890,7 +906,7 @@ final class HomeGlassHook {
         installed = true;
         attachedAt = android.os.SystemClock.uptimeMillis();
         updateGeometry();
-        restoreLastTab();
+        // restoreLastTab(); // disabled: let WeChat decide where to return
         lastGeometrySignature = geometrySignature();
         handler.postDelayed(tick, 600L);
         if (renderer != null) {
