@@ -2047,6 +2047,7 @@ final class ChatBubbleStyler {
             }
         }
         applyCardTheme(card, card, avatar, textTarget, color, textColor, 0);
+        tintCardIcons(card, context, 0);
         logAppliedSurface("card", card);
     }
 
@@ -2095,6 +2096,64 @@ final class ChatBubbleStyler {
         try {
             view.getClass().getMethod("setTextColor", int.class).invoke(view, color);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static final java.util.WeakHashMap<View, Boolean> CARD_ICONS =
+            new java.util.WeakHashMap<>();
+
+    /**
+     * Red-packet / transfer cards carry a small coloured glyph. Replace it with a
+     * flat white silhouette: the original shape is rasterised and every colour is
+     * forced to white, which is the simplest monochrome form of the icon.
+     */
+    private static void tintCardIcons(View root, Context context, int depth) {
+        if (root == null || depth > 4) {
+            return;
+        }
+        if (root instanceof android.widget.ImageView) {
+            android.widget.ImageView image = (android.widget.ImageView) root;
+            if (CARD_ICONS.containsKey(image)) {
+                return;
+            }
+            int w = image.getWidth();
+            int h = image.getHeight();
+            int min = M3Theme.dp(context, 12f);
+            int max = M3Theme.dp(context, 48f);
+            if (w >= min && w <= max && h >= min && h <= max) {
+                android.graphics.drawable.Drawable drawable = image.getDrawable();
+                if (drawable != null) {
+                    CARD_ICONS.put(image, Boolean.TRUE);
+                    image.setImageDrawable(
+                            whiteSilhouette(context, drawable, Math.max(w, h)));
+                }
+            }
+            return;
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                tintCardIcons(group.getChildAt(i), context, depth + 1);
+            }
+        }
+    }
+
+    private static android.graphics.drawable.Drawable whiteSilhouette(
+            Context context, android.graphics.drawable.Drawable source, int size) {
+        try {
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                    Math.max(1, size), Math.max(1, size),
+                    android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            android.graphics.drawable.Drawable copy = source.getConstantState() != null
+                    ? source.getConstantState().newDrawable() : source;
+            copy.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+            copy.draw(canvas);
+            canvas.drawColor(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+            return new android.graphics.drawable.BitmapDrawable(
+                    context.getResources(), bitmap);
+        } catch (Throwable t) {
+            return source;
         }
     }
 
