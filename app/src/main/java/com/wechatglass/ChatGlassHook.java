@@ -1478,6 +1478,15 @@ final class ChatGlassHook {
         // alone. Scrolling still moves older content under the floating panel.
         if (panelOpen && !lastPanelOpenState) {
             Log.i(TAG, "panel opened -> scrollToBottom");
+            // Reserve exactly the panel height at the end of the list: at the
+            // bottom the last message then rests on the panel's top edge, while
+            // scrolling up still slides messages under the glass.
+            int panelHeight = openPanelHeight();
+            if (list != null && panelHeight > 0) {
+                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(),
+                        list.getPaddingRight(),
+                        listBaseBottom + panelHeight + Ui.dp(activity, 8f));
+            }
             scrollListToBottom();
         }
         lastPanelOpenState = panelOpen;
@@ -2081,6 +2090,19 @@ final class ChatGlassHook {
                         return true;
                     }
                 });
+    }
+
+    /** Height of whichever panel is open, 0 when none. */
+    private int openPanelHeight() {
+        if (footer == null) {
+            return 0;
+        }
+        View emoji = Ui.findByClassContains(footer, "SmileyPanelImpl");
+        if (isLaidOutVisible(emoji)) {
+            return emoji.getHeight();
+        }
+        View plus = resolveFooterPanel();
+        return isLaidOutVisible(plus) ? plus.getHeight() : 0;
     }
 
     /** True while the emoji or "+" panel (including its drawer) is open. */
