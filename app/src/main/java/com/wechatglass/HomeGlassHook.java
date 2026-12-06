@@ -1129,6 +1129,11 @@ final class HomeGlassHook {
             if (scrim.getBackground() != null) {
                 scrim.setBackground(null);
             }
+            // The frame pads its content down by the status-bar height; that
+            // strip is where the grey band shows once the colour is cleared.
+            if (scrim.getPaddingTop() != 0 || scrim.getPaddingBottom() != 0) {
+                scrim.setPadding(0, 0, 0, 0);
+            }
         } catch (Throwable ignored) {
         }
     }
