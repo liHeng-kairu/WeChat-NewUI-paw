@@ -250,6 +250,30 @@ public class SettingsActivity extends Activity {
         row.addView(glass);
         root.addView(row, lp(-1, -2, 0, dp(8)));
 
+        // 液态玻璃参数（实时生效，默认值 = 当前观感）
+        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 4, 24, 12);
+        addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
+        addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
+        addGlassSlider(root, onBg, "面层浓度", KEY_GLASS_WASH, 0, 160, 51);
+        addGlassSlider(root, onBg, "饱和度", KEY_GLASS_SATURATION, 100, 250, 150);
+        Button resetGlass = new Button(this);
+        resetGlass.setText("复原默认参数");
+        resetGlass.setAllCaps(false);
+        resetGlass.setTextSize(15f);
+        resetGlass.setOnClickListener(v -> {
+            getSharedPreferences(PREFS, 0).edit()
+                    .putInt(KEY_GLASS_BLUR, 12)
+                    .putInt(KEY_GLASS_REFRACTION, 38)
+                    .putInt(KEY_GLASS_AMOUNT, 140)
+                    .putInt(KEY_GLASS_WASH, 51)
+                    .putInt(KEY_GLASS_SATURATION, 150)
+                    .apply();
+            pushConfig();
+            recreate();
+        });
+        styleButton(resetGlass, false);
+        root.addView(resetGlass, lp(-1, dp(52), 0, dp(8)));
+
         // 4. 聊天壁纸：已改为自动跟随微信自身的聊天背景，手动选择保留但禁用。
         root.addView(section("聊天页液态玻璃背景壁纸", card, onBg, onVar));
 
@@ -437,31 +461,6 @@ public class SettingsActivity extends Activity {
         balanceHint.setTextSize(13f);
         balanceHint.setTextColor(onVar);
         root.addView(balanceHint, lp(-1, -2, 0, dp(16)));
-
-        // 液态玻璃参数（实时生效，默认值 = 当前观感）
-        root.addView(section("液态玻璃参数", card, onBg, onVar));
-        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 4, 24, 12);
-        addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
-        addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
-        addGlassSlider(root, onBg, "面层浓度", KEY_GLASS_WASH, 0, 160, 51);
-        addGlassSlider(root, onBg, "饱和度", KEY_GLASS_SATURATION, 100, 250, 150);
-        Button resetGlass = new Button(this);
-        resetGlass.setText("复原默认参数");
-        resetGlass.setAllCaps(false);
-        resetGlass.setTextSize(15f);
-        resetGlass.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, 0).edit()
-                    .putInt(KEY_GLASS_BLUR, 12)
-                    .putInt(KEY_GLASS_REFRACTION, 38)
-                    .putInt(KEY_GLASS_AMOUNT, 140)
-                    .putInt(KEY_GLASS_WASH, 51)
-                    .putInt(KEY_GLASS_SATURATION, 150)
-                    .apply();
-            pushConfig();
-            recreate();
-        });
-        styleButton(resetGlass, false);
-        root.addView(resetGlass, lp(-1, dp(52), 0, dp(8)));
 
         // 动态色彩
         root.addView(section("动态色彩", card, onBg, onVar));
@@ -733,7 +732,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** One labelled slider row for the liquid-glass tuning section. */
+    /** One labelled M3 Expressive slider row for the liquid-glass tuning. */
     private void addGlassSlider(LinearLayout root, int onBg, String label, String key,
                                 int min, int max, int def) {
         LinearLayout box = new LinearLayout(this);
@@ -744,30 +743,17 @@ public class SettingsActivity extends Activity {
         int value = getSharedPreferences(PREFS, 0).getInt(key, def);
         value = Math.max(min, Math.min(max, value));
         title.setText(label + "：" + value);
-        android.widget.SeekBar bar = new android.widget.SeekBar(this);
-        bar.setMax(max - min);
-        bar.setProgress(value - min);
-        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(android.widget.SeekBar seekBar, int progress,
-                                          boolean fromUser) {
-                title.setText(label + "：" + (min + progress));
-            }
-
-            @Override
-            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
-                int v = min + seekBar.getProgress();
+        M3Slider slider = new M3Slider(this, min, max, value);
+        slider.setOnChange((v, committed) -> {
+            title.setText(label + "：" + v);
+            if (committed) {
                 userToggled = true;
                 getSharedPreferences(PREFS, 0).edit().putInt(key, v).apply();
                 pushConfig();
             }
         });
         box.addView(title, lp(-1, -2, 0, 0));
-        box.addView(bar, lp(-1, -2, 0, 0));
+        box.addView(slider, lp(-1, -2, 0, 0));
         root.addView(box, lp(-1, -2, 0, dp(6)));
     }
 
