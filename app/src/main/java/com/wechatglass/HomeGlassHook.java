@@ -1032,6 +1032,20 @@ final class HomeGlassHook {
      * Its parent is a FrameLayout, which ignores GONE children, so the layout
      * is unchanged while TaskBarContainer.o keeps pointing at a live view.
      */
+    /** Current pager page, falling back to the last setTo index. */
+    private int currentTab() {
+        if (pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+                if (current instanceof Integer) {
+                    return (Integer) current;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return bottomTab;
+    }
+
     /**
      * The TaskBar container is a header of the conversation list. It stays in
      * the pager and gets drawn above 通讯录/发现/我, which looked like the native
@@ -1062,7 +1076,7 @@ final class HomeGlassHook {
         if (taskBar == null) {
             return;
         }
-        boolean otherTab = bottomTab > 0;
+        boolean otherTab = currentTab() > 0;
         if (otherTab) {
             // WeChat re-shows this header from its own scroll/animation code, so
             // GONE alone is not enough: also fade it out and push it off-screen.
