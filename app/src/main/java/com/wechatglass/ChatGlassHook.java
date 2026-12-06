@@ -322,6 +322,7 @@ final class ChatGlassHook {
         }
         setupFooter();
         setupList();
+        installListCounterShift();
         applyEdgeLayout();
 
         ViewTreeObserver observer = decor.getViewTreeObserver();
@@ -1967,6 +1968,42 @@ final class ChatGlassHook {
         return true;
     }
 
+    /**
+     * WeChat slides the message list up by the panel height when a panel opens.
+     * This keeps the list visually in place by applying the exact inverse, frame
+     * by frame — so the panel really floats above live messages instead of over
+     * wallpaper, and nothing jumps when it opens or closes.
+     */
+    private void installListCounterShift() {
+        if (list == null || decor == null) {
+            return;
+        }
+        final View listView = list;
+        decor.getViewTreeObserver().addOnPreDrawListener(
+                new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        if (!attached) {
+                            return true;
+                        }
+                        int[] ll = new int[2];
+                        listView.getLocationOnScreen(ll);
+                        float current = listView.getTranslationY();
+                        // Position without our own translation.
+                        float base = ll[1] - current;
+                        float target = base < -1f ? -base : 0f;
+                        float screenH = decor.getHeight();
+                        if (screenH > 0 && target > screenH) {
+                            target = 0f;
+                        }
+                        if (Math.abs(target - current) > 0.5f) {
+                            listView.setTranslationY(target);
+                        }
+                        return true;
+                    }
+                });
+    }
+
     /** True while the emoji or "+" panel (including its drawer) is open. */
     private boolean isPanelOpen() {
         if (footer == null) {
@@ -2069,22 +2106,8 @@ final class ChatGlassHook {
         }
         int gapPx = Math.round(Ui.dp(activity, 6f));
         int capH = Math.max(1, panel.getHeight() - gapPx);
-        // The panel itself sits over wallpaper: WeChat pushes the message list
-        // above it. Sample the strip immediately above the input row instead —
-        // that is live conversation content, and nothing has to move on screen.
-        int capTop = pl[1] - capH;
-        if (inputRow != null && inputRow.getWidth() > 0) {
-            int[] il = new int[2];
-            inputRow.getLocationOnScreen(il);
-            if (il[1] > capH / 2) {
-                capTop = il[1] - capH;
-            }
-        }
-        if (screenH > 0) {
-            capTop = Math.max(0, Math.min(capTop, screenH - capH));
-        }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
-                bg, pl[0], capTop,
+                bg, pl[0], pl[1] + gapPx,
                 Math.max(1, panel.getWidth()),
                 capH);
     }
