@@ -261,6 +261,31 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                     "com.tencent.mm.ui.LauncherUIBottomTabView", cl, "setTo",
                     int.class, new XC_MethodHook() {
                         @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                if (!(param.args[0] instanceof Integer)) {
+                                    return;
+                                }
+                                int tab = (Integer) param.args[0];
+                                if (tab != 0 || !(param.thisObject instanceof android.view.View)) {
+                                    return;
+                                }
+                                // WeChat returns from a full-screen page (我 →
+                                // 服务) with a programmatic setTo(0). The user
+                                // did not tap the home tab, so keep the tab they
+                                // were on. A real tap happens while the window
+                                // has focus and is left untouched.
+                                int keep = HomeGlassHook.tabToKeepOnProgrammaticZero(
+                                        (android.view.View) param.thisObject);
+                                if (keep > 0) {
+                                    param.args[0] = keep;
+                                    XposedBridge.log(TAG + " setTo(0) redirected to " + keep);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+
+                        @Override
                         protected void afterHookedMethod(MethodHookParam param) {
                             try {
                                 Object tab = param.args[0];

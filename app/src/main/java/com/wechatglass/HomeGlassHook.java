@@ -136,6 +136,31 @@ final class HomeGlassHook {
         }
     }
 
+    /**
+     * Decides whether a programmatic {@code setTo(0)} should be redirected to
+     * the tab the user was on. Called from the setTo hook before WeChat runs it:
+     * a real tap happens while LauncherUI has window focus, a return from a
+     * full-screen page does not.
+     */
+    static int tabToKeepOnProgrammaticZero(View tabView) {
+        if (bottomTab <= 0) {
+            return -1;
+        }
+        android.content.Context context = tabView.getContext();
+        android.app.Activity activity = null;
+        while (context instanceof android.content.ContextWrapper) {
+            if (context instanceof android.app.Activity) {
+                activity = (android.app.Activity) context;
+                break;
+            }
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        if (activity != null && activity.hasWindowFocus()) {
+            return -1;
+        }
+        return bottomTab;
+    }
+
     /** Last tab the user actually selected, kept across a LauncherUI rebuild. */
     private static int lastTab = -1;
 
