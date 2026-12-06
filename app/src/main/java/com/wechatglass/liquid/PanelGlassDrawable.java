@@ -428,7 +428,14 @@ public final class PanelGlassDrawable extends Drawable {
     /** Draws the live message list into the capture, above the backdrop fill. */
     private void drawContent(RecordingCanvas rc, int nw, int nh, int capLeft, int capTop) {
         View v = contentView;
+        long now = android.os.SystemClock.uptimeMillis();
         if (v == null || v.getWidth() <= 0 || v.getHeight() <= 0) {
+            if (now - lastContentLog > 1000L) {
+                lastContentLog = now;
+                Log.i("WeChatGlass", "panel content skip view="
+                        + (v == null ? "null" : v.getClass().getSimpleName()
+                        + " " + v.getWidth() + "x" + v.getHeight()));
+            }
             return;
         }
         int[] vl = new int[2];
@@ -440,12 +447,23 @@ public final class PanelGlassDrawable extends Drawable {
         rc.translate(dx, dy);
         try {
             v.draw(rc);
-        } catch (Throwable ignored) {
-            // A list that refuses to redraw simply stays out of the capture.
+            if (now - lastContentLog > 1000L) {
+                lastContentLog = now;
+                Log.i("WeChatGlass", "panel content drawn " + v.getClass().getSimpleName()
+                        + " " + v.getWidth() + "x" + v.getHeight()
+                        + " at " + vl[0] + "," + vl[1] + " d=" + (int) dx + "," + (int) dy);
+            }
+        } catch (Throwable t) {
+            if (now - lastContentLog > 1000L) {
+                lastContentLog = now;
+                Log.e("WeChatGlass", "panel content draw failed", t);
+            }
         } finally {
             rc.restoreToCount(save);
         }
     }
+
+    private long lastContentLog;
 
     /**
      * Records the wallpaper right under the panel.
