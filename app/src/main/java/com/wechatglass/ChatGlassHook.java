@@ -1477,6 +1477,7 @@ final class ChatGlassHook {
         // conversation jumps to the newest message. Closing leaves the position
         // alone. Scrolling still moves older content under the floating panel.
         if (panelOpen && !lastPanelOpenState) {
+            Log.i(TAG, "panel opened -> scrollToBottom");
             scrollListToBottom();
         }
         lastPanelOpenState = panelOpen;
@@ -1980,6 +1981,7 @@ final class ChatGlassHook {
     private void scrollListToBottom() {
         final View target = list;
         if (target == null) {
+            Log.i(TAG, "scrollToBottom skip: list=null");
             return;
         }
         target.postDelayed(new Runnable() {
@@ -1991,17 +1993,30 @@ final class ChatGlassHook {
                                 (androidx.recyclerview.widget.RecyclerView) target;
                         androidx.recyclerview.widget.RecyclerView.Adapter<?> adapter =
                                 rv.getAdapter();
-                        if (adapter != null && adapter.getItemCount() > 0) {
-                            rv.scrollToPosition(adapter.getItemCount() - 1);
+                        int count = adapter == null ? -1 : adapter.getItemCount();
+                        // scrollBy is the reliable path: WeChat's custom list does
+                        // not always honour scrollToPosition, and scrolling past
+                        // the end simply clamps at the last message.
+                        if (count > 0) {
+                            rv.scrollToPosition(count - 1);
                         }
+                        rv.scrollBy(0, 200000);
+                        Log.i(TAG, "scrollToBottom rv count=" + count
+                                + " y=" + rv.computeVerticalScrollOffset());
                     } else if (target instanceof android.widget.ListView) {
                         android.widget.ListView lv = (android.widget.ListView) target;
                         android.widget.ListAdapter adapter = lv.getAdapter();
-                        if (adapter != null && adapter.getCount() > 0) {
-                            lv.setSelection(adapter.getCount() - 1);
+                        int count = adapter == null ? -1 : adapter.getCount();
+                        if (count > 0) {
+                            lv.setSelection(count - 1);
                         }
+                        Log.i(TAG, "scrollToBottom lv count=" + count);
+                    } else {
+                        Log.i(TAG, "scrollToBottom unsupported "
+                                + target.getClass().getName());
                     }
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    Log.e(TAG, "scrollToBottom failed", t);
                 }
             }
         }, 120L);
