@@ -120,6 +120,7 @@ final class HomeGlassHook {
     }
 
     static void onBottomTab(int tab) {
+        Log.i(TAG, "setTo " + tab + " (prev bottomTab=" + bottomTab + ")");
         if (tab > 0) {
             lastTab = tab;
         }
@@ -438,12 +439,16 @@ final class HomeGlassHook {
      * bottomTab is 0 there and nothing is restored.
      */
     private void restoreTabOnResume() {
-        if (pagerView == null || bottomTab <= 0) {
+        if (pagerView == null) {
             return;
         }
         try {
             Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
             int index = current instanceof Integer ? (Integer) current : 0;
+            Log.i(TAG, "resume tab=" + index + " bottomTab=" + bottomTab);
+            if (bottomTab <= 0) {
+                return;
+            }
             if (index == bottomTab) {
                 return;
             }
