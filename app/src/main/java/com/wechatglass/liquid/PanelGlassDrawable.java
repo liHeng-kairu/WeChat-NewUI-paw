@@ -43,14 +43,14 @@ import android.view.ViewGroup;
 public final class PanelGlassDrawable extends Drawable {
 
     /**
-     * Blur radius, dp — LiquidGlassPanel's value, kept identical on purpose so
-     * the panel is the same material as the pills.
+     * Blur radius, dp. Lower than the pill value on purpose: the panel is a
+     * large sheet, and an 18dp blur swallowed the rim refraction completely.
      */
-    private static final float BLUR_DP = 18f;
+    private static final float BLUR_DP = 12f;
     /** KernelSU's vibrancy(): colorControls(saturation = 1.5). */
     private static final float SATURATION = 1.5f;
-    /** Rim refraction band, dp — LiquidGlassPanel's value. */
-    private static final float REFRACTION_DP = 24f;
+    /** Rim refraction band, dp. Wider than the pill's 24dp so it stays visible. */
+    private static final float REFRACTION_DP = 38f;
 
     private final View target;
     private final ViewGroup backdrop;
@@ -550,8 +550,8 @@ public final class PanelGlassDrawable extends Drawable {
                 lens.setFloatUniform("cornerRadii", topRadius, topRadius,
                         bottomRadius, bottomRadius);
                 lens.setFloatUniform("refractionHeight", effRefraction);
-                lens.setFloatUniform("refractionAmount", -effRefraction);
-                lens.setFloatUniform("depthEffect", 0f);
+                lens.setFloatUniform("refractionAmount", -effRefraction * 1.4f);
+                lens.setFloatUniform("depthEffect", 0.08f);
                 chain = RenderEffect.createChainEffect(
                         RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);
             } else {
