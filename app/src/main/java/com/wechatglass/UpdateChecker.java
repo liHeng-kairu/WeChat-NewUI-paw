@@ -138,7 +138,19 @@ final class UpdateChecker {
         android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show();
     }
 
+    private static void logDns(String host) {
+        try {
+            java.net.InetAddress[] all = java.net.InetAddress.getAllByName(host);
+            android.util.Log.i("WeChatGlassUpdate", "dns " + host + " -> "
+                    + (all.length > 0 ? all[0].getHostAddress() : "empty"));
+        } catch (Throwable t) {
+            android.util.Log.e("WeChatGlassUpdate", "dns " + host + " failed", t);
+        }
+    }
+
     private static Release fetch() {
+        logDns("www.baidu.com");
+        logDns("api.github.com");
         HttpURLConnection connection = null;
         try {
             URL url = new URL(API);
