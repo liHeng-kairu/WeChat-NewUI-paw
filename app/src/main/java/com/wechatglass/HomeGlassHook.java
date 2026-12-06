@@ -427,6 +427,31 @@ final class HomeGlassHook {
             if (bottomTab <= 0) {
                 hook.applyStatusBar(false);
             }
+            hook.restoreTabOnResume();
+        }
+    }
+
+    /**
+     * Coming back from a full-screen page (我 → 服务 etc.) can leave the pager on
+     * tab 0 while the bottom tab the user picked is still 1..3. Put the pager
+     * back on that tab. An intentional switch to 微信 goes through setTo(0), so
+     * bottomTab is 0 there and nothing is restored.
+     */
+    private void restoreTabOnResume() {
+        if (pagerView == null || bottomTab <= 0) {
+            return;
+        }
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            int index = current instanceof Integer ? (Integer) current : 0;
+            if (index == bottomTab) {
+                return;
+            }
+            if (index == 0) {
+                XposedHelpers.callMethod(pagerView, "setCurrentItem", bottomTab, false);
+                Log.i(TAG, "resume restore tab " + bottomTab);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
