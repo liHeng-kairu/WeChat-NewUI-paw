@@ -1471,22 +1471,6 @@ final class ChatGlassHook {
         // pin the drawer at the top, so neutralise them for the duration.
         boolean panelOpen = isPanelOpen();
         updateDrawerChrome(panelOpen);
-        // WeChat pushes the message list up by the panel height when a panel
-        // opens (list at y=-943 on a 2400px screen), which leaves the panel over
-        // empty wallpaper. Put the list back where it was: the panel then floats
-        // over live messages and its glass has something to refract.
-        if (list != null) {
-            if (panelOpen) {
-                int[] ll = new int[2];
-                list.getLocationOnScreen(ll);
-                int h = decor == null ? 0 : decor.getHeight();
-                if (ll[1] < -1 && (h <= 0 || -ll[1] < h)) {
-                    list.setTranslationY(list.getTranslationY() - ll[1]);
-                }
-            } else if (list.getTranslationY() != 0f) {
-                list.setTranslationY(0f);
-            }
-        }
         if (panelOpen != panelLayoutNeutralized) {
             panelLayoutNeutralized = panelOpen;
             lastFooterHeight = -1;
@@ -2084,10 +2068,25 @@ final class ChatGlassHook {
             return;
         }
         int gapPx = Math.round(Ui.dp(activity, 6f));
+        int capH = Math.max(1, panel.getHeight() - gapPx);
+        // The panel itself sits over wallpaper: WeChat pushes the message list
+        // above it. Sample the strip immediately above the input row instead —
+        // that is live conversation content, and nothing has to move on screen.
+        int capTop = pl[1] - capH;
+        if (inputRow != null && inputRow.getWidth() > 0) {
+            int[] il = new int[2];
+            inputRow.getLocationOnScreen(il);
+            if (il[1] > capH / 2) {
+                capTop = il[1] - capH;
+            }
+        }
+        if (screenH > 0) {
+            capTop = Math.max(0, Math.min(capTop, screenH - capH));
+        }
         com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
-                bg, pl[0], pl[1] + gapPx,
+                bg, pl[0], capTop,
                 Math.max(1, panel.getWidth()),
-                Math.max(1, panel.getHeight() - gapPx));
+                capH);
     }
 
     /**
@@ -2101,11 +2100,15 @@ final class ChatGlassHook {
         }
         View emoji = Ui.findByClassContains(footer, "SmileyPanelImpl");
         if (isLaidOutVisible(emoji)) {
+            com.wechatglass.liquid.LiquidPanelFactory
+                    .invalidatePanelCapture(emoji.getBackground());
             emoji.postInvalidateOnAnimation();
             return;
         }
         View plus = resolveFooterPanel();
         if (isLaidOutVisible(plus)) {
+            com.wechatglass.liquid.LiquidPanelFactory
+                    .invalidatePanelCapture(plus.getBackground());
             plus.postInvalidateOnAnimation();
         }
     }
