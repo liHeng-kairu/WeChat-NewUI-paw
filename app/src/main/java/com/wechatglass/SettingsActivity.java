@@ -618,7 +618,6 @@ public class SettingsActivity extends Activity {
         } else {
             hasResumed = true;
         }
-        UpdateChecker.maybeAutoCheck(this);
     }
 
     @Override
