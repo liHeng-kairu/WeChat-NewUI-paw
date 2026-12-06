@@ -2047,7 +2047,7 @@ final class ChatBubbleStyler {
             }
         }
         applyCardTheme(card, card, avatar, textTarget, color, textColor, 0);
-        dumpRichCardTree(card, 0);
+        styleRedPacketCard(card);
         logAppliedSurface("card", card);
     }
 
@@ -2096,6 +2096,82 @@ final class ChatBubbleStyler {
         try {
             view.getClass().getMethod("setTextColor", int.class).invoke(view, color);
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Red packet cards put a PAG animation layer over the card icon, which is why
+     * replacing the ImageView alone had no visible effect (and hit transfers
+     * instead). Only cards that own a PAG layer are touched: the animation is
+     * made invisible and the icon becomes the themed gift glyph.
+     */
+    private static void styleRedPacketCard(View card) {
+        if (!hasPagLayer(card, 0)) {
+            return;
+        }
+        hidePagLayer(card, 0);
+        replaceCardIcon(card, 0);
+    }
+
+    private static boolean hasPagLayer(View root, int depth) {
+        if (root == null || depth > 6) {
+            return false;
+        }
+        if (root.getClass().getName().contains("PAGView")) {
+            return true;
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasPagLayer(group.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void hidePagLayer(View root, int depth) {
+        if (root == null || depth > 6) {
+            return;
+        }
+        if (root.getClass().getName().contains("PAGView")) {
+            if (root.getVisibility() != View.INVISIBLE) {
+                root.setVisibility(View.INVISIBLE);
+            }
+            return;
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                hidePagLayer(group.getChildAt(i), depth + 1);
+            }
+        }
+    }
+
+    private static void replaceCardIcon(View root, int depth) {
+        if (root == null || depth > 6) {
+            return;
+        }
+        if (root instanceof android.widget.ImageView) {
+            android.widget.ImageView image = (android.widget.ImageView) root;
+            if (CARD_ICONS.containsKey(image)) {
+                return;
+            }
+            int w = image.getWidth();
+            int h = image.getHeight();
+            if (w > 0 && h > 0 && w <= M3Theme.dp(image.getContext(), 48f)
+                    && image.getDrawable() != null) {
+                CARD_ICONS.put(image, Boolean.TRUE);
+                image.setImageDrawable(new ThemedIconDrawable(0xFFFFFFFF));
+            }
+            return;
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                replaceCardIcon(group.getChildAt(i), depth + 1);
+            }
         }
     }
 
