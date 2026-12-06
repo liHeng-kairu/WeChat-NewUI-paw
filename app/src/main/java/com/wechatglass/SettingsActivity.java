@@ -252,7 +252,7 @@ public class SettingsActivity extends Activity {
 
         // 液态玻璃参数（实时生效，默认值 = 当前观感）
         TextView glassHint = new TextView(this);
-        glassHint.setText("全局参数：顶栏、输入栏与面板同时生效");
+        glassHint.setText("全局参数：顶栏、底部导航、输入栏与面板同时生效");
         glassHint.setTextSize(13f);
         glassHint.setTextColor(onVar);
         root.addView(glassHint, lp(-1, -2, 0, dp(4)));
