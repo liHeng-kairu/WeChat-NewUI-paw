@@ -1999,13 +1999,36 @@ final class ChatGlassHook {
                                     .getMethod("getItemCount").invoke(adapter);
                         }
                         if (count > 0) {
-                            cls.getMethod("scrollToPosition", int.class)
-                                    .invoke(target, count - 1);
+                            Object lm = cls.getMethod("getLayoutManager").invoke(target);
+                            boolean scrolled = false;
+                            if (lm != null) {
+                                try {
+                                    lm.getClass()
+                                            .getMethod("scrollToPositionWithOffset",
+                                                    int.class, int.class)
+                                            .invoke(lm, count - 1, 0);
+                                    scrolled = true;
+                                } catch (Throwable ignored) {
+                                    try {
+                                        lm.getClass()
+                                                .getMethod("scrollToPosition", int.class)
+                                                .invoke(lm, count - 1);
+                                        scrolled = true;
+                                    } catch (Throwable ignored2) {
+                                    }
+                                }
+                            }
+                            Log.i(TAG, "scrollToBottom rv count=" + count
+                                    + " lm=" + (lm == null ? "null"
+                                    : lm.getClass().getSimpleName())
+                                    + " viaLm=" + scrolled);
+                            if (!scrolled) {
+                                cls.getMethod("scrollToPosition", int.class)
+                                        .invoke(target, count - 1);
+                            }
+                            cls.getMethod("scrollBy", int.class, int.class)
+                                    .invoke(target, 0, 200000);
                         }
-                        // Scrolling past the end clamps at the last message.
-                        cls.getMethod("scrollBy", int.class, int.class)
-                                .invoke(target, 0, 200000);
-                        Log.i(TAG, "scrollToBottom rv count=" + count);
                     } else if (target instanceof android.widget.ListView) {
                         android.widget.ListView lv = (android.widget.ListView) target;
                         android.widget.ListAdapter adapter = lv.getAdapter();
