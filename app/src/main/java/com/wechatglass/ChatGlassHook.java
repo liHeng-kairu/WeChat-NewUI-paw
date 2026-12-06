@@ -99,6 +99,7 @@ final class ChatGlassHook {
     private int footerOriginalBottomMargin = Integer.MIN_VALUE;
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
+    private boolean drawerChromeHidden;
     private int lastVisibleFooterHeight = -1;
     private boolean supportActionBarOverlaySet;
 
@@ -1466,6 +1467,7 @@ final class ChatGlassHook {
         // footer layout. Our floating margins would fight the drag animation and
         // pin the drawer at the top, so neutralise them for the duration.
         boolean panelOpen = isPanelOpen();
+        updateDrawerChrome(panelOpen);
         if (panelOpen != panelLayoutNeutralized) {
             panelLayoutNeutralized = panelOpen;
             lastFooterHeight = -1;
@@ -1969,6 +1971,53 @@ final class ChatGlassHook {
         }
         return isLaidOutVisible(Ui.findByClassContains(footer, "SmileyPanelImpl"))
                 || isLaidOutVisible(resolveFooterPanel());
+    }
+
+    /**
+     * The full-screen sticker drawer covers the chat, so the floating top bar
+     * (back / title / menu and their glass pills) is hidden while it is open.
+     * Drawer mode is detected from the panel's own position: it reaches the
+     * upper third of the screen, unlike the normal bottom sheet.
+     */
+    private void updateDrawerChrome(boolean panelOpen) {
+        boolean drawer = false;
+        if (panelOpen) {
+            View panel = Ui.findByClassContains(footer, "SmileyPanelImpl");
+            if (!isLaidOutVisible(panel)) {
+                panel = resolveFooterPanel();
+            }
+            if (isLaidOutVisible(panel) && decor != null && decor.getHeight() > 0) {
+                int[] loc = new int[2];
+                panel.getLocationOnScreen(loc);
+                drawer = loc[1] < decor.getHeight() * 0.35f;
+            }
+        }
+        if (drawer == drawerChromeHidden) {
+            return;
+        }
+        drawerChromeHidden = drawer;
+        setTopChromeVisible(!drawer);
+    }
+
+    /** Shows or hides the three floating chips and the glass pills behind them. */
+    private void setTopChromeVisible(boolean visible) {
+        View[] chips = {backChip, titleChip, menuChip};
+        for (View chip : chips) {
+            if (chip == null) {
+                continue;
+            }
+            chip.setVisibility(visible ? View.VISIBLE : View.GONE);
+            ViewParent parent = chip.getParent();
+            if (parent instanceof ViewGroup) {
+                ViewGroup host = (ViewGroup) parent;
+                for (int i = 0; i < host.getChildCount(); i++) {
+                    View child = host.getChildAt(i);
+                    if (child.getTag() == chip) {
+                        child.setVisibility(visible ? View.VISIBLE : View.GONE);
+                    }
+                }
+            }
+        }
     }
 
     /** Hands the footer's margins back to WeChat while a panel is open. */
