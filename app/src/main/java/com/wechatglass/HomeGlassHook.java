@@ -453,8 +453,16 @@ final class HomeGlassHook {
                 return;
             }
             if (index == 0) {
-                XposedHelpers.callMethod(pagerView, "setCurrentItem", bottomTab, false);
-                Log.i(TAG, "resume restore tab " + bottomTab);
+                // Drive WeChat's own tab switch: setting the pager alone leaves
+                // the tab bar and the visible page out of sync.
+                Object tabView = bottomTabView == null ? null : bottomTabView.get();
+                if (tabView != null) {
+                    XposedHelpers.callMethod(tabView, "setTo", bottomTab);
+                } else {
+                    XposedHelpers.callMethod(pagerView, "setCurrentItem", bottomTab, false);
+                }
+                Log.i(TAG, "resume restore tab " + bottomTab
+                        + " via=" + (tabView != null ? "tabView" : "pager"));
             }
         } catch (Throwable ignored) {
         }
