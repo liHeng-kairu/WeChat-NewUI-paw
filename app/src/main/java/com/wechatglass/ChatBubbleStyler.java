@@ -595,6 +595,7 @@ final class ChatBubbleStyler {
             } catch (Throwable ignored) {
             }
         }
+        flattenNestedBubbles(bubble, target);
         logAppliedSurface("text", bubble);
         updateMessageTime(item, bubble, avatar, context);
     }
@@ -2043,6 +2044,55 @@ final class ChatBubbleStyler {
         }
         applyCardTheme(card, card, avatar, textTarget, color, textColor, 0);
         logAppliedSurface("card", card);
+    }
+
+    /**
+     * Quote/reply rows carry their own rounded card inside the message
+     * container. Painting the outer bubble leaves that inner card visible as a
+     * second bubble, so flatten nested containers that have a background and
+     * hold more than one text (the quote card) back to transparent.
+     */
+    private static void flattenNestedBubbles(View bubble, View content) {
+        if (bubble instanceof ViewGroup) {
+            flattenNested(bubble, content, 0);
+        }
+    }
+
+    private static void flattenNested(View root, View content, int depth) {
+        if (depth > 4 || !(root instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child == content) {
+                continue;
+            }
+            String name = child.getClass().getSimpleName();
+            if (name.contains("Image") || name.contains("Avatar")) {
+                continue;
+            }
+            if (!(child instanceof TextView) && child.getBackground() != null
+                    && countTextViews(child, 0) >= 2) {
+                remember(child);
+                child.setBackground(null);
+            }
+            flattenNested(child, content, depth + 1);
+        }
+    }
+
+    private static int countTextViews(View view, int depth) {
+        if (view == null || depth > 4) {
+            return 0;
+        }
+        int count = view instanceof TextView ? 1 : 0;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                count += countTextViews(group.getChildAt(i), depth + 1);
+            }
+        }
+        return count;
     }
 
     /** Removes the bubble painted on a media view (the setting was turned off). */
