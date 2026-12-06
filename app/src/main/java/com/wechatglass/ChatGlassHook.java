@@ -100,6 +100,8 @@ final class ChatGlassHook {
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
     private boolean drawerChromeHidden;
+    /** Blur layer behind the floating top bar; hidden with the chips. */
+    private View topGlassLayer;
     private int lastVisibleFooterHeight = -1;
     private boolean supportActionBarOverlaySet;
 
@@ -546,6 +548,7 @@ final class ChatGlassHook {
                 group.addView(layer, 0, new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, chipHeight));
                 layer.setBackdrop(tp);
+                topGlassLayer = layer;
             }
         }
 
@@ -2001,6 +2004,9 @@ final class ChatGlassHook {
 
     /** Shows or hides the three floating chips and the glass pills behind them. */
     private void setTopChromeVisible(boolean visible) {
+        if (topGlassLayer != null) {
+            topGlassLayer.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
         View[] chips = {backChip, titleChip, menuChip};
         for (View chip : chips) {
             if (chip == null) {
@@ -2030,8 +2036,10 @@ final class ChatGlassHook {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) params;
             lp.topMargin = footerOriginalTopMargin == Integer.MIN_VALUE
                     ? 0 : footerOriginalTopMargin;
-            lp.leftMargin = 0;
-            lp.rightMargin = 0;
+            // Keep the 10dp side gap even while WeChat owns the vertical layout:
+            // otherwise the input row and panel run flush into the screen edges.
+            lp.leftMargin = Ui.dp(activity, 10f);
+            lp.rightMargin = Ui.dp(activity, 10f);
             if (footerOriginalBottomMargin != Integer.MIN_VALUE) {
                 lp.bottomMargin = footerOriginalBottomMargin;
             }
