@@ -133,7 +133,9 @@ public final class HookConfig {
                     com.wechatglass.m3.M3Theme.refresh();
                     android.util.Log.i("WeChatGlass", "config broadcast glass=" + glass
                             + " nativeList=" + nativeList + " monet=" + monet
-                            + " seed=#" + Integer.toHexString(seed));
+                            + " seed=#" + Integer.toHexString(seed)
+                            + " glassCfg=" + glassBlur + "/" + glassRefraction + "/"
+                            + glassAmount + "/" + glassWash + "/" + glassSaturation);
                     Runnable listener = onChange;
                     if (listener != null) {
                         listener.run();

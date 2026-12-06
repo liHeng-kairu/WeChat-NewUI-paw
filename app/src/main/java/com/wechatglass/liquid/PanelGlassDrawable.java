@@ -556,9 +556,10 @@ public final class PanelGlassDrawable extends Drawable {
 
         if (chain == null || chainW != capW || chainH != capH) {
             float blur = tuneBlur * density;
-            // Real colours: no saturation boost, only the blur.
-            RenderEffect frost = RenderEffect.createBlurEffect(blur, blur,
-                    Shader.TileMode.CLAMP);
+            // Real colours: no saturation boost, only the blur. A radius of 0
+            // means "no blur at all", leaving just the refraction.
+            RenderEffect frost = blur <= 0.5f ? null
+                    : RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP);
             if (lens != null) {
                 float effRefraction = Math.min(Math.max(1, cfgRefraction) * density,
                         Math.min(capW, capH) * 0.45f);
@@ -571,11 +572,16 @@ public final class PanelGlassDrawable extends Drawable {
                 lens.setFloatUniform("refractionAmount",
                         -effRefraction * (Math.max(10, cfgAmount) / 100f));
                 lens.setFloatUniform("depthEffect", 0.08f);
-                chain = RenderEffect.createChainEffect(
-                        RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);
+                RenderEffect lensEffect =
+                        RenderEffect.createRuntimeShaderEffect(lens, "content");
+                chain = frost == null ? lensEffect
+                        : RenderEffect.createChainEffect(lensEffect, frost);
             } else {
                 chain = frost;
             }
+            android.util.Log.i("WeChatGlass", "panel glass cfg blur=" + tuneBlur
+                    + " ref=" + cfgRefraction + " amount=" + cfgAmount
+                    + " wash=" + tuneWash);
             chainW = capW;
             chainH = capH;
         }

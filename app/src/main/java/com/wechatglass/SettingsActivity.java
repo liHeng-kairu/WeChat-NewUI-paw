@@ -251,7 +251,7 @@ public class SettingsActivity extends Activity {
         root.addView(row, lp(-1, -2, 0, dp(8)));
 
         // 液态玻璃参数（实时生效，默认值 = 当前观感）
-        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 4, 24, 12);
+        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 0, 24, 12);
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
         addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
