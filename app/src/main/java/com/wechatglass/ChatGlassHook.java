@@ -97,6 +97,8 @@ final class ChatGlassHook {
     private int attempts;
     private int lastFooterHeight = -1;
     private int footerOriginalBottomMargin = Integer.MIN_VALUE;
+    private int footerOriginalTopMargin = Integer.MIN_VALUE;
+    private boolean panelLayoutNeutralized;
     private int lastVisibleFooterHeight = -1;
     private boolean supportActionBarOverlaySet;
 
@@ -1460,14 +1462,29 @@ final class ChatGlassHook {
             }
         }
 
+        // While a panel (or its full-screen drawer) is open, WeChat owns the
+        // footer layout. Our floating margins would fight the drag animation and
+        // pin the drawer at the top, so neutralise them for the duration.
+        boolean panelOpen = isPanelOpen();
+        if (panelOpen != panelLayoutNeutralized) {
+            panelLayoutNeutralized = panelOpen;
+            lastFooterHeight = -1;
+            if (panelOpen) {
+                restoreFooterLayout();
+            }
+        }
+
         int footerHeight = footer == null ? 0 : footer.getHeight();
-        if (footerHeight > 0 && footerHeight != lastFooterHeight) {
+        if (!panelOpen && footerHeight > 0 && footerHeight != lastFooterHeight) {
             lastFooterHeight = footerHeight;
             ViewGroup.LayoutParams params = footer.getLayoutParams();
             if (params instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) params;
                 if (footerOriginalBottomMargin == Integer.MIN_VALUE) {
                     footerOriginalBottomMargin = lp.bottomMargin;
+                }
+                if (footerOriginalTopMargin == Integer.MIN_VALUE) {
+                    footerOriginalTopMargin = lp.topMargin;
                 }
                 // ChatFooter contains a 400dp hidden panel (emoji/more). Keep
                 // the original negative bottom margin so that panel stays
@@ -1537,8 +1554,10 @@ final class ChatGlassHook {
             ((GlassFooterDrawable) inputRow.getBackground()).setRadii(r, r);
         }
 
-        applyListPadding(lastVisibleFooterHeight > 0 ? lastVisibleFooterHeight : footerHeight);
-        applyInputHeight();
+        if (!panelOpen) {
+            applyListPadding(lastVisibleFooterHeight > 0 ? lastVisibleFooterHeight : footerHeight);
+            applyInputHeight();
+        }
         scanPanels(true);
         styleEmojiPanel();
         styleFooterPanel();
@@ -1941,6 +1960,34 @@ final class ChatGlassHook {
                 + " h=" + panel.getHeight());
         keepPanelPainting(panel, glass);
         return true;
+    }
+
+    /** True while the emoji or "+" panel (including its drawer) is open. */
+    private boolean isPanelOpen() {
+        if (footer == null) {
+            return false;
+        }
+        return isLaidOutVisible(Ui.findByClassContains(footer, "SmileyPanelImpl"))
+                || isLaidOutVisible(resolveFooterPanel());
+    }
+
+    /** Hands the footer's margins back to WeChat while a panel is open. */
+    private void restoreFooterLayout() {
+        if (footer == null) {
+            return;
+        }
+        ViewGroup.LayoutParams params = footer.getLayoutParams();
+        if (params instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) params;
+            lp.topMargin = footerOriginalTopMargin == Integer.MIN_VALUE
+                    ? 0 : footerOriginalTopMargin;
+            lp.leftMargin = 0;
+            lp.rightMargin = 0;
+            if (footerOriginalBottomMargin != Integer.MIN_VALUE) {
+                lp.bottomMargin = footerOriginalBottomMargin;
+            }
+            footer.setLayoutParams(lp);
+        }
     }
 
     /**
