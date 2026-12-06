@@ -120,6 +120,7 @@ final class ChatGlassHook {
             try {
                 applyEdgeLayout();
                 updateTopGeometry();
+                nudgeOpenPanel();
             } catch (Throwable throwable) {
                 // Keep the upkeep alive: one bad traversal used to end this
                 // runnable for the rest of the chat session, because the
@@ -1922,10 +1923,6 @@ final class ChatGlassHook {
             updatePanelCapture(panel);
             com.wechatglass.liquid.LiquidPanelFactory.setPanelTheme(bg, night);
             keepPanelPainting(panel, bg);
-            // WeChat paints an open panel into a cached layer and then stops
-            // repainting the subtree. Without this the background never gets a
-            // second draw, so the glass is set but never reaches the screen.
-            panel.invalidate();
             return true;
         }
         android.graphics.drawable.Drawable glass =
@@ -1971,6 +1968,26 @@ final class ChatGlassHook {
                 bg, pl[0], pl[1] + gapPx,
                 Math.max(1, panel.getWidth()),
                 Math.max(1, panel.getHeight() - gapPx));
+    }
+
+    /**
+     * Asks the open panel to repaint, from the 600ms tick — not from a layout
+     * callback. Invalidating inside onLayoutChange re-enters layout and freezes
+     * the panel's drag gesture (the drawer sticks at the top).
+     */
+    private void nudgeOpenPanel() {
+        if (footer == null) {
+            return;
+        }
+        View emoji = Ui.findByClassContains(footer, "SmileyPanelImpl");
+        if (isLaidOutVisible(emoji)) {
+            emoji.postInvalidateOnAnimation();
+            return;
+        }
+        View plus = resolveFooterPanel();
+        if (isLaidOutVisible(plus)) {
+            plus.postInvalidateOnAnimation();
+        }
     }
 
     /** Rate limit for the repaint watchdog's log line. */
