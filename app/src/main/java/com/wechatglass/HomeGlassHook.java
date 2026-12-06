@@ -2923,9 +2923,11 @@ final class HomeGlassHook {
         if (HookConfig.unifiedList(activity)) {
             int unread = ConversationIndex.totalUnread();
             String label = unread > 0 ? "微信 " + unread : "微信";
-            titleChip.setLabel(label,
-                    Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
-                    Ui.dp(activity, 17f));
+            if (titleChip != null) {
+                titleChip.setLabel(label,
+                        Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
+                        Ui.dp(activity, 17f));
+            }
             titleX = Ui.dp(activity, 8f);
             titleW = Math.min(Ui.dp(activity, 120f),
                     searchX - Ui.dp(activity, 6f) - titleX);
