@@ -1031,6 +1031,32 @@ final class HomeGlassHook {
      * Its parent is a FrameLayout, which ignores GONE children, so the layout
      * is unchanged while TaskBarContainer.o keeps pointing at a live view.
      */
+    /**
+     * The TaskBar container is a header of the conversation list. It stays in
+     * the pager and gets drawn above 通讯录/发现/我, which looked like the native
+     * top bar "reviving". Hide the whole container while those tabs are shown.
+     */
+    private void suppressTaskBarHeader() {
+        if (decor == null) {
+            return;
+        }
+        View taskBar = Ui.findByClass(decor,
+                "com.tencent.mm.plugin.taskbar.ui.TaskBarContainer");
+        if (taskBar == null) {
+            return;
+        }
+        boolean otherTab = bottomTab > 0;
+        if (otherTab) {
+            if (taskBar.getVisibility() != View.GONE) {
+                taskBar.setVisibility(View.GONE);
+            }
+            taskBarSuppressed = true;
+        } else if (taskBarSuppressed) {
+            taskBarSuppressed = false;
+            taskBar.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void removeTaskBarHeader() {
         try {
             View content = decor.findViewById(android.R.id.content);
@@ -2521,6 +2547,7 @@ final class HomeGlassHook {
     }
 
     private long lastTopDump;
+    private boolean taskBarSuppressed;
 
     /** Diagnostic: what is actually visible in the top strip on tabs 1..3. */
     private void logVisibleTop() {
@@ -2570,6 +2597,7 @@ final class HomeGlassHook {
             return;
         }
         logVisibleTop();
+        suppressTaskBarHeader();
         forceContentBehindTop();
         View contentRoot = decor.findViewById(android.R.id.content);
         clearTopPaddings(contentRoot);
