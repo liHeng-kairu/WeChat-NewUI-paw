@@ -69,6 +69,9 @@ final class UpdateChecker {
             public void run() {
                 final Release release = fetch();
                 final boolean fetched = release != null;
+                android.util.Log.i("WeChatGlassUpdate", "check result="
+                        + (release == null ? "failed"
+                        : release.name + " code=" + release.code));
                 activity.getSharedPreferences(PREFS, 0).edit()
                         .putLong(KEY_LAST, System.currentTimeMillis()).apply();
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
