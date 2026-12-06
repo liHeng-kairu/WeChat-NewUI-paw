@@ -1082,6 +1082,12 @@ final class HomeGlassHook {
                 return pagerView;
             case 7:
                 return decor;
+            case 8:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
+            case 9:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "EdgeToEdgeWrapperLayout");
             default:
                 return null;
         }
