@@ -72,6 +72,11 @@ public class SettingsActivity extends Activity {
     private static final String KEY_ROUND_AVATAR = "round_avatar";
     private static final String KEY_MEDIA_BUBBLE = "media_bubble";
     private static final String KEY_BUBBLE_TAIL = "bubble_tail";
+    private static final String KEY_GLASS_BLUR = "glass_blur_dp";
+    private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
+    private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
+    private static final String KEY_GLASS_WASH = "glass_wash_alpha";
+    private static final String KEY_GLASS_SATURATION = "glass_saturation_pct";
     private static final String KEY_BALANCE_CARD = "balance_card";
     private static final String KEY_UNIFIED_LIST = "unified_list";
 
@@ -433,6 +438,31 @@ public class SettingsActivity extends Activity {
         balanceHint.setTextColor(onVar);
         root.addView(balanceHint, lp(-1, -2, 0, dp(16)));
 
+        // 液态玻璃参数（实时生效，默认值 = 当前观感）
+        root.addView(section("液态玻璃参数", card, onBg, onVar));
+        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 4, 24, 12);
+        addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
+        addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
+        addGlassSlider(root, onBg, "面层浓度", KEY_GLASS_WASH, 0, 160, 51);
+        addGlassSlider(root, onBg, "饱和度", KEY_GLASS_SATURATION, 100, 250, 150);
+        Button resetGlass = new Button(this);
+        resetGlass.setText("复原默认参数");
+        resetGlass.setAllCaps(false);
+        resetGlass.setTextSize(15f);
+        resetGlass.setOnClickListener(v -> {
+            getSharedPreferences(PREFS, 0).edit()
+                    .putInt(KEY_GLASS_BLUR, 12)
+                    .putInt(KEY_GLASS_REFRACTION, 38)
+                    .putInt(KEY_GLASS_AMOUNT, 140)
+                    .putInt(KEY_GLASS_WASH, 51)
+                    .putInt(KEY_GLASS_SATURATION, 150)
+                    .apply();
+            pushConfig();
+            recreate();
+        });
+        styleButton(resetGlass, false);
+        root.addView(resetGlass, lp(-1, dp(52), 0, dp(8)));
+
         // 动态色彩
         root.addView(section("动态色彩", card, onBg, onVar));
 
@@ -686,6 +716,14 @@ public class SettingsActivity extends Activity {
                     mediaBubbleSwitch != null && mediaBubbleSwitch.isChecked());
             intent.putExtra("bubble_tail",
                     bubbleTailSwitch != null && bubbleTailSwitch.isChecked());
+            android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
+            intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
+            intent.putExtra("glass_refraction_dp",
+                    glassPrefs.getInt(KEY_GLASS_REFRACTION, 38));
+            intent.putExtra("glass_amount_pct", glassPrefs.getInt(KEY_GLASS_AMOUNT, 140));
+            intent.putExtra("glass_wash_alpha", glassPrefs.getInt(KEY_GLASS_WASH, 51));
+            intent.putExtra("glass_saturation_pct",
+                    glassPrefs.getInt(KEY_GLASS_SATURATION, 150));
             intent.putExtra("balance_card",
                     balanceCardSwitch != null && balanceCardSwitch.isChecked());
             intent.putExtra("unified_list",
@@ -693,6 +731,44 @@ public class SettingsActivity extends Activity {
             sendBroadcast(intent);
         } catch (Throwable ignored) {
         }
+    }
+
+    /** One labelled slider row for the liquid-glass tuning section. */
+    private void addGlassSlider(LinearLayout root, int onBg, String label, String key,
+                                int min, int max, int def) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        title.setTextSize(15f);
+        title.setTextColor(onBg);
+        int value = getSharedPreferences(PREFS, 0).getInt(key, def);
+        value = Math.max(min, Math.min(max, value));
+        title.setText(label + "：" + value);
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min);
+        bar.setProgress(value - min);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress,
+                                          boolean fromUser) {
+                title.setText(label + "：" + (min + progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                int v = min + seekBar.getProgress();
+                userToggled = true;
+                getSharedPreferences(PREFS, 0).edit().putInt(key, v).apply();
+                pushConfig();
+            }
+        });
+        box.addView(title, lp(-1, -2, 0, 0));
+        box.addView(bar, lp(-1, -2, 0, 0));
+        root.addView(box, lp(-1, -2, 0, dp(6)));
     }
 
     private void styleButton(Button button, boolean filled) {

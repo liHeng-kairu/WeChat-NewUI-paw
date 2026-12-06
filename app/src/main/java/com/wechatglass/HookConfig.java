@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * receives a broadcast from the module's settings UI. Cross-app file access is
  * blocked on modern Android, so the broadcast is the transport.
  */
-final class HookConfig {
+public final class HookConfig {
 
     static final String ACTION = "com.wechatglass.CONFIG";
     static final String ACTION_QUERY = "com.wechatglass.QUERY";
@@ -31,6 +31,17 @@ final class HookConfig {
     static final String KEY_BALANCE_CARD = "balance_card";
     /** Draw the little tail on message bubbles; off = plain rounded rectangle. */
     static final String KEY_BUBBLE_TAIL = "bubble_tail";
+    /** Glass tuning, pushed from the GUI. Values are plain ints. */
+    static final String KEY_GLASS_BLUR = "glass_blur_dp";
+    static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
+    static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
+    static final String KEY_GLASS_WASH = "glass_wash_alpha";
+    static final String KEY_GLASS_SATURATION = "glass_saturation_pct";
+    static final int DEFAULT_GLASS_BLUR = 12;
+    static final int DEFAULT_GLASS_REFRACTION = 38;
+    static final int DEFAULT_GLASS_AMOUNT = 140;
+    static final int DEFAULT_GLASS_WASH = 51;
+    static final int DEFAULT_GLASS_SATURATION = 150;
     static final String KEY_UNIFIED_LIST = "unified_list";
     static final int DEFAULT_SEED = 0xFF07C160;
 
@@ -72,6 +83,11 @@ final class HookConfig {
                         reply.putExtra(KEY_ROUND_AVATAR, roundAvatarEnabled(ctx));
                         reply.putExtra(KEY_BALANCE_CARD, balanceCardEnabled(ctx));
                         reply.putExtra(KEY_BUBBLE_TAIL, bubbleTail(ctx));
+                        reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
+                        reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
+                        reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
+                        reply.putExtra(KEY_GLASS_WASH, glassWash(ctx));
+                        reply.putExtra(KEY_GLASS_SATURATION, glassSaturation(ctx));
                         reply.putExtra(KEY_UNIFIED_LIST, unifiedList(ctx));
                         ctx.sendBroadcast(reply);
                         android.util.Log.i("WeChatGlassCfg", "STATE sent");
@@ -89,6 +105,13 @@ final class HookConfig {
                     boolean roundAvatar = intent.getBooleanExtra(KEY_ROUND_AVATAR, false);
                     boolean balanceCard = intent.getBooleanExtra(KEY_BALANCE_CARD, false);
                     boolean bubbleTail = intent.getBooleanExtra(KEY_BUBBLE_TAIL, false);
+                    int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
+                    int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
+                            DEFAULT_GLASS_REFRACTION);
+                    int glassAmount = intent.getIntExtra(KEY_GLASS_AMOUNT, DEFAULT_GLASS_AMOUNT);
+                    int glassWash = intent.getIntExtra(KEY_GLASS_WASH, DEFAULT_GLASS_WASH);
+                    int glassSaturation = intent.getIntExtra(KEY_GLASS_SATURATION,
+                            DEFAULT_GLASS_SATURATION);
                     boolean unifiedList = intent.getBooleanExtra(KEY_UNIFIED_LIST, false);
                     ctx.getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_GLASS, glass)
@@ -100,6 +123,11 @@ final class HookConfig {
                             .putBoolean(KEY_ROUND_AVATAR, roundAvatar)
                             .putBoolean(KEY_BALANCE_CARD, balanceCard)
                             .putBoolean(KEY_BUBBLE_TAIL, bubbleTail)
+                            .putInt(KEY_GLASS_BLUR, glassBlur)
+                            .putInt(KEY_GLASS_REFRACTION, glassRefraction)
+                            .putInt(KEY_GLASS_AMOUNT, glassAmount)
+                            .putInt(KEY_GLASS_WASH, glassWash)
+                            .putInt(KEY_GLASS_SATURATION, glassSaturation)
                             .putBoolean(KEY_UNIFIED_LIST, unifiedList)
                             .apply();
                     com.wechatglass.m3.M3Theme.refresh();
@@ -182,6 +210,49 @@ final class HookConfig {
     /** Message bubble tail: off by default (plain rounded rectangle). */
     static boolean bubbleTail(Context context) {
         return boolWithModuleFallback(context, KEY_BUBBLE_TAIL, false);
+    }
+
+    public static int glassBlur(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
+    }
+
+    public static int glassRefraction(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_REFRACTION, DEFAULT_GLASS_REFRACTION);
+    }
+
+    public static int glassAmount(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_AMOUNT, DEFAULT_GLASS_AMOUNT);
+    }
+
+    public static int glassWash(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_WASH, DEFAULT_GLASS_WASH);
+    }
+
+    public static int glassSaturation(Context context) {
+        return intWithModuleFallback(context, KEY_GLASS_SATURATION, DEFAULT_GLASS_SATURATION);
+    }
+
+    /** Int counterpart of boolWithModuleFallback (hook prefs first, then app). */
+    private static int intWithModuleFallback(Context context, String key, int fallback) {
+        if (context == null) {
+            return fallback;
+        }
+        android.content.SharedPreferences hook =
+                context.getSharedPreferences(PREFS, 0);
+        if (hook.contains(key)) {
+            return hook.getInt(key, fallback);
+        }
+        try {
+            de.robv.android.xposed.XSharedPreferences module =
+                    new de.robv.android.xposed.XSharedPreferences(
+                            "io.github.yingxingyswx_design.wechatglass", "settings");
+            module.reload();
+            if (module.contains(key)) {
+                return module.getInt(key, fallback);
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     /**

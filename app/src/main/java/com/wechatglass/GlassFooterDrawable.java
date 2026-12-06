@@ -18,6 +18,7 @@ final class GlassFooterDrawable extends Drawable {
     private final ViewGroup backdrop;
     private RenderNode node;
     private RenderEffect effect;
+    private int lastBlur = -1;
     private final Path shape = new Path();
     private final android.graphics.Paint tintPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -76,8 +77,10 @@ final class GlassFooterDrawable extends Drawable {
         node.endRecording();
         android.util.Log.i("WeChatGlass", "GF cap hasList=" + node.hasDisplayList()
                 + " " + width + "x" + height);
-        if (effect == null) {
-            effect = RenderEffect.createBlurEffect(24f, 24f, Shader.TileMode.CLAMP);
+        if (effect == null || lastBlur != HookConfig.glassBlur(footer.getContext())) {
+            lastBlur = HookConfig.glassBlur(footer.getContext());
+            float blur = lastBlur * footer.getResources().getDisplayMetrics().density;
+            effect = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP);
         }
         node.setRenderEffect(effect);
         float radius = height / 2f;

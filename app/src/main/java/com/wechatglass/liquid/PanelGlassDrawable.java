@@ -346,9 +346,12 @@ public final class PanelGlassDrawable extends Drawable {
     private int drawsLogged;
     private long lastTune;
     private float tuneBlur = BLUR_DP;
-    // Same dye as the input capsule: 0x33FFFFFF light / 0x33000000 dark.
-    // debug.wxglass.panel.wash overrides the alpha on device.
     private int tuneWash = 51;
+    private int cfgBlur = -1;
+    private int cfgRefraction = -1;
+    private int cfgAmount = -1;
+    private int cfgWash = -1;
+    private int cfgSaturation = -1;
 
     /**
      * Live tuning from `adb shell setprop`, so the glass can be dialled in on
@@ -534,15 +537,34 @@ public final class PanelGlassDrawable extends Drawable {
             LiquidGlassModule.logPanelCapture(nw, nh, capLeft, capTop);
         }
 
+        android.content.Context ctx = target == null ? null : target.getContext();
+        int cfgB = com.wechatglass.HookConfig.glassBlur(ctx);
+        int cfgR = com.wechatglass.HookConfig.glassRefraction(ctx);
+        int cfgA = com.wechatglass.HookConfig.glassAmount(ctx);
+        int cfgWa = com.wechatglass.HookConfig.glassWash(ctx);
+        int cfgS = com.wechatglass.HookConfig.glassSaturation(ctx);
+        if (cfgB != cfgBlur || cfgR != cfgRefraction || cfgA != cfgAmount
+                || cfgWa != cfgWash || cfgS != cfgSaturation) {
+            cfgBlur = cfgB;
+            cfgRefraction = cfgR;
+            cfgAmount = cfgA;
+            cfgWash = cfgWa;
+            cfgSaturation = cfgS;
+            tuneBlur = cfgB;
+            tuneWash = cfgWa;
+            applyWashColor();
+            chain = null;
+        }
+
         if (chain == null || chainW != capW || chainH != capH) {
             float blur = tuneBlur * density;
             ColorMatrix cm = new ColorMatrix();
-            cm.setSaturation(SATURATION);
+            cm.setSaturation(Math.max(0.1f, cfgSaturation / 100f));
             RenderEffect frost = RenderEffect.createBlurEffect(blur, blur,
                     RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm)),
                     Shader.TileMode.CLAMP);
             if (lens != null) {
-                float effRefraction = Math.min(REFRACTION_DP * density,
+                float effRefraction = Math.min(Math.max(1, cfgRefraction) * density,
                         Math.min(capW, capH) * 0.45f);
                 float offsetY = explicitCapture ? -pad : -pad - Math.round(insetTop);
                 lens.setFloatUniform("size", capW, capH);
@@ -550,7 +572,8 @@ public final class PanelGlassDrawable extends Drawable {
                 lens.setFloatUniform("cornerRadii", topRadius, topRadius,
                         bottomRadius, bottomRadius);
                 lens.setFloatUniform("refractionHeight", effRefraction);
-                lens.setFloatUniform("refractionAmount", -effRefraction * 1.4f);
+                lens.setFloatUniform("refractionAmount",
+                        -effRefraction * (Math.max(10, cfgAmount) / 100f));
                 lens.setFloatUniform("depthEffect", 0.08f);
                 chain = RenderEffect.createChainEffect(
                         RenderEffect.createRuntimeShaderEffect(lens, "content"), frost);
