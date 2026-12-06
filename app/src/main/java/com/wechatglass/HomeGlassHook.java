@@ -1643,65 +1643,6 @@ final class HomeGlassHook {
         }
     }
 
-    private View[] pageGradient = new View[4];
-
-    /**
-     * Page-level gradient blur for 首页 / 通讯录. Uses our own capture
-     * (PanelGlassDrawable) over the page's content view, in a band at the top.
-     */
-    private void ensurePageGradient(int tab) {
-        if (activity == null || (tab != 0 && tab != 1) || pageGradient[tab] != null
-                || !(pagerView instanceof ViewGroup)) {
-            return;
-        }
-        ViewGroup pager = (ViewGroup) pagerView;
-        if (tab >= pager.getChildCount()) {
-            return;
-        }
-        View pageRoot = pager.getChildAt(tab);
-        if (!(pageRoot instanceof ViewGroup)
-                || ((ViewGroup) pageRoot).getChildCount() == 0) {
-            return;
-        }
-        View content = ((ViewGroup) pageRoot).getChildAt(0);
-        if (!(content instanceof ViewGroup)) {
-            return;
-        }
-        try {
-            final View band = new View(activity);
-            band.setClickable(false);
-            band.setFocusable(false);
-            android.graphics.drawable.Drawable bg =
-                    com.wechatglass.liquid.LiquidPanelFactory.createPanelGlass(
-                            band, (ViewGroup) content, Ui.isNight(activity), 0f, 0f);
-            if (bg == null) {
-                return;
-            }
-            com.wechatglass.liquid.LiquidPanelFactory.setPanelInsets(bg, 0f, 0f);
-            com.wechatglass.liquid.LiquidPanelFactory.setPanelContent(bg, content);
-            band.setBackground(bg);
-            ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    Ui.statusBarHeight(activity) + Ui.dp(activity, 112f));
-            ((ViewGroup) pageRoot).addView(band, lp);
-            band.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override
-                public void onLayoutChange(View v, int l, int t, int r, int b,
-                                           int ol, int ot, int or, int ob) {
-                    int[] loc = new int[2];
-                    v.getLocationOnScreen(loc);
-                    com.wechatglass.liquid.LiquidPanelFactory.setPanelCaptureRect(
-                            v.getBackground(), loc[0], loc[1],
-                            Math.max(1, v.getWidth()), Math.max(1, v.getHeight()));
-                }
-            });
-            pageGradient[tab] = band;
-            Log.i(TAG, "page gradient installed on tab " + tab);
-        } catch (Throwable t) {
-            Log.w(TAG, "page gradient failed", t);
-        }
-    }
-
     private void updateTabState() {
         int tab = bottomTab;
         if (pagerView != null) {
@@ -1713,14 +1654,6 @@ final class HomeGlassHook {
         }
         bottomTab = tab;
         suppressTaskBarHeader();
-        for (int i = 0; i < pageGradient.length; i++) {
-            if (pageGradient[i] != null) {
-                pageGradient[i].setVisibility(i == tab ? View.VISIBLE : View.GONE);
-            }
-        }
-        if (tab == 0 || tab == 1) {
-            ensurePageGradient(tab);
-        }
         int mode;
         if (tab >= 0) {
             // 0 = Weixin, 1 = Discover, 2 = Contacts, 3 = Me. Only the Weixin
