@@ -2612,13 +2612,13 @@ final class HomeGlassHook {
     }
 
     private int collectTop(View view, int depth, StringBuilder sb, int printed) {
-        if (view == null || depth > 12 || printed >= 14) {
+        if (view == null || depth > 16 || printed >= 20) {
             return printed;
         }
-        if (view instanceof ViewGroup && view.getVisibility() == View.VISIBLE) {
+        if (view.getVisibility() == View.VISIBLE) {
             int[] loc = new int[2];
             view.getLocationOnScreen(loc);
-            if (loc[1] >= 0 && loc[1] < 260 && view.getHeight() > 20) {
+            if (loc[1] < 280 && view.getHeight() > 6) {
                 sb.append(' ').append(depth).append(':')
                         .append(view.getClass().getSimpleName())
                         .append('#').append(Integer.toHexString(view.getId()))
@@ -2626,17 +2626,36 @@ final class HomeGlassHook {
                         .append(' ').append(view.getWidth()).append('x')
                         .append(view.getHeight())
                         .append(" a=").append(view.getAlpha())
-                        .append(" bg=").append(view.getBackground() == null ? "-" : "+");
+                        .append(" bg=").append(describeBg(view.getBackground()));
                 printed++;
             }
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount() && printed < 14; i++) {
+            for (int i = 0; i < group.getChildCount() && printed < 20; i++) {
                 printed = collectTop(group.getChildAt(i), depth + 1, sb, printed);
             }
         }
         return printed;
+    }
+
+    private static String describeBg(android.graphics.drawable.Drawable d) {
+        if (d == null) {
+            return "-";
+        }
+        try {
+            if (d instanceof android.graphics.drawable.ColorDrawable) {
+                return "#" + Integer.toHexString(
+                        ((android.graphics.drawable.ColorDrawable) d).getColor());
+            }
+            if (d instanceof android.graphics.drawable.GradientDrawable) {
+                return "#" + Integer.toHexString(
+                        ((android.graphics.drawable.GradientDrawable) d).getColor()
+                                .getDefaultColor());
+            }
+        } catch (Throwable ignored) {
+        }
+        return d.getClass().getSimpleName();
     }
 
     private void updateGeometry() {
