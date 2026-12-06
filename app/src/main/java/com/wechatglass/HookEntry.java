@@ -441,6 +441,19 @@ private static void hookHomeBottomTab(ClassLoader cl) {
      * Keep the native home ActionBar hidden. Only the container is hooked:
      * GONE on the parent hides the Toolbar/ActionMenuView as well.
      */
+    private static long lastBarReviveLog;
+
+    /** Diagnostic: prints who is re-showing the native top bar. */
+    private static void logBarRevive() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastBarReviveLog < 1500L) {
+            return;
+        }
+        lastBarReviveLog = now;
+        android.util.Log.i("WeChatGlassBar",
+                "ActionBarContainer -> VISIBLE", new Throwable("bar-revive"));
+    }
+
     private static void hookExactBarVisibility(final XC_LoadPackage.LoadPackageParam lpparam) {
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
@@ -452,6 +465,7 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                     }
                     View view = (View) param.thisObject;
                     if (isLauncherContext(view.getContext())) {
+                        logBarRevive();
                         param.args[0] = View.GONE;
                     }
                 } catch (Throwable ignored) {
