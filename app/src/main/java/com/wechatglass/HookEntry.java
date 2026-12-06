@@ -135,6 +135,17 @@ public class HookEntry implements IXposedHookLoadPackage {
                     }
                 });
 
+        XposedHelpers.findAndHookMethod(LAUNCHER_UI, lpparam.classLoader, "onPause",
+                new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        // Read-only lifecycle marker: the launcher went to a
+                        // full-screen page, so a later programmatic setTo(0) is
+                        // a return, not a tab tap.
+                        HomeGlassHook.onLauncherPause();
+                    }
+                });
+
         XposedHelpers.findAndHookMethod(LAUNCHER_UI, lpparam.classLoader,
                 "onConfigurationChanged", Configuration.class, new XC_MethodHook() {
                     @Override

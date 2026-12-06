@@ -146,16 +146,12 @@ final class HomeGlassHook {
         if (bottomTab <= 0) {
             return -1;
         }
-        android.content.Context context = tabView.getContext();
-        android.app.Activity activity = null;
-        while (context instanceof android.content.ContextWrapper) {
-            if (context instanceof android.app.Activity) {
-                activity = (android.app.Activity) context;
-                break;
-            }
-            context = ((android.content.ContextWrapper) context).getBaseContext();
+        long leftAt = leftLauncherAt;
+        if (leftAt == 0L) {
+            // LauncherUI never paused: this is a real tab tap, not a return.
+            return -1;
         }
-        if (activity != null && activity.hasWindowFocus()) {
+        if (android.os.SystemClock.uptimeMillis() - leftAt > 30 * 60 * 1000L) {
             return -1;
         }
         return bottomTab;
@@ -163,6 +159,18 @@ final class HomeGlassHook {
 
     /** Last tab the user actually selected, kept across a LauncherUI rebuild. */
     private static int lastTab = -1;
+
+    /** Uptime when LauncherUI last paused; 0 when it is in the foreground. */
+    private static volatile long leftLauncherAt;
+
+    /** Called from the LauncherUI.onPause hook (read-only lifecycle). */
+    static void onLauncherPause() {
+        leftLauncherAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    private static void onLauncherResume() {
+        leftLauncherAt = 0L;
+    }
 
     /**
      * Coming back from a full-screen WeChat page (for example 我 → 服务) can
@@ -446,6 +454,7 @@ final class HomeGlassHook {
     }
 
     static void reapplyStatusBar(Activity activity) {
+        onLauncherResume();
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
             // Transparency is a home-tab-only behaviour; leave WeChat's own
