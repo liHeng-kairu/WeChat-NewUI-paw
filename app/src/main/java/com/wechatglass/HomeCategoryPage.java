@@ -205,6 +205,12 @@ final class HomeCategoryPage extends FrameLayout {
     }
 
     void show(int mode) {
+        boolean modeChanged = mode != currentMode;
+        // Remember where the user is: the index refreshes every few seconds and
+        // rebuilding rows must not yank the list back to the top.
+        int keepPosition = list.getFirstVisiblePosition();
+        View keepChild = list.getChildAt(0);
+        int keepTop = keepChild == null ? 0 : keepChild.getTop() - list.getPaddingTop();
         currentMode = mode;
         java.util.Comparator<ConversationIndex.Entry> byTime =
                 new java.util.Comparator<ConversationIndex.Entry>() {
@@ -259,7 +265,12 @@ final class HomeCategoryPage extends FrameLayout {
             addSection(rows, "未置顶", unpinned, byTime);
         }
         adapter.setData(rows);
-        list.setSelection(0);
+        if (modeChanged) {
+            list.setSelection(0);
+        } else if (!rows.isEmpty()) {
+            int position = Math.min(keepPosition, rows.size() - 1);
+            list.setSelectionFromTop(position, keepTop);
+        }
         if (getParent() instanceof ViewGroup) {
             bringToFront();
         }
