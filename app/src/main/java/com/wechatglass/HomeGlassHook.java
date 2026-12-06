@@ -12,6 +12,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
+
+import de.robv.android.xposed.XposedHelpers;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -118,6 +120,9 @@ final class HomeGlassHook {
     }
 
     static void onBottomTab(int tab) {
+        if (tab > 0) {
+            lastTab = tab;
+        }
         if (bottomTab == tab) {
             return;
         }
@@ -127,6 +132,31 @@ final class HomeGlassHook {
                 hook.updateTabState();
             } catch (Throwable ignored) {
             }
+        }
+    }
+
+    /** Last tab the user actually selected, kept across a LauncherUI rebuild. */
+    private static int lastTab = -1;
+
+    /**
+     * Coming back from a full-screen WeChat page (for example 我 → 服务) can
+     * recreate LauncherUI at tab 0. If this process has already seen a real tab
+     * selection, put the user back where they were instead of dumping them on
+     * the home page.
+     */
+    private void restoreLastTab() {
+        if (pagerView == null || lastTab <= 0 || lastTab > 3) {
+            return;
+        }
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            int index = current instanceof Integer ? (Integer) current : 0;
+            if (index != 0) {
+                return;
+            }
+            XposedHelpers.callMethod(pagerView, "setCurrentItem", lastTab, false);
+            Log.i(TAG, "restore last tab " + lastTab);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -780,6 +810,7 @@ final class HomeGlassHook {
         installed = true;
         attachedAt = android.os.SystemClock.uptimeMillis();
         updateGeometry();
+        restoreLastTab();
         lastGeometrySignature = geometrySignature();
         handler.postDelayed(tick, 600L);
         if (renderer != null) {
