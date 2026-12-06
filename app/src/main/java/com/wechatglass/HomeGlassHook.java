@@ -438,10 +438,52 @@ final class HomeGlassHook {
      * back on that tab. An intentional switch to 微信 goes through setTo(0), so
      * bottomTab is 0 there and nothing is restored.
      */
+    /** Temporary: lists every pager on screen with its current page. */
+    private void logAllPagers() {
+        if (decor == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder("pagers:");
+        collectPagers(decor, 0, sb);
+        Log.i(TAG, sb.toString());
+    }
+
+    private void collectPagers(View view, int depth, StringBuilder sb) {
+        if (view == null || depth > 30) {
+            return;
+        }
+        if (view.getClass().getName().contains("ViewPager")) {
+            int current = -1;
+            try {
+                Object c = XposedHelpers.callMethod(view, "getCurrentItem");
+                if (c instanceof Integer) {
+                    current = (Integer) c;
+                }
+            } catch (Throwable ignored) {
+            }
+            int children = view instanceof ViewGroup ? ((ViewGroup) view).getChildCount() : -1;
+            int[] loc = new int[2];
+            view.getLocationOnScreen(loc);
+            sb.append(' ').append(view.getClass().getSimpleName())
+                    .append("#").append(Integer.toHexString(view.getId()))
+                    .append("@").append(loc[0]).append(',').append(loc[1])
+                    .append(" cur=").append(current)
+                    .append(" n=").append(children)
+                    .append(view == pagerView ? "*" : "");
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectPagers(group.getChildAt(i), depth + 1, sb);
+            }
+        }
+    }
+
     private void restoreTabOnResume() {
         if (pagerView == null) {
             return;
         }
+        logAllPagers();
         try {
             Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
             int index = current instanceof Integer ? (Integer) current : 0;
