@@ -162,6 +162,8 @@ final class HomeGlassHook {
 
     /** Uptime when LauncherUI last paused; 0 when it is in the foreground. */
     private static volatile long leftLauncherAt;
+    /** Short window after resume where WeChat may still apply its own setTo(0). */
+    private static volatile long resumeGraceUntil;
 
     /** Called from the LauncherUI.onPause hook (read-only lifecycle). */
     static void onLauncherPause() {
@@ -170,6 +172,9 @@ final class HomeGlassHook {
 
     private static void onLauncherResume() {
         leftLauncherAt = 0L;
+        // WeChat applies the return-to-home switch slightly after onResume;
+        // keep a 2.5s grace window so that call is caught as well.
+        resumeGraceUntil = android.os.SystemClock.uptimeMillis() + 2500L;
     }
 
     /**
@@ -511,6 +516,25 @@ final class HomeGlassHook {
                 collectPagers(group.getChildAt(i), depth + 1, sb);
             }
         }
+    }
+
+    /** Diagnostic: prints the intent WeChat uses to bring LauncherUI back. */
+    static void logIntent(android.content.Intent intent, String where) {
+        if (intent == null) {
+            Log.i(TAG, where + " intent=null");
+            return;
+        }
+        StringBuilder sb = new StringBuilder(where)
+                .append(" action=").append(intent.getAction())
+                .append(" flags=0x").append(Integer.toHexString(intent.getFlags()))
+                .append(" data=").append(intent.getDataString());
+        android.os.Bundle extras = intent.getExtras();
+        if (extras != null) {
+            for (String key : extras.keySet()) {
+                sb.append(' ').append(key).append('=').append(extras.get(key));
+            }
+        }
+        Log.i(TAG, sb.toString());
     }
 
     /** Diagnostic only: where the pager is when LauncherUI resumes. */

@@ -113,6 +113,8 @@ public class HookEntry implements IXposedHookLoadPackage {
                     protected void afterHookedMethod(MethodHookParam param) {
                         try {
                             if (param.thisObject instanceof Activity) {
+                                HomeGlassHook.logIntent(
+                                        ((Activity) param.thisObject).getIntent(), "onCreate");
                                 HomeGlassHook.attach((Activity) param.thisObject);
                             }
                         } catch (Throwable throwable) {
@@ -143,6 +145,20 @@ public class HookEntry implements IXposedHookLoadPackage {
                         // full-screen page, so a later programmatic setTo(0) is
                         // a return, not a tab tap.
                         HomeGlassHook.onLauncherPause();
+                    }
+                });
+
+        XposedHelpers.findAndHookMethod(LAUNCHER_UI, lpparam.classLoader,
+                "onNewIntent", android.content.Intent.class, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        // Diagnostic: WeChat re-launches LauncherUI with extras
+                        // when 服务 closes; log what it asks for.
+                        try {
+                            HomeGlassHook.logIntent(
+                                    (android.content.Intent) param.args[0], "onNewIntent");
+                        } catch (Throwable ignored) {
+                        }
                     }
                 });
 
@@ -289,8 +305,12 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                                 int keep = HomeGlassHook.tabToKeepOnProgrammaticZero(
                                         (android.view.View) param.thisObject);
                                 if (keep > 0) {
-                                    param.args[0] = keep;
-                                    XposedBridge.log(TAG + " setTo(0) redirected to " + keep);
+                                    // Swallow the call entirely: rewriting the
+                                    // argument makes WeChat's tab bar and its
+                                    // page switch disagree.
+                                    param.setResult(null);
+                                    param.setObjectExtra("wxglass_skip", Boolean.TRUE);
+                                    XposedBridge.log(TAG + " setTo(0) swallowed, stay " + keep);
                                 }
                             } catch (Throwable ignored) {
                             }
@@ -298,6 +318,9 @@ private static void hookHomeBottomTab(ClassLoader cl) {
 
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
+                            if (param.getObjectExtra("wxglass_skip") != null) {
+                                return;
+                            }
                             try {
                                 Object tab = param.args[0];
                                 if (tab instanceof Integer) {
