@@ -147,7 +147,9 @@ final class UpdateChecker {
             connection.setReadTimeout(8000);
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             connection.setRequestProperty("User-Agent", "WeChatNewUI-Updater");
-            if (connection.getResponseCode() != 200) {
+            int responseCode = connection.getResponseCode();
+            android.util.Log.i("WeChatGlassUpdate", "http=" + responseCode);
+            if (responseCode != 200) {
                 return null;
             }
             StringBuilder body = new StringBuilder();
@@ -181,7 +183,8 @@ final class UpdateChecker {
                 }
             }
             return release;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            android.util.Log.e("WeChatGlassUpdate", "fetch failed", t);
             return null;
         } finally {
             if (connection != null) {
