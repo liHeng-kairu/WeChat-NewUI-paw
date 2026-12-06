@@ -100,6 +100,7 @@ final class ChatGlassHook {
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
     private boolean drawerChromeHidden;
+    private boolean lastPanelOpenState;
     /** Blur layer behind the floating top bar; hidden with the chips. */
     private View topGlassLayer;
     private int lastVisibleFooterHeight = -1;
@@ -1472,6 +1473,13 @@ final class ChatGlassHook {
         // pin the drawer at the top, so neutralise them for the duration.
         boolean panelOpen = isPanelOpen();
         updateDrawerChrome(panelOpen);
+        // Opening the panel means "I am about to reply / send a sticker", so the
+        // conversation jumps to the newest message. Closing leaves the position
+        // alone. Scrolling still moves older content under the floating panel.
+        if (panelOpen && !lastPanelOpenState) {
+            scrollListToBottom();
+        }
+        lastPanelOpenState = panelOpen;
         if (panelOpen != panelLayoutNeutralized) {
             panelLayoutNeutralized = panelOpen;
             lastFooterHeight = -1;
@@ -1966,6 +1974,37 @@ final class ChatGlassHook {
                 + " h=" + panel.getHeight());
         keepPanelPainting(panel, glass);
         return true;
+    }
+
+    /** Scrolls the conversation to the newest message (used when a panel opens). */
+    private void scrollListToBottom() {
+        final View target = list;
+        if (target == null) {
+            return;
+        }
+        target.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (target instanceof androidx.recyclerview.widget.RecyclerView) {
+                        androidx.recyclerview.widget.RecyclerView rv =
+                                (androidx.recyclerview.widget.RecyclerView) target;
+                        androidx.recyclerview.widget.RecyclerView.Adapter<?> adapter =
+                                rv.getAdapter();
+                        if (adapter != null && adapter.getItemCount() > 0) {
+                            rv.scrollToPosition(adapter.getItemCount() - 1);
+                        }
+                    } else if (target instanceof android.widget.ListView) {
+                        android.widget.ListView lv = (android.widget.ListView) target;
+                        android.widget.ListAdapter adapter = lv.getAdapter();
+                        if (adapter != null && adapter.getCount() > 0) {
+                            lv.setSelection(adapter.getCount() - 1);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }, 120L);
     }
 
     /**
