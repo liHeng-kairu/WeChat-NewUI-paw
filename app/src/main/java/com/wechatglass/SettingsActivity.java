@@ -73,6 +73,7 @@ public class SettingsActivity extends Activity {
     private static final String KEY_MEDIA_BUBBLE = "media_bubble";
     private static final String KEY_BUBBLE_TAIL = "bubble_tail";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
+    private static final String KEY_GLASS_BLUR_BOTTOM = "glass_blur_bottom_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
     private static final String KEY_GLASS_WASH = "glass_wash_alpha";
@@ -256,7 +257,8 @@ public class SettingsActivity extends Activity {
         glassHint.setTextSize(13f);
         glassHint.setTextColor(onVar);
         root.addView(glassHint, lp(-1, -2, 0, dp(4)));
-        addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 0, 24, 12);
+        addGlassSlider(root, onBg, "顶部模糊", KEY_GLASS_BLUR, 0, 24, 12);
+        addGlassSlider(root, onBg, "底部模糊", KEY_GLASS_BLUR_BOTTOM, 0, 24, 4);
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
         addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
@@ -267,6 +269,7 @@ public class SettingsActivity extends Activity {
         resetGlass.setOnClickListener(v -> {
             getSharedPreferences(PREFS, 0).edit()
                     .putInt(KEY_GLASS_BLUR, 12)
+                    .putInt(KEY_GLASS_BLUR_BOTTOM, 4)
                     .putInt(KEY_GLASS_REFRACTION, 38)
                     .putInt(KEY_GLASS_AMOUNT, 140)
                     .putInt(KEY_GLASS_WASH, 51)
@@ -720,6 +723,8 @@ public class SettingsActivity extends Activity {
                     bubbleTailSwitch != null && bubbleTailSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
+            intent.putExtra("glass_blur_bottom_dp",
+                    glassPrefs.getInt(KEY_GLASS_BLUR_BOTTOM, 4));
             intent.putExtra("glass_refraction_dp",
                     glassPrefs.getInt(KEY_GLASS_REFRACTION, 38));
             intent.putExtra("glass_amount_pct", glassPrefs.getInt(KEY_GLASS_AMOUNT, 140));
