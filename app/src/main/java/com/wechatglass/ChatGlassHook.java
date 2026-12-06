@@ -1988,21 +1988,24 @@ final class ChatGlassHook {
             @Override
             public void run() {
                 try {
-                    if (target instanceof androidx.recyclerview.widget.RecyclerView) {
-                        androidx.recyclerview.widget.RecyclerView rv =
-                                (androidx.recyclerview.widget.RecyclerView) target;
-                        androidx.recyclerview.widget.RecyclerView.Adapter<?> adapter =
-                                rv.getAdapter();
-                        int count = adapter == null ? -1 : adapter.getItemCount();
-                        // scrollBy is the reliable path: WeChat's custom list does
-                        // not always honour scrollToPosition, and scrolling past
-                        // the end simply clamps at the last message.
-                        if (count > 0) {
-                            rv.scrollToPosition(count - 1);
+                    // Reflection only: the module's classloader cannot resolve
+                    // androidx.recyclerview (it lives in WeChat's loader).
+                    Class<?> cls = target.getClass();
+                    if (cls.getName().contains("RecyclerView")) {
+                        Object adapter = cls.getMethod("getAdapter").invoke(target);
+                        int count = -1;
+                        if (adapter != null) {
+                            count = (Integer) adapter.getClass()
+                                    .getMethod("getItemCount").invoke(adapter);
                         }
-                        rv.scrollBy(0, 200000);
-                        Log.i(TAG, "scrollToBottom rv count=" + count
-                                + " y=" + rv.computeVerticalScrollOffset());
+                        if (count > 0) {
+                            cls.getMethod("scrollToPosition", int.class)
+                                    .invoke(target, count - 1);
+                        }
+                        // Scrolling past the end clamps at the last message.
+                        cls.getMethod("scrollBy", int.class, int.class)
+                                .invoke(target, 0, 200000);
+                        Log.i(TAG, "scrollToBottom rv count=" + count);
                     } else if (target instanceof android.widget.ListView) {
                         android.widget.ListView lv = (android.widget.ListView) target;
                         android.widget.ListAdapter adapter = lv.getAdapter();
@@ -2012,8 +2015,7 @@ final class ChatGlassHook {
                         }
                         Log.i(TAG, "scrollToBottom lv count=" + count);
                     } else {
-                        Log.i(TAG, "scrollToBottom unsupported "
-                                + target.getClass().getName());
+                        Log.i(TAG, "scrollToBottom unsupported " + cls.getName());
                     }
                 } catch (Throwable t) {
                     Log.e(TAG, "scrollToBottom failed", t);
