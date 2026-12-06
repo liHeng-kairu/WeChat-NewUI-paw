@@ -1875,8 +1875,8 @@ final class ChatBubbleStyler {
                     && !isDescendantOf(avatar, parent)
                     && parent.getWidth() >= candidateWidth
                     && parent.getHeight() >= candidateHeight
-                    && parent.getWidth() < item.getWidth() * 92 / 100
-                    && parent.getHeight() < item.getHeight() * 98 / 100
+                    && parent.getWidth() <= item.getWidth()
+                    && parent.getHeight() < item.getHeight() * 99 / 100
                     && parent.getWidth() - candidateWidth
                     <= M3Theme.dp(context, 160f)
                     && parent.getHeight() - candidateHeight
