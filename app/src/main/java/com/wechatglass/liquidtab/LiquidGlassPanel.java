@@ -122,7 +122,7 @@ final class LiquidGlassPanel extends View {
 
     private final WeakReference<ViewGroup> mBackdropRef;
     private final float mDensity;
-    private final int mPad;
+    private int mPad;
 
     private final RenderNode mNode = new RenderNode("wxLiquidGlass");
     /** Separate display list used when the droplet reuses this blurred surface. */
@@ -140,7 +140,11 @@ final class LiquidGlassPanel extends View {
     private RenderEffect mChain;
     private int mChainW;
     private int mChainH;
-    private final RenderEffect mSaturate;
+    private RenderEffect mSaturate;
+    private int cfgBlur = -1;
+    private int cfgRefraction = -1;
+    private int cfgAmount = -1;
+    private int cfgWash = -1;
 
     /**
      * KernelSU's InteractiveHighlight: a white wash plus a radial bloom that
@@ -404,12 +408,43 @@ final class LiquidGlassPanel extends View {
         canvas.restoreToCount(save);
     }
 
+    /** Global glass parameters, shared with the chat surfaces. */
+    private void applyGlobalTuning() {
+        android.content.Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        int blur = com.wechatglass.HookConfig.glassBlur(ctx);
+        int refraction = com.wechatglass.HookConfig.glassRefraction(ctx);
+        int amount = com.wechatglass.HookConfig.glassAmount(ctx);
+        int wash = com.wechatglass.HookConfig.glassWash(ctx);
+        if (blur == cfgBlur && refraction == cfgRefraction
+                && amount == cfgAmount && wash == cfgWash) {
+            return;
+        }
+        cfgBlur = blur;
+        cfgRefraction = refraction;
+        cfgAmount = amount;
+        cfgWash = wash;
+        int pad = Math.round(Math.max(1, refraction) * mDensity);
+        if (pad != mPad) {
+            mPad = pad;
+            mCaptured = false;
+        }
+        mSaturate = null;
+        mChain = null;
+        mSurfacePaint.setColor((Math.max(0, Math.min(255, wash)) << 24)
+                | (mNight ? 0x2C2C2E : 0xF2F2F7));
+        invalidate();
+    }
+
     private void drawGlass(Canvas canvas, int w, int h, float radius,
                            RenderNode node, int[] self, float captureScale) {
         ViewGroup pager = mBackdropRef.get();
         if (pager == null || pager.getWidth() <= 0) {
             return;
         }
+        applyGlobalTuning();
 
         int nw = w + mPad * 2;
         int nh = h + mPad * 2;
@@ -433,19 +468,27 @@ final class LiquidGlassPanel extends View {
         // chain only has to be rebuilt when that changes. Building it per frame
         // meant three native effect objects churned on every single frame.
         if (mChain == null || mChainW != w || mChainH != h) {
-            float blur = BLUR_DP * mDensity;
-            RenderEffect frost = RenderEffect.createBlurEffect(blur, blur, mSaturate,
-                    Shader.TileMode.CLAMP);
+            float blur = Math.max(0, cfgBlur) * mDensity;
+            RenderEffect frost = blur <= 0.5f ? null
+                    : mSaturate == null
+                    ? RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP)
+                    : RenderEffect.createBlurEffect(blur, blur, mSaturate,
+                            Shader.TileMode.CLAMP);
             if (mLens != null) {
+                float effRefraction = Math.min(Math.max(1, cfgRefraction) * mDensity,
+                        Math.min(w, h) * 0.45f);
                 mLens.setFloatUniform("size", w, h);
                 mLens.setFloatUniform("offset", -mPad, -mPad);
                 mLens.setFloatUniform("cornerRadii", radius, radius, radius, radius);
-                mLens.setFloatUniform("refractionHeight", REFRACTION_DP * mDensity);
+                mLens.setFloatUniform("refractionHeight", effRefraction);
                 // KernelSU passes the amount negated.
-                mLens.setFloatUniform("refractionAmount", -REFRACTION_DP * mDensity);
+                mLens.setFloatUniform("refractionAmount",
+                        -effRefraction * (Math.max(10, cfgAmount) / 100f));
                 mLens.setFloatUniform("depthEffect", 0f);
-                mChain = RenderEffect.createChainEffect(
-                        RenderEffect.createRuntimeShaderEffect(mLens, "content"), frost);
+                RenderEffect lensEffect =
+                        RenderEffect.createRuntimeShaderEffect(mLens, "content");
+                mChain = frost == null ? lensEffect
+                        : RenderEffect.createChainEffect(lensEffect, frost);
             } else {
                 mChain = frost;
             }
