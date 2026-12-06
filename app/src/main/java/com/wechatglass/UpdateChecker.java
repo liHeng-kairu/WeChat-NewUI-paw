@@ -29,7 +29,7 @@ final class UpdateChecker {
 
     private static final String PREFS = "settings";
     private static final String KEY_SKIP = "update_skip_code";
-    private static final String KEY_LAST = "update_last_check";
+    private static final String KEY_LAST = "update_last_check2";
     private static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
 
     private UpdateChecker() {
