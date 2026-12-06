@@ -809,6 +809,11 @@ final class HomeGlassHook {
         addChip(overlay, searchChip, chipHeight);
         addChip(overlay, plusChip, chipHeight);
         addChip(overlay, scanChip, chipHeight);
+        // Title capsule ("微信 N") for the unified list; hidden unless unified.
+        titleChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
+        addChip(overlay, titleChip, chipHeight);
+        renderer.addSkipTarget(titleChip);
+        renderer.addClient(titleChip);
         renderer.addSkipTarget(searchChip);
         renderer.addSkipTarget(plusChip);
         renderer.addSkipTarget(scanChip);
