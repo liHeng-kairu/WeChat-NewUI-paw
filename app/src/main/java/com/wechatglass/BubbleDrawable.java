@@ -10,8 +10,10 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 /**
- * Restored pre-deletion tail state: body starts below the top tail area,
- * tail protrudes at the top corner, tail side is square.
+ * Rounded-rectangle message bubble. The little tail is optional: Google Chat and
+ * QQ both use a plain rounded rectangle, so the default is "no tail" and all
+ * four corners keep the full radius. When the tail is enabled the tail side's
+ * top corner is squared off so the tail meets the body.
  *
  * <p>For media/sticker messages the owner passes a positive {@code outset} so the
  * bubble is drawn past the media's own bounds — the media fills those bounds, so
@@ -29,33 +31,38 @@ final class BubbleDrawable extends Drawable {
     private final float radius;
     private final float tailSize;
     private final boolean outgoing;
+    private final boolean tailEnabled;
     private final float outsetX;
     private final float outsetY;
     private boolean drawLogged;
 
-    BubbleDrawable(int color, float radius, float tailSize, boolean outgoing) {
-        this(color, radius, tailSize, outgoing, 0f, 0f);
+    BubbleDrawable(int color, float radius, float tailSize, boolean outgoing,
+                   boolean tailEnabled) {
+        this(color, radius, tailSize, outgoing, 0f, 0f, tailEnabled);
     }
 
     BubbleDrawable(int color, float radius, float tailSize, boolean outgoing,
-                   float outsetX, float outsetY) {
+                   float outsetX, float outsetY, boolean tailEnabled) {
         this.color = color;
         this.paint.setColor(color);
         this.radius = radius;
         this.tailSize = tailSize;
         this.outgoing = outgoing;
+        this.tailEnabled = tailEnabled;
         this.outsetX = outsetX;
         this.outsetY = outsetY;
     }
 
-    boolean matches(int color, float radius, float tailSize, boolean outgoing) {
-        return matches(color, radius, tailSize, outgoing, 0f, 0f);
+    boolean matches(int color, float radius, float tailSize, boolean outgoing,
+                    boolean tailEnabled) {
+        return matches(color, radius, tailSize, outgoing, 0f, 0f, tailEnabled);
     }
 
     boolean matches(int color, float radius, float tailSize, boolean outgoing,
-                    float outsetX, float outsetY) {
+                    float outsetX, float outsetY, boolean tailEnabled) {
         return this.color == color && this.radius == radius
                 && this.tailSize == tailSize && this.outgoing == outgoing
+                && this.tailEnabled == tailEnabled
                 && this.outsetX == outsetX && this.outsetY == outsetY;
     }
 
@@ -72,13 +79,26 @@ final class BubbleDrawable extends Drawable {
         }
         logFirstDraw(b);
 
-        float tailHeight = tailSize;
-        // The bubble grows past the bounds by the outset, so it is larger than
-        // whatever sits in those bounds and the content ends up centred.
         float left = b.left - outsetX;
         float top = b.top - outsetY;
         float right = b.right + outsetX;
         float bottom = b.bottom + outsetY;
+
+        if (!tailEnabled) {
+            // Plain rounded rectangle: every corner keeps the full radius.
+            rect.set(left, top, right, bottom);
+            for (int i = 0; i < radii.length; i++) {
+                radii[i] = radius;
+            }
+            body.reset();
+            body.addRoundRect(rect, radii, Path.Direction.CW);
+            canvas.drawPath(body, paint);
+            return;
+        }
+
+        float tailHeight = tailSize;
+        // The bubble grows past the bounds by the outset, so it is larger than
+        // whatever sits in those bounds and the content ends up centred.
         rect.set(left + (outgoing ? 0 : tailSize), top,
                 right - (outgoing ? tailSize : 0), bottom);
 

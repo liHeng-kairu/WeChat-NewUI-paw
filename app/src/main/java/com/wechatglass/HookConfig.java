@@ -29,6 +29,8 @@ final class HookConfig {
     /** Sender avatars are clipped to circles (only meaningful under Material Design). */
     static final String KEY_ROUND_AVATAR = "round_avatar";
     static final String KEY_BALANCE_CARD = "balance_card";
+    /** Draw the little tail on message bubbles; off = plain rounded rectangle. */
+    static final String KEY_BUBBLE_TAIL = "bubble_tail";
     static final String KEY_UNIFIED_LIST = "unified_list";
     static final int DEFAULT_SEED = 0xFF07C160;
 
@@ -69,6 +71,7 @@ final class HookConfig {
                         reply.putExtra(KEY_MEDIA_BUBBLE, mediaBubbleEnabled(ctx));
                         reply.putExtra(KEY_ROUND_AVATAR, roundAvatarEnabled(ctx));
                         reply.putExtra(KEY_BALANCE_CARD, balanceCardEnabled(ctx));
+                        reply.putExtra(KEY_BUBBLE_TAIL, bubbleTail(ctx));
                         reply.putExtra(KEY_UNIFIED_LIST, unifiedList(ctx));
                         ctx.sendBroadcast(reply);
                         android.util.Log.i("WeChatGlassCfg", "STATE sent");
@@ -85,6 +88,7 @@ final class HookConfig {
                     boolean mediaBubble = intent.getBooleanExtra(KEY_MEDIA_BUBBLE, false);
                     boolean roundAvatar = intent.getBooleanExtra(KEY_ROUND_AVATAR, false);
                     boolean balanceCard = intent.getBooleanExtra(KEY_BALANCE_CARD, false);
+                    boolean bubbleTail = intent.getBooleanExtra(KEY_BUBBLE_TAIL, false);
                     boolean unifiedList = intent.getBooleanExtra(KEY_UNIFIED_LIST, false);
                     ctx.getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_GLASS, glass)
@@ -95,6 +99,7 @@ final class HookConfig {
                             .putBoolean(KEY_MEDIA_BUBBLE, mediaBubble)
                             .putBoolean(KEY_ROUND_AVATAR, roundAvatar)
                             .putBoolean(KEY_BALANCE_CARD, balanceCard)
+                            .putBoolean(KEY_BUBBLE_TAIL, bubbleTail)
                             .putBoolean(KEY_UNIFIED_LIST, unifiedList)
                             .apply();
                     com.wechatglass.m3.M3Theme.refresh();
@@ -172,6 +177,11 @@ final class HookConfig {
 
     static boolean unifiedList(Context context) {
         return boolWithModuleFallback(context, KEY_UNIFIED_LIST, false);
+    }
+
+    /** Message bubble tail: off by default (plain rounded rectangle). */
+    static boolean bubbleTail(Context context) {
+        return boolWithModuleFallback(context, KEY_BUBBLE_TAIL, false);
     }
 
     /**

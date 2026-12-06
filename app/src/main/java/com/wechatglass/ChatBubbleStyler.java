@@ -79,6 +79,8 @@ final class ChatBubbleStyler {
                 }
             };
     private static volatile boolean active;
+    /** Whether the bubble draws a tail; refreshed with the 600ms poller. */
+    private static volatile boolean bubbleTail;
     private static int diagnosticItemsLogged;
     // The 600ms poller asks for the switch once per visible row; the hook side
     // may have to fall back to XSharedPreferences (file IO) when the broadcast
@@ -303,6 +305,7 @@ final class ChatBubbleStyler {
                 try {
                     boolean enabled = !HookConfig.nativeList(activity);
                     session.enabled = enabled;
+                    bubbleTail = HookConfig.bubbleTail(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -546,10 +549,11 @@ final class ChatBubbleStyler {
 
         float radius = M3Theme.dpF(context, M3Shape.LARGE_INCREASED);
         float tail = M3Theme.dpF(context, 7f);
-        BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing);
+        BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing,
+                bubbleTail);
         BubbleDrawable previous = APPLIED.get(bubble);
         if (previous != null && bubble.getBackground() == previous
-                && previous.matches(color, radius, tail, outgoing)) {
+                && previous.matches(color, radius, tail, outgoing, bubbleTail)) {
             updateMessageTime(item, bubble, avatar, context);
             return;
         }
@@ -2015,10 +2019,11 @@ final class ChatBubbleStyler {
         int textColor = cardScheme.onPrimary;
         float radius = M3Theme.dpF(context, M3Shape.LARGE_INCREASED);
         float tail = M3Theme.dpF(context, 7f);
-        BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing);
+        BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing,
+                bubbleTail);
         BubbleDrawable previous = APPLIED.get(card);
         boolean alreadyApplied = previous != null && card.getBackground() == previous
-                && previous.matches(color, radius, tail, outgoing);
+                && previous.matches(color, radius, tail, outgoing, bubbleTail);
         if (!alreadyApplied) {
             remember(card);
             card.setBackground(shape);
@@ -2075,7 +2080,7 @@ final class ChatBubbleStyler {
         float outsetX = media.getWidth() * 0.059f;
         float outsetY = media.getHeight() * 0.059f;
         BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing,
-                outsetX, outsetY);
+                outsetX, outsetY, bubbleTail);
         clearMediaVisualBackgrounds(media, media, avatar, context, 0);
         // roundStickers re-enables clipToOutline every pass; it clips the grown
         // bubble (and the tail above the media) back to the media's bounds, so it
@@ -2091,7 +2096,8 @@ final class ChatBubbleStyler {
         }
         BubbleDrawable previous = APPLIED.get(media);
         if (previous != null && media.getBackground() == previous
-                && previous.matches(color, radius, tail, outgoing, outsetX, outsetY)) {
+                && previous.matches(color, radius, tail, outgoing, outsetX, outsetY,
+                        bubbleTail)) {
             return;
         }
         remember(media);

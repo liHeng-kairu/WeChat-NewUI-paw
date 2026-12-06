@@ -62,6 +62,7 @@ public class SettingsActivity extends Activity {
     private M3Switch balanceCardSwitch;
     private M3Switch roundAvatarSwitch;
     private M3Switch mediaBubbleSwitch;
+    private M3Switch bubbleTailSwitch;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -70,6 +71,7 @@ public class SettingsActivity extends Activity {
     // through the config broadcast (same channel as the rest of the settings).
     private static final String KEY_ROUND_AVATAR = "round_avatar";
     private static final String KEY_MEDIA_BUBBLE = "media_bubble";
+    private static final String KEY_BUBBLE_TAIL = "bubble_tail";
     private static final String KEY_BALANCE_CARD = "balance_card";
     private static final String KEY_UNIFIED_LIST = "unified_list";
 
@@ -339,8 +341,32 @@ public class SettingsActivity extends Activity {
         mediaBubbleRow.addView(mediaBubbleSwitch);
         root.addView(mediaBubbleRow, lp(-1, -2, 0, dp(8)));
 
+        // 7.5 消息气泡小尾巴（默认关闭：纯圆角矩形）
+        LinearLayout bubbleTailRow = new LinearLayout(this);
+        bubbleTailRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleTailRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bubbleTailLabel = new TextView(this);
+        bubbleTailLabel.setText("消息气泡添加小尾巴");
+        bubbleTailLabel.setTextSize(16f);
+        bubbleTailLabel.setTextColor(onBg);
+        bubbleTailRow.addView(bubbleTailLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bubbleTailSwitch = new M3Switch(this);
+        bubbleTailSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_BUBBLE_TAIL, false));
+        bubbleTailSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !bubbleTailSwitch.isChecked();
+            bubbleTailSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BUBBLE_TAIL, on).commit();
+            pushConfig();
+        });
+        bubbleTailRow.addView(bubbleTailSwitch);
+        root.addView(bubbleTailRow, lp(-1, -2, 0, dp(8)));
+
         TextView gatedHint = new TextView(this);
-        gatedHint.setText("圆形头像、媒体气泡与每条消息时间需先开启 Material Design，否则不可用。");
+        gatedHint.setText("圆形头像、媒体气泡、小尾巴与每条消息时间需先开启 Material Design，否则不可用。");
         gatedHint.setTextSize(13f);
         gatedHint.setTextColor(onVar);
         root.addView(gatedHint, lp(-1, -2, 0, dp(10)));
@@ -571,6 +597,14 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_MEDIA_BUBBLE, mediaBubble).apply();
                 }
+                if (intent.hasExtra("bubble_tail")) {
+                    boolean tail = intent.getBooleanExtra("bubble_tail", false);
+                    if (bubbleTailSwitch != null) {
+                        bubbleTailSwitch.setCheckedNoAnim(tail);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_BUBBLE_TAIL, tail).apply();
+                }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
                     if (unifiedListSwitch != null) {
@@ -650,6 +684,8 @@ public class SettingsActivity extends Activity {
                     roundAvatarSwitch != null && roundAvatarSwitch.isChecked());
             intent.putExtra("media_bubble",
                     mediaBubbleSwitch != null && mediaBubbleSwitch.isChecked());
+            intent.putExtra("bubble_tail",
+                    bubbleTailSwitch != null && bubbleTailSwitch.isChecked());
             intent.putExtra("balance_card",
                     balanceCardSwitch != null && balanceCardSwitch.isChecked());
             intent.putExtra("unified_list",
@@ -1038,6 +1074,7 @@ public class SettingsActivity extends Activity {
         boolean m3 = nativeSwitchField != null && nativeSwitchField.isChecked();
         applyGated(roundAvatarSwitch, m3);
         applyGated(mediaBubbleSwitch, m3);
+        applyGated(bubbleTailSwitch, m3);
         applyGated(messageTimeSwitch, m3);
         // The balance card lives on the Material Design 「我」 page, so it is
         // unavailable while Material Design is off.
