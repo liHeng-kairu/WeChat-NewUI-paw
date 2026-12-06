@@ -1040,8 +1040,24 @@ final class HomeGlassHook {
         if (decor == null) {
             return;
         }
-        View taskBar = Ui.findByClass(decor,
-                "com.tencent.mm.plugin.taskbar.ui.TaskBarContainer");
+        View taskBar = Ui.findByClassContains(decor, "TaskBarContainer");
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastTaskBarLog > 3000L) {
+            lastTaskBarLog = now;
+            if (taskBar == null) {
+                Log.i("WeChatGlassTaskBar", "not found on tab " + bottomTab);
+            } else {
+                int[] loc = new int[2];
+                taskBar.getLocationOnScreen(loc);
+                Log.i("WeChatGlassTaskBar", "tab=" + bottomTab
+                        + " cls=" + taskBar.getClass().getName()
+                        + " vis=" + taskBar.getVisibility()
+                        + " a=" + taskBar.getAlpha()
+                        + " y=" + loc[1] + " h=" + taskBar.getHeight()
+                        + " parent=" + (taskBar.getParent() == null ? "null"
+                        : taskBar.getParent().getClass().getSimpleName()));
+            }
+        }
         if (taskBar == null) {
             return;
         }
@@ -2548,6 +2564,7 @@ final class HomeGlassHook {
 
     private long lastTopDump;
     private boolean taskBarSuppressed;
+    private long lastTaskBarLog;
 
     /** Diagnostic: what is actually visible in the top strip on tabs 1..3. */
     private void logVisibleTop() {
