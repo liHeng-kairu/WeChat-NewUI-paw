@@ -2047,7 +2047,7 @@ final class ChatBubbleStyler {
             }
         }
         applyCardTheme(card, card, avatar, textTarget, color, textColor, 0);
-        tintCardIcons(card, context, 0);
+        dumpRichCardTree(card, 0);
         logAppliedSurface("card", card);
     }
 
@@ -2153,6 +2153,43 @@ final class ChatBubbleStyler {
                     context.getResources(), bitmap);
         } catch (Throwable t) {
             return source;
+        }
+    }
+
+    private static final java.util.WeakHashMap<View, Boolean> CARD_DUMPED =
+            new java.util.WeakHashMap<>();
+
+    /** Diagnostic: prints a rich card's object tree once, to locate its icon. */
+    private static void dumpRichCardTree(View root, int depth) {
+        if (root == null || depth > 5) {
+            return;
+        }
+        if (depth == 0) {
+            if (CARD_DUMPED.containsKey(root)) {
+                return;
+            }
+            CARD_DUMPED.put(root, Boolean.TRUE);
+        }
+        StringBuilder sb = new StringBuilder("card[")
+                .append(depth).append("] ")
+                .append(root.getClass().getName())
+                .append(" id=0x").append(Integer.toHexString(root.getId()))
+                .append(' ').append(root.getWidth()).append('x').append(root.getHeight());
+        android.graphics.drawable.Drawable bg = root.getBackground();
+        if (bg != null) {
+            sb.append(" bg=").append(bg.getClass().getSimpleName());
+        }
+        if (root instanceof android.widget.ImageView) {
+            android.graphics.drawable.Drawable d =
+                    ((android.widget.ImageView) root).getDrawable();
+            sb.append(" img=").append(d == null ? "null" : d.getClass().getSimpleName());
+        }
+        android.util.Log.i("WeChatGlassCard", sb.toString());
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                dumpRichCardTree(group.getChildAt(i), depth + 1);
+            }
         }
     }
 
