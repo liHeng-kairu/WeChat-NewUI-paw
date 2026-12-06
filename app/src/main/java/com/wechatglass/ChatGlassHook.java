@@ -1471,6 +1471,22 @@ final class ChatGlassHook {
         // pin the drawer at the top, so neutralise them for the duration.
         boolean panelOpen = isPanelOpen();
         updateDrawerChrome(panelOpen);
+        // WeChat pushes the message list up by the panel height when a panel
+        // opens (list at y=-943 on a 2400px screen), which leaves the panel over
+        // empty wallpaper. Put the list back where it was: the panel then floats
+        // over live messages and its glass has something to refract.
+        if (list != null) {
+            if (panelOpen) {
+                int[] ll = new int[2];
+                list.getLocationOnScreen(ll);
+                int h = decor == null ? 0 : decor.getHeight();
+                if (ll[1] < -1 && (h <= 0 || -ll[1] < h)) {
+                    list.setTranslationY(list.getTranslationY() - ll[1]);
+                }
+            } else if (list.getTranslationY() != 0f) {
+                list.setTranslationY(0f);
+            }
+        }
         if (panelOpen != panelLayoutNeutralized) {
             panelLayoutNeutralized = panelOpen;
             lastFooterHeight = -1;
