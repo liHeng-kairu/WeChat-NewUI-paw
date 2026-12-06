@@ -251,6 +251,11 @@ public class SettingsActivity extends Activity {
         root.addView(row, lp(-1, -2, 0, dp(8)));
 
         // 液态玻璃参数（实时生效，默认值 = 当前观感）
+        TextView glassHint = new TextView(this);
+        glassHint.setText("全局参数：顶栏、输入栏与面板同时生效");
+        glassHint.setTextSize(13f);
+        glassHint.setTextColor(onVar);
+        root.addView(glassHint, lp(-1, -2, 0, dp(4)));
         addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 0, 24, 12);
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
