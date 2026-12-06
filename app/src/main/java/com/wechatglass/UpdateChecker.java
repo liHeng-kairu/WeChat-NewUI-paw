@@ -29,7 +29,7 @@ final class UpdateChecker {
 
     private static final String PREFS = "settings";
     private static final String KEY_SKIP = "update_skip_code";
-    private static final String KEY_LAST = "update_last_check2";
+    private static final String KEY_LAST = "update_last_check";
     private static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
 
     private UpdateChecker() {
@@ -82,7 +82,7 @@ final class UpdateChecker {
                         }
                         if (!fetched) {
                             if (manual) {
-                                toast(activity, "检查更新失败，请检查网络");
+                                toast(activity, "检查更新失败：网络不可用或被系统限制");
                             }
                             return;
                         }
@@ -138,19 +138,7 @@ final class UpdateChecker {
         android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show();
     }
 
-    private static void logDns(String host) {
-        try {
-            java.net.InetAddress[] all = java.net.InetAddress.getAllByName(host);
-            android.util.Log.i("WeChatGlassUpdate", "dns " + host + " -> "
-                    + (all.length > 0 ? all[0].getHostAddress() : "empty"));
-        } catch (Throwable t) {
-            android.util.Log.e("WeChatGlassUpdate", "dns " + host + " failed", t);
-        }
-    }
-
     private static Release fetch() {
-        logDns("www.baidu.com");
-        logDns("api.github.com");
         HttpURLConnection connection = null;
         try {
             URL url = new URL(API);
