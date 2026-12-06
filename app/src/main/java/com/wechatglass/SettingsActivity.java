@@ -254,7 +254,7 @@ public class SettingsActivity extends Activity {
         addGlassSlider(root, onBg, "模糊", KEY_GLASS_BLUR, 4, 24, 12);
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
-        addGlassSlider(root, onBg, "面层浓度", KEY_GLASS_WASH, 0, 160, 51);
+        addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
         addGlassSlider(root, onBg, "饱和度", KEY_GLASS_SATURATION, 100, 250, 150);
         Button resetGlass = new Button(this);
         resetGlass.setText("复原默认参数");
