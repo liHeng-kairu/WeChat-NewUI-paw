@@ -255,7 +255,6 @@ public class SettingsActivity extends Activity {
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
         addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
-        addGlassSlider(root, onBg, "饱和度", KEY_GLASS_SATURATION, 100, 250, 150);
         Button resetGlass = new Button(this);
         resetGlass.setText("复原默认参数");
         resetGlass.setAllCaps(false);
@@ -266,7 +265,6 @@ public class SettingsActivity extends Activity {
                     .putInt(KEY_GLASS_REFRACTION, 38)
                     .putInt(KEY_GLASS_AMOUNT, 140)
                     .putInt(KEY_GLASS_WASH, 51)
-                    .putInt(KEY_GLASS_SATURATION, 150)
                     .apply();
             pushConfig();
             recreate();
@@ -721,8 +719,6 @@ public class SettingsActivity extends Activity {
                     glassPrefs.getInt(KEY_GLASS_REFRACTION, 38));
             intent.putExtra("glass_amount_pct", glassPrefs.getInt(KEY_GLASS_AMOUNT, 140));
             intent.putExtra("glass_wash_alpha", glassPrefs.getInt(KEY_GLASS_WASH, 51));
-            intent.putExtra("glass_saturation_pct",
-                    glassPrefs.getInt(KEY_GLASS_SATURATION, 150));
             intent.putExtra("balance_card",
                     balanceCardSwitch != null && balanceCardSwitch.isChecked());
             intent.putExtra("unified_list",

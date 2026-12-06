@@ -542,14 +542,12 @@ public final class PanelGlassDrawable extends Drawable {
         int cfgR = com.wechatglass.HookConfig.glassRefraction(ctx);
         int cfgA = com.wechatglass.HookConfig.glassAmount(ctx);
         int cfgWa = com.wechatglass.HookConfig.glassWash(ctx);
-        int cfgS = com.wechatglass.HookConfig.glassSaturation(ctx);
         if (cfgB != cfgBlur || cfgR != cfgRefraction || cfgA != cfgAmount
-                || cfgWa != cfgWash || cfgS != cfgSaturation) {
+                || cfgWa != cfgWash) {
             cfgBlur = cfgB;
             cfgRefraction = cfgR;
             cfgAmount = cfgA;
             cfgWash = cfgWa;
-            cfgSaturation = cfgS;
             tuneBlur = cfgB;
             tuneWash = cfgWa;
             applyWashColor();
@@ -558,10 +556,8 @@ public final class PanelGlassDrawable extends Drawable {
 
         if (chain == null || chainW != capW || chainH != capH) {
             float blur = tuneBlur * density;
-            ColorMatrix cm = new ColorMatrix();
-            cm.setSaturation(Math.max(0.1f, cfgSaturation / 100f));
+            // Real colours: no saturation boost, only the blur.
             RenderEffect frost = RenderEffect.createBlurEffect(blur, blur,
-                    RenderEffect.createColorFilterEffect(new ColorMatrixColorFilter(cm)),
                     Shader.TileMode.CLAMP);
             if (lens != null) {
                 float effRefraction = Math.min(Math.max(1, cfgRefraction) * density,
