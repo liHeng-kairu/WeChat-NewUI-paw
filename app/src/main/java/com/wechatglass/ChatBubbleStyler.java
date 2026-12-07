@@ -1625,6 +1625,30 @@ final class ChatBubbleStyler {
         roundStickers(view, context, 0, true);
     }
 
+    /** First ImageView with a drawable inside a sticker wrapper. */
+    private static android.widget.ImageView stickerImageView(View view, int depth) {
+        if (view == null || depth > 3) {
+            return null;
+        }
+        if (view instanceof android.widget.ImageView) {
+            android.widget.ImageView image = (android.widget.ImageView) view;
+            if (image.getDrawable() != null) {
+                return image;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                android.widget.ImageView found =
+                        stickerImageView(group.getChildAt(i), depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
     private static void roundStickers(View view, Context context, int depth) {
         roundStickers(view, context, depth, false);
     }
@@ -1652,8 +1676,10 @@ final class ChatBubbleStyler {
             // stutters, so those are rounded by the view outline instead.
             boolean roundedByDrawable = false;
             float strokeWidth = stickerStrokeOn ? M3Theme.dpF(context, 1.5f) : 0f;
-            if (view instanceof android.widget.ImageView) {
-                android.widget.ImageView image = (android.widget.ImageView) view;
+            // Chat stickers are often a wrapper (RTChattingEmojiView) around an
+            // ImageView; the drawable — and therefore the stroke — lives inside it.
+            android.widget.ImageView image = stickerImageView(view, 0);
+            if (image != null) {
                 android.graphics.drawable.Drawable drawable = image.getDrawable();
                 // Undo any animated wrap left over from older builds so playback
                 // goes back to WeChat's own pipeline.
@@ -1662,7 +1688,7 @@ final class ChatBubbleStyler {
                         instanceof android.graphics.drawable.Animatable) {
                     android.graphics.drawable.Drawable inner =
                             ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
-                    remember(view);
+                    remember(image);
                     image.setImageDrawable(inner);
                     drawable = inner;
                 }
@@ -1676,7 +1702,7 @@ final class ChatBubbleStyler {
                     if (drawable instanceof RoundedRectClipDrawable) {
                         drawable = ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
                     }
-                    remember(view);
+                    remember(image);
                     image.setImageDrawable(new RoundedRectClipDrawable(drawable, radius,
                             strokeWidth, STICKER_STROKE_COLOR));
                     roundedByDrawable = true;
