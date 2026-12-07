@@ -479,7 +479,7 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         bubbleGlassTintSwitch = new M3Switch(this);
         bubbleGlassTintSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_BUBBLE_GLASS_TINT, false));
+                .getBoolean(KEY_BUBBLE_GLASS_TINT, true));
         bubbleGlassTintSwitch.setOnClickListener(v -> {
             userToggled = true;
             boolean on = !bubbleGlassTintSwitch.isChecked();
@@ -756,7 +756,7 @@ public class SettingsActivity extends Activity {
                             .putBoolean(KEY_BUBBLE_GLASS, on).apply();
                 }
                 if (intent.hasExtra("bubble_glass_tint")) {
-                    boolean on = intent.getBooleanExtra("bubble_glass_tint", false);
+                    boolean on = intent.getBooleanExtra("bubble_glass_tint", true);
                     if (bubbleGlassTintSwitch != null) {
                         bubbleGlassTintSwitch.setCheckedNoAnim(on);
                     }

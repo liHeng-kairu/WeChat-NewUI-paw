@@ -121,7 +121,7 @@ public final class HookConfig {
                     boolean redPacketIcon = intent.getBooleanExtra(KEY_RED_PACKET_ICON, false);
                     boolean bubbleGlass = intent.getBooleanExtra(KEY_BUBBLE_GLASS, false);
                     boolean bubbleGlassTint = intent.getBooleanExtra(
-                            KEY_BUBBLE_GLASS_TINT, false);
+                            KEY_BUBBLE_GLASS_TINT, true);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -250,9 +250,9 @@ public final class HookConfig {
         return boolWithModuleFallback(context, KEY_BUBBLE_GLASS, false);
     }
 
-    /** Theme-coloured tint on glass bubbles; experimental, off by default. */
+    /** Theme-coloured tint on glass bubbles; on by default for readability. */
     static boolean bubbleGlassTint(Context context) {
-        return boolWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT, false);
+        return boolWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT, true);
     }
 
     public static int glassBlur(Context context) {
