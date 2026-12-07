@@ -32,10 +32,11 @@ public class SettingsActivity extends Activity {
     private static final int DEFAULT_SEED = 0xFF07C160;
     private static final int[] SEED_COLORS = {
             0xFF07C160, 0xFF1A73E8, 0xFF6750A4, 0xFFFF7A00,
-            0xFFE53935, 0xFF00A6A6, 0xFFE91E63, 0xFFF2B600
+            0xFFE53935, 0xFF00A6A6, 0xFFE91E63, 0xFFF2B600,
+            0xFF9E9E9E, 0xFF40E0D0
     };
     private static final String[] SEED_NAMES = {
-            "微信绿", "蓝", "紫", "橙", "红", "青", "粉", "琥珀"
+            "微信绿", "蓝", "紫", "橙", "红", "青", "粉", "琥珀", "灰", "绿松石"
     };
     /** Glass-bubble tint: the theme palette plus gray and turquoise. */
     private static final int[] GLASS_TINT_COLORS = {
