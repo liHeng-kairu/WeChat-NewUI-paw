@@ -99,6 +99,7 @@ final class ChatGlassHook {
     private int footerOriginalBottomMargin = Integer.MIN_VALUE;
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
+    private boolean panelContentGrown;
     private boolean drawerChromeHidden;
     private boolean lastPanelOpenState;
     /** Blur layer behind the floating top bar; hidden with the chips. */
@@ -1431,6 +1432,9 @@ final class ChatGlassHook {
             lastFooterHeight = -1;
             if (panelOpen) {
                 restoreFooterLayout();
+                growPanelContent();
+            } else {
+                restorePanelContent();
             }
         }
 
@@ -2110,6 +2114,33 @@ final class ChatGlassHook {
             }
             footer.setLayoutParams(lp);
         }
+    }
+
+    /**
+     * The panel lifts the page and leaves its own strip of root background at the
+     * bottom. Let the chat content grow to the screen bottom instead of painting a
+     * colour over the gap: the wallpaper then covers it naturally.
+     */
+    private void growPanelContent() {
+        if (panelContentGrown || chatContentGroup == null || decor == null) {
+            return;
+        }
+        int screen = decor.getHeight();
+        if (screen <= 0) {
+            return;
+        }
+        panelContentGrown = true;
+        chatContentGroup.setMinimumHeight(screen);
+        chatContentGroup.requestLayout();
+    }
+
+    private void restorePanelContent() {
+        if (!panelContentGrown || chatContentGroup == null) {
+            return;
+        }
+        panelContentGrown = false;
+        chatContentGroup.setMinimumHeight(0);
+        chatContentGroup.requestLayout();
     }
 
     /**
