@@ -99,7 +99,6 @@ final class ChatGlassHook {
     private int footerOriginalBottomMargin = Integer.MIN_VALUE;
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
-    private int footerOrigPadBottom = -1;
     private boolean drawerChromeHidden;
     private boolean lastPanelOpenState;
     /** Blur layer behind the floating top bar; hidden with the chips. */
@@ -1432,21 +1431,6 @@ final class ChatGlassHook {
             lastFooterHeight = -1;
             if (panelOpen) {
                 restoreFooterLayout();
-                // The footer's own bottom padding leaves a 19px strip below the
-                // glass panel that shows the root background (white in light,
-                // black in dark). Drop it while the panel is open.
-                if (footer != null) {
-                    if (footerOrigPadBottom < 0) {
-                        footerOrigPadBottom = footer.getPaddingBottom();
-                    }
-                    if (footer.getPaddingBottom() != 0) {
-                        footer.setPadding(footer.getPaddingLeft(),
-                                footer.getPaddingTop(), footer.getPaddingRight(), 0);
-                    }
-                }
-            } else if (footer != null && footerOrigPadBottom >= 0) {
-                footer.setPadding(footer.getPaddingLeft(), footer.getPaddingTop(),
-                        footer.getPaddingRight(), footerOrigPadBottom);
             }
         }
 
