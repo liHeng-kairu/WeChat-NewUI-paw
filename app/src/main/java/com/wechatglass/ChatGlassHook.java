@@ -1076,7 +1076,8 @@ final class ChatGlassHook {
 
     private void ensureLiquidPills() {
         if (decor == null || activity == null) return;
-        if (!HookConfig.glassEnabled(activity)) {
+        if (!HookConfig.glassEnabled(activity)
+                && !HookConfig.bubbleGlass(activity)) {
             removeLiquidPills();
             return;
         }
