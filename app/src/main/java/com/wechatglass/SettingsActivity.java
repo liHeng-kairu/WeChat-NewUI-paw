@@ -37,6 +37,12 @@ public class SettingsActivity extends Activity {
     private static final String[] SEED_NAMES = {
             "微信绿", "蓝", "紫", "橙", "红", "青", "粉", "琥珀"
     };
+    /** Glass-bubble tint: the theme palette plus gray and turquoise. */
+    private static final int[] GLASS_TINT_COLORS = {
+            0xFF07C160, 0xFF1A73E8, 0xFF6750A4, 0xFFFF7A00,
+            0xFFE53935, 0xFF00A6A6, 0xFFE91E63, 0xFFF2B600,
+            0xFF9E9E9E, 0xFF40E0D0
+    };
     private static final String ACTION = "com.wechatglass.CONFIG";
     private static final String ACTION_QUERY = "com.wechatglass.QUERY";
     private static final String ACTION_STATE = "com.wechatglass.STATE";
@@ -66,6 +72,7 @@ public class SettingsActivity extends Activity {
     private M3Switch redPacketIconSwitch;
     private M3Switch bubbleGlassSwitch;
     private M3Switch bubbleGlassTintSwitch;
+    private LinearLayout tintSwatchRow;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -79,6 +86,7 @@ public class SettingsActivity extends Activity {
     private static final String KEY_RED_PACKET_ICON = "red_packet_icon";
     private static final String KEY_BUBBLE_GLASS = "bubble_glass";
     private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
+    private static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -461,6 +469,16 @@ public class SettingsActivity extends Activity {
         });
         bubbleGlassTintRow.addView(bubbleGlassTintSwitch);
         root.addView(bubbleGlassTintRow, lp(-1, -2, 0, dp(8)));
+
+        tintSwatchRow = new LinearLayout(this);
+        tintSwatchRow.setOrientation(LinearLayout.HORIZONTAL);
+        tintSwatchRow.setPadding(dp(2), dp(2), dp(2), dp(2));
+        android.widget.HorizontalScrollView tintScroll =
+                new android.widget.HorizontalScrollView(this);
+        tintScroll.setHorizontalScrollBarEnabled(false);
+        tintScroll.addView(tintSwatchRow);
+        root.addView(tintScroll, lp(-1, dp(48), 0, dp(8)));
+        refreshGlassTintSwatches();
 
         TextView gatedHint = new TextView(this);
         gatedHint.setText("以上选项均可在原生微信列表下使用；仅「余额卡片」需要开启 Material Design。");
@@ -852,6 +870,9 @@ public class SettingsActivity extends Activity {
                     bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked());
             intent.putExtra("bubble_glass_tint",
                     bubbleGlassTintSwitch != null && bubbleGlassTintSwitch.isChecked());
+            intent.putExtra("bubble_glass_tint_color",
+                    getSharedPreferences(PREFS, 0)
+                            .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160));
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",
@@ -1164,6 +1185,38 @@ public class SettingsActivity extends Activity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private void refreshGlassTintSwatches() {
+        if (tintSwatchRow == null) {
+            return;
+        }
+        tintSwatchRow.removeAllViews();
+        int selected = getSharedPreferences(PREFS, 0)
+                .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160);
+        boolean night = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        for (final int color : GLASS_TINT_COLORS) {
+            View dot = new View(this);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(color);
+            g.setStroke(dp(2), color == selected
+                    ? (night ? 0xFFFFFFFF : 0xFF1A1A1A) : 0x33000000);
+            dot.setBackground(g);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(36), dp(36));
+            p.rightMargin = dp(10);
+            dot.setLayoutParams(p);
+            dot.setOnClickListener(v -> {
+                userToggled = true;
+                getSharedPreferences(PREFS, 0).edit()
+                        .putInt(KEY_BUBBLE_GLASS_TINT_COLOR, color).commit();
+                pushConfig();
+                refreshGlassTintSwatches();
+            });
+            tintSwatchRow.addView(dot);
         }
     }
 

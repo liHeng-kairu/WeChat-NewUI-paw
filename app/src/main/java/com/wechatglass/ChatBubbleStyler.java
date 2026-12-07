@@ -86,6 +86,7 @@ final class ChatBubbleStyler {
     private static volatile boolean redPacketIconOn;
     private static volatile boolean bubbleGlass;
     private static volatile boolean bubbleGlassTint;
+    private static volatile int bubbleGlassTintColor = 0xFF07C160;
     private static boolean glassLoopRunning;
 
     /**
@@ -351,6 +352,7 @@ final class ChatBubbleStyler {
                     redPacketIconOn = HookConfig.redPacketIcon(activity);
                     bubbleGlass = HookConfig.bubbleGlass(activity);
                     bubbleGlassTint = HookConfig.bubbleGlassTint(activity);
+                    bubbleGlassTintColor = HookConfig.bubbleGlassTintColor(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -599,11 +601,13 @@ final class ChatBubbleStyler {
                 bubbleTail);
         shape.setAnchor(bubble);
         shape.setGlass(bubbleGlass, bubbleGlassTint);
+        shape.setGlassTintColor(bubbleGlassTintColor);
         BubbleDrawable previous = APPLIED.get(bubble);
         if (previous != null && bubble.getBackground() == previous
                 && previous.matches(color, radius, tail, outgoing, bubbleTail)
                 && previous.glassMode() == bubbleGlass
-                && previous.tintMode() == bubbleGlassTint) {
+                && previous.tintMode() == bubbleGlassTint
+                && previous.glassTintColor() == bubbleGlassTintColor) {
             updateMessageTime(item, bubble, avatar, context);
             return;
         }
@@ -2077,6 +2081,7 @@ final class ChatBubbleStyler {
                 bubbleTail);
         shape.setAnchor(card);
         shape.setGlass(bubbleGlass, bubbleGlassTint);
+        shape.setGlassTintColor(bubbleGlassTintColor);
         BubbleDrawable previous = APPLIED.get(card);
         boolean alreadyApplied = previous != null && card.getBackground() == previous
                 && previous.matches(color, radius, tail, outgoing, bubbleTail)
@@ -2442,6 +2447,7 @@ final class ChatBubbleStyler {
                 outsetX, outsetY, bubbleTail);
         shape.setAnchor(media);
         shape.setGlass(bubbleGlass, bubbleGlassTint);
+        shape.setGlassTintColor(bubbleGlassTintColor);
         clearMediaVisualBackgrounds(media, media, avatar, context, 0);
         // roundStickers re-enables clipToOutline every pass; it clips the grown
         // bubble (and the tail above the media) back to the media's bounds, so it
@@ -2460,7 +2466,8 @@ final class ChatBubbleStyler {
                 && previous.matches(color, radius, tail, outgoing, outsetX, outsetY,
                         bubbleTail)
                 && previous.glassMode() == bubbleGlass
-                && previous.tintMode() == bubbleGlassTint) {
+                && previous.tintMode() == bubbleGlassTint
+                && previous.glassTintColor() == bubbleGlassTintColor) {
             return;
         }
         remember(media);

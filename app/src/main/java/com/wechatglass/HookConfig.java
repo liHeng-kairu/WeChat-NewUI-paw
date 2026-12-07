@@ -39,6 +39,9 @@ public final class HookConfig {
     static final String KEY_BUBBLE_GLASS = "bubble_glass";
     /** Experimental: theme-coloured tint on glass bubbles (default off). */
     static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
+    /** Colour used by the glass-bubble tint; default WeChat green. */
+    static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
+    static final int DEFAULT_GLASS_TINT_COLOR = 0xFF07C160;
     /** Glass tuning, pushed from the GUI. Values are plain ints. */
     static final String KEY_GLASS_BLUR = "glass_blur_dp";
     static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
@@ -95,6 +98,8 @@ public final class HookConfig {
                         reply.putExtra(KEY_RED_PACKET_ICON, redPacketIcon(ctx));
                         reply.putExtra(KEY_BUBBLE_GLASS, bubbleGlass(ctx));
                         reply.putExtra(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint(ctx));
+                        reply.putExtra(KEY_BUBBLE_GLASS_TINT_COLOR,
+                                bubbleGlassTintColor(ctx));
                         reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
                         reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
                         reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
@@ -122,6 +127,8 @@ public final class HookConfig {
                     boolean bubbleGlass = intent.getBooleanExtra(KEY_BUBBLE_GLASS, false);
                     boolean bubbleGlassTint = intent.getBooleanExtra(
                             KEY_BUBBLE_GLASS_TINT, true);
+                    int bubbleGlassTintColor = intent.getIntExtra(
+                            KEY_BUBBLE_GLASS_TINT_COLOR, DEFAULT_GLASS_TINT_COLOR);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -144,6 +151,7 @@ public final class HookConfig {
                             .putBoolean(KEY_RED_PACKET_ICON, redPacketIcon)
                             .putBoolean(KEY_BUBBLE_GLASS, bubbleGlass)
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint)
+                            .putInt(KEY_BUBBLE_GLASS_TINT_COLOR, bubbleGlassTintColor)
                             .putInt(KEY_GLASS_BLUR, glassBlur)
                             .putInt(KEY_GLASS_REFRACTION, glassRefraction)
                             .putInt(KEY_GLASS_AMOUNT, glassAmount)
@@ -253,6 +261,12 @@ public final class HookConfig {
     /** Theme-coloured tint on glass bubbles; on by default for readability. */
     static boolean bubbleGlassTint(Context context) {
         return boolWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT, true);
+    }
+
+    /** Tint colour for glass bubbles; default WeChat green. */
+    static int bubbleGlassTintColor(Context context) {
+        return intWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT_COLOR,
+                DEFAULT_GLASS_TINT_COLOR);
     }
 
     public static int glassBlur(Context context) {

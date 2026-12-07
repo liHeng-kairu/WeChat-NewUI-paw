@@ -43,6 +43,7 @@ final class BubbleDrawable extends Drawable {
     private boolean drawLogged;
     private boolean glass;
     private boolean glassTint;
+    private int tintColor = 0xFF07C160;
     private View anchor;
     private RenderNode glassNode;
     private boolean glassDirty;
@@ -67,6 +68,18 @@ final class BubbleDrawable extends Drawable {
     void setAnchor(View anchor) {
         this.anchor = anchor;
         this.glassDirty = true;
+    }
+
+    void setGlassTintColor(int color) {
+        if (this.tintColor != color) {
+            this.tintColor = color;
+            this.glassDirty = true;
+            invalidateSelf();
+        }
+    }
+
+    int glassTintColor() {
+        return tintColor;
     }
 
     boolean glassMode() {
@@ -234,7 +247,7 @@ final class BubbleDrawable extends Drawable {
             }
             if (glassTint) {
                 Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                tint.setColor((color & 0x00FFFFFF) | (TINT_ALPHA << 24));
+                tint.setColor((tintColor & 0x00FFFFFF) | (TINT_ALPHA << 24));
                 canvas.drawPath(shape, tint);
             }
             Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
