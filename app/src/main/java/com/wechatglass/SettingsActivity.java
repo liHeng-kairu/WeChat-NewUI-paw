@@ -942,6 +942,10 @@ public class SettingsActivity extends Activity {
             intent.putExtra("bubble_glass_tint_color",
                     getSharedPreferences(PREFS, 0)
                             .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160));
+            intent.putExtra("sticker_round",
+                    stickerRoundSwitch != null && stickerRoundSwitch.isChecked());
+            intent.putExtra("sticker_stroke",
+                    stickerStrokeSwitch != null && stickerStrokeSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",
