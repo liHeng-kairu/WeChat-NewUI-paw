@@ -1655,11 +1655,24 @@ final class ChatBubbleStyler {
             if (view instanceof android.widget.ImageView) {
                 android.widget.ImageView image = (android.widget.ImageView) view;
                 android.graphics.drawable.Drawable drawable = image.getDrawable();
+                // Undo any animated wrap left over from older builds so playback
+                // goes back to WeChat's own pipeline.
+                if (drawable instanceof RoundedRectClipDrawable
+                        && ((RoundedRectClipDrawable) drawable).getWrappedDrawable()
+                        instanceof android.graphics.drawable.Animatable) {
+                    android.graphics.drawable.Drawable inner =
+                            ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
+                    remember(view);
+                    image.setImageDrawable(inner);
+                    drawable = inner;
+                }
                 boolean alreadyRounded = drawable instanceof RoundedRectClipDrawable
                         && ((RoundedRectClipDrawable) drawable).hasRadius(radius)
                         && ((RoundedRectClipDrawable) drawable).hasStroke(strokeWidth);
                 boolean animated = drawable instanceof android.graphics.drawable.Animatable;
-                if (drawable != null && !alreadyRounded && (!animated || strokeWidth > 0f)) {
+                // Never wrap animated drawables (GIF stickers): the extra layer
+                // stalls playback. They fall back to the view-outline clip.
+                if (drawable != null && !alreadyRounded && !animated) {
                     if (drawable instanceof RoundedRectClipDrawable) {
                         drawable = ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
                     }
