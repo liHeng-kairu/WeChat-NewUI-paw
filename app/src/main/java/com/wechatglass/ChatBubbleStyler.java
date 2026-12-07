@@ -46,8 +46,6 @@ final class ChatBubbleStyler {
             new WeakHashMap<>();
     private static final WeakHashMap<View, android.view.ViewOutlineProvider>
             STICKER_OUTLINES = new WeakHashMap<>();
-    /** Grey outline around stickers, matching the glass bubble rim. */
-    private static final int STICKER_STROKE_COLOR = 0xCC9E9E9E;
     private static final WeakHashMap<View, Boolean> AVATAR_CHAIN_LOGGED =
             new WeakHashMap<>();
     private static final WeakHashMap<View, String> DIAGNOSTIC_SNAPSHOTS =
@@ -90,7 +88,6 @@ final class ChatBubbleStyler {
     private static volatile boolean bubbleGlassTint;
     private static volatile int bubbleGlassTintColor = 0xFF07C160;
     private static volatile boolean stickerRoundOn;
-    private static volatile boolean stickerStrokeOn;
     private static boolean glassLoopRunning;
 
     /**
@@ -358,7 +355,6 @@ final class ChatBubbleStyler {
                     bubbleGlassTint = HookConfig.bubbleGlassTint(activity);
                     bubbleGlassTintColor = HookConfig.bubbleGlassTintColor(activity);
                     stickerRoundOn = HookConfig.stickerRound(activity);
-                    stickerStrokeOn = HookConfig.stickerStroke(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -1675,7 +1671,6 @@ final class ChatBubbleStyler {
             // wrapping them adds a drawable layer on every frame and the animation
             // stutters, so those are rounded by the view outline instead.
             boolean roundedByDrawable = false;
-            float strokeWidth = stickerStrokeOn ? M3Theme.dpF(context, 1.5f) : 0f;
             // Chat stickers are often a wrapper (RTChattingEmojiView) around an
             // ImageView; the drawable — and therefore the stroke — lives inside it.
             android.widget.ImageView image = stickerImageView(view, 0);
@@ -1693,8 +1688,7 @@ final class ChatBubbleStyler {
                     drawable = inner;
                 }
                 boolean alreadyRounded = drawable instanceof RoundedRectClipDrawable
-                        && ((RoundedRectClipDrawable) drawable).hasRadius(radius)
-                        && ((RoundedRectClipDrawable) drawable).hasStroke(strokeWidth);
+                        && ((RoundedRectClipDrawable) drawable).hasRadius(radius);
                 boolean animated = drawable instanceof android.graphics.drawable.Animatable;
                 // Never wrap animated drawables (GIF stickers): the extra layer
                 // stalls playback. They fall back to the view-outline clip.
@@ -1703,8 +1697,7 @@ final class ChatBubbleStyler {
                         drawable = ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
                     }
                     remember(image);
-                    image.setImageDrawable(new RoundedRectClipDrawable(drawable, radius,
-                            strokeWidth, STICKER_STROKE_COLOR));
+                    image.setImageDrawable(new RoundedRectClipDrawable(drawable, radius));
                     roundedByDrawable = true;
                 }
             }

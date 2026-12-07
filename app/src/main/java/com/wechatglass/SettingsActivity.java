@@ -74,7 +74,6 @@ public class SettingsActivity extends Activity {
     private M3Switch bubbleGlassSwitch;
     private M3Switch bubbleGlassTintSwitch;
     private M3Switch stickerRoundSwitch;
-    private M3Switch stickerStrokeSwitch;
     private LinearLayout tintSwatchRow;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
@@ -91,7 +90,6 @@ public class SettingsActivity extends Activity {
     private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
     private static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     private static final String KEY_STICKER_ROUND = "sticker_round";
-    private static final String KEY_STICKER_STROKE = "sticker_stroke";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -357,29 +355,6 @@ public class SettingsActivity extends Activity {
         });
         stickerRoundRow.addView(stickerRoundSwitch);
         root.addView(stickerRoundRow, lp(-1, -2, 0, dp(8)));
-
-        LinearLayout stickerStrokeRow = new LinearLayout(this);
-        stickerStrokeRow.setOrientation(LinearLayout.HORIZONTAL);
-        stickerStrokeRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView stickerStrokeLabel = new TextView(this);
-        stickerStrokeLabel.setText("表情包描边");
-        stickerStrokeLabel.setTextSize(16f);
-        stickerStrokeLabel.setTextColor(onBg);
-        stickerStrokeRow.addView(stickerStrokeLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        stickerStrokeSwitch = new M3Switch(this);
-        stickerStrokeSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_STICKER_STROKE, false));
-        stickerStrokeSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !stickerStrokeSwitch.isChecked();
-            stickerStrokeSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_STICKER_STROKE, on).commit();
-            pushConfig();
-        });
-        stickerStrokeRow.addView(stickerStrokeSwitch);
-        root.addView(stickerStrokeRow, lp(-1, -2, 0, dp(8)));
 
         // 6. 开启圆形头像
         LinearLayout roundAvatarRow = new LinearLayout(this);
@@ -843,14 +818,6 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_STICKER_ROUND, on).apply();
                 }
-                if (intent.hasExtra("sticker_stroke")) {
-                    boolean on = intent.getBooleanExtra("sticker_stroke", false);
-                    if (stickerStrokeSwitch != null) {
-                        stickerStrokeSwitch.setCheckedNoAnim(on);
-                    }
-                    getSharedPreferences(PREFS, 0).edit()
-                            .putBoolean(KEY_STICKER_STROKE, on).apply();
-                }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
                     if (unifiedListSwitch != null) {
@@ -945,8 +912,6 @@ public class SettingsActivity extends Activity {
                             .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160));
             intent.putExtra("sticker_round",
                     stickerRoundSwitch != null && stickerRoundSwitch.isChecked());
-            intent.putExtra("sticker_stroke",
-                    stickerStrokeSwitch != null && stickerStrokeSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",
