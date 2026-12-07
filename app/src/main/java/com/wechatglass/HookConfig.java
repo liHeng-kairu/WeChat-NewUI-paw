@@ -135,8 +135,8 @@ public final class HookConfig {
                             KEY_BUBBLE_GLASS_TINT, true);
                     int bubbleGlassTintColor = intent.getIntExtra(
                             KEY_BUBBLE_GLASS_TINT_COLOR, DEFAULT_GLASS_TINT_COLOR);
-                    boolean stickerRound = intent.getBooleanExtra(KEY_STICKER_ROUND, true);
-                    boolean stickerStroke = intent.getBooleanExtra(KEY_STICKER_STROKE, true);
+                    boolean stickerRound = intent.getBooleanExtra(KEY_STICKER_ROUND, false);
+                    boolean stickerStroke = intent.getBooleanExtra(KEY_STICKER_STROKE, false);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -281,12 +281,12 @@ public final class HookConfig {
 
     /** Rounded corners on stickers; off means plain square images. */
     static boolean stickerRound(Context context) {
-        return boolWithModuleFallback(context, KEY_STICKER_ROUND, true);
+        return boolWithModuleFallback(context, KEY_STICKER_ROUND, false);
     }
 
     /** Grey outline around stickers; on by default. */
     static boolean stickerStroke(Context context) {
-        return boolWithModuleFallback(context, KEY_STICKER_STROKE, true);
+        return boolWithModuleFallback(context, KEY_STICKER_STROKE, false);
     }
 
     public static int glassBlur(Context context) {

@@ -89,8 +89,8 @@ final class ChatBubbleStyler {
     private static volatile boolean bubbleGlass;
     private static volatile boolean bubbleGlassTint;
     private static volatile int bubbleGlassTintColor = 0xFF07C160;
-    private static volatile boolean stickerRoundOn = true;
-    private static volatile boolean stickerStrokeOn = true;
+    private static volatile boolean stickerRoundOn;
+    private static volatile boolean stickerStrokeOn;
     private static boolean glassLoopRunning;
 
     /**

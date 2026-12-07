@@ -345,7 +345,7 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         stickerRoundSwitch = new M3Switch(this);
         stickerRoundSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_STICKER_ROUND, true));
+                .getBoolean(KEY_STICKER_ROUND, false));
         stickerRoundSwitch.setOnClickListener(v -> {
             userToggled = true;
             boolean on = !stickerRoundSwitch.isChecked();
@@ -368,7 +368,7 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         stickerStrokeSwitch = new M3Switch(this);
         stickerStrokeSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_STICKER_STROKE, true));
+                .getBoolean(KEY_STICKER_STROKE, false));
         stickerStrokeSwitch.setOnClickListener(v -> {
             userToggled = true;
             boolean on = !stickerStrokeSwitch.isChecked();
@@ -835,7 +835,7 @@ public class SettingsActivity extends Activity {
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
                 }
                 if (intent.hasExtra("sticker_round")) {
-                    boolean on = intent.getBooleanExtra("sticker_round", true);
+                    boolean on = intent.getBooleanExtra("sticker_round", false);
                     if (stickerRoundSwitch != null) {
                         stickerRoundSwitch.setCheckedNoAnim(on);
                     }
@@ -843,7 +843,7 @@ public class SettingsActivity extends Activity {
                             .putBoolean(KEY_STICKER_ROUND, on).apply();
                 }
                 if (intent.hasExtra("sticker_stroke")) {
-                    boolean on = intent.getBooleanExtra("sticker_stroke", true);
+                    boolean on = intent.getBooleanExtra("sticker_stroke", false);
                     if (stickerStrokeSwitch != null) {
                         stickerStrokeSwitch.setCheckedNoAnim(on);
                     }
