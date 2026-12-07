@@ -319,35 +319,6 @@ public class SettingsActivity extends Activity {
         whiteTextRow.addView(chatTextWhiteSwitch);
         root.addView(whiteTextRow, lp(-1, -2, 0, dp(8)));
 
-        // 5-8. Material Design 相关
-        root.addView(section("Material Design", card, onBg, onVar));
-
-        LinearLayout nativeRow = new LinearLayout(this);
-        nativeRow.setOrientation(LinearLayout.HORIZONTAL);
-        nativeRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nativeLabel = new TextView(this);
-        nativeLabel.setText("开启 Material Design（实验）");
-        nativeLabel.setTextSize(16f);
-        nativeLabel.setTextColor(onBg);
-        nativeRow.addView(nativeLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        M3Switch nativeSwitch = new M3Switch(this);
-        nativeSwitchField = nativeSwitch;
-        // Checked = Material Design (custom list); unchecked = WeChat native.
-        nativeSwitch.setCheckedNoAnim(!getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_NATIVE, true));
-        nativeSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !nativeSwitch.isChecked();
-            nativeSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_NATIVE, !on).apply();
-            updateM3GatedSwitches();
-            pushConfig();
-        });
-        nativeRow.addView(nativeSwitch);
-        root.addView(nativeRow, lp(-1, -2, 0, dp(8)));
-
         // 6. 开启圆形头像
         LinearLayout roundAvatarRow = new LinearLayout(this);
         roundAvatarRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -492,7 +463,7 @@ public class SettingsActivity extends Activity {
         root.addView(bubbleGlassTintRow, lp(-1, -2, 0, dp(8)));
 
         TextView gatedHint = new TextView(this);
-        gatedHint.setText("圆形头像、媒体气泡、小尾巴与每条消息时间需先开启 Material Design，否则不可用。");
+        gatedHint.setText("以上选项均可在原生微信列表下使用；仅「余额卡片」需要开启 Material Design。");
         gatedHint.setTextSize(13f);
         gatedHint.setTextColor(onVar);
         root.addView(gatedHint, lp(-1, -2, 0, dp(10)));
@@ -528,6 +499,35 @@ public class SettingsActivity extends Activity {
         root.addView(messageTimeHint, lp(-1, -2, 0, dp(16)));
 
         // 开启余额卡片显示（被动采样，默认关闭，开启前二次确认）
+        // Material Design 总开关（只影响余额卡片等 MD 页面功能）
+        root.addView(section("Material Design", card, onBg, onVar));
+
+        LinearLayout nativeRow = new LinearLayout(this);
+        nativeRow.setOrientation(LinearLayout.HORIZONTAL);
+        nativeRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nativeLabel = new TextView(this);
+        nativeLabel.setText("开启 Material Design（实验）");
+        nativeLabel.setTextSize(16f);
+        nativeLabel.setTextColor(onBg);
+        nativeRow.addView(nativeLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        M3Switch nativeSwitch = new M3Switch(this);
+        nativeSwitchField = nativeSwitch;
+        // Checked = Material Design (custom list); unchecked = WeChat native.
+        nativeSwitch.setCheckedNoAnim(!getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_NATIVE, true));
+        nativeSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !nativeSwitch.isChecked();
+            nativeSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_NATIVE, !on).apply();
+            updateM3GatedSwitches();
+            pushConfig();
+        });
+        nativeRow.addView(nativeSwitch);
+        root.addView(nativeRow, lp(-1, -2, 0, dp(8)));
+
         LinearLayout balanceRow = new LinearLayout(this);
         balanceRow.setOrientation(LinearLayout.HORIZONTAL);
         balanceRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1223,12 +1223,15 @@ public class SettingsActivity extends Activity {
     /** Keeps the Material Design dependent switches in sync with the mode. */
     private void updateM3GatedSwitches() {
         boolean m3 = nativeSwitchField != null && nativeSwitchField.isChecked();
-        applyGated(roundAvatarSwitch, m3);
-        applyGated(mediaBubbleSwitch, m3);
-        applyGated(bubbleTailSwitch, m3);
-        applyGated(messageTimeSwitch, m3);
-        // The balance card lives on the Material Design 「我」 page, so it is
-        // unavailable while Material Design is off.
+        // These all work on the native WeChat list now; only the balance card is
+        // part of the Material Design 「我」 page.
+        applyGated(roundAvatarSwitch, true);
+        applyGated(mediaBubbleSwitch, true);
+        applyGated(bubbleTailSwitch, true);
+        applyGated(messageTimeSwitch, true);
+        applyGated(redPacketIconSwitch, true);
+        applyGated(bubbleGlassSwitch, true);
+        applyGated(bubbleGlassTintSwitch, true);
         applyGated(balanceCardSwitch, m3);
     }
 
