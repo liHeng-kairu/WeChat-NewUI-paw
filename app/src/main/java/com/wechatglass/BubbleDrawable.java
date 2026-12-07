@@ -51,6 +51,8 @@ final class BubbleDrawable extends Drawable {
     private int glassW;
     private int glassH;
     private RuntimeShader glassLens;
+    private static android.graphics.Bitmap glassCopy;
+    private static android.graphics.Bitmap glassCopySource;
     private static final int TINT_ALPHA = 0x66;
 
     void setGlass(boolean glass, boolean tint) {
@@ -193,47 +195,75 @@ final class BubbleDrawable extends Drawable {
      * run through the AGSL lens, plus an optional theme-coloured tint.
      */
     private boolean drawGlassShape(Canvas canvas, Path shape, RectF area) {
-        android.graphics.Bitmap wallpaper =
+        if (!glass || anchor == null || area.isEmpty()) {
+            return false;
+        }
+        android.graphics.Bitmap wallpaper = glassWallpaper();
+        if (wallpaper == null) {
+            return false;
+        }
+        try {
+            int[] loc = new int[2];
+            anchor.getLocationOnScreen(loc);
+            int sx = loc[0] + Math.round(area.left);
+            int sy = loc[1] + Math.round(area.top);
+            int w = Math.round(area.width());
+            int h = Math.round(area.height());
+            if (w <= 0 || h <= 0) {
+                return false;
+            }
+            float density = anchor.getResources().getDisplayMetrics().density;
+            if (glassNode == null || glassDirty || sx != glassX || sy != glassY
+                    || w != glassW || h != glassH) {
+                buildGlassNode(wallpaper, sx, sy, w, h, density);
+                glassX = sx;
+                glassY = sy;
+                glassW = w;
+                glassH = h;
+                glassDirty = false;
+            }
+            int save = canvas.save();
+            canvas.clipPath(shape);
+            if (glassNode != null) {
+                canvas.drawRenderNode(glassNode);
+            }
+            if (glassTint) {
+                Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tint.setColor((color & 0x00FFFFFF) | (TINT_ALPHA << 24));
+                canvas.drawPath(shape, tint);
+            }
+            Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setStrokeWidth(1.2f * density);
+            rim.setColor(0xFF9E9E9E);
+            canvas.drawPath(shape, rim);
+            canvas.restoreToCount(save);
+            return true;
+        } catch (Throwable t) {
+            // Any drawing failure falls back to the opaque bubble.
+            glassNode = null;
+            android.util.Log.w("WeChatGlass", "bubble glass draw failed", t);
+            return false;
+        }
+    }
+
+    /** A private copy: WeChat recycles its own wallpaper bitmap at will. */
+    private static android.graphics.Bitmap glassWallpaper() {
+        android.graphics.Bitmap source =
                 com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap();
-        if (!glass || wallpaper == null || anchor == null || area.isEmpty()) {
-            return false;
+        if (source == null || source.isRecycled()) {
+            return null;
         }
-        int[] loc = new int[2];
-        anchor.getLocationOnScreen(loc);
-        int sx = loc[0] + Math.round(area.left);
-        int sy = loc[1] + Math.round(area.top);
-        int w = Math.round(area.width());
-        int h = Math.round(area.height());
-        if (w <= 0 || h <= 0) {
-            return false;
+        if (glassCopy == null || glassCopy.isRecycled() || glassCopySource != source) {
+            try {
+                glassCopy = source.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                glassCopySource = source;
+            } catch (Throwable t) {
+                glassCopy = null;
+                return null;
+            }
         }
-        float density = anchor.getResources().getDisplayMetrics().density;
-        if (glassNode == null || glassDirty || sx != glassX || sy != glassY
-                || w != glassW || h != glassH) {
-            buildGlassNode(wallpaper, sx, sy, w, h, density);
-            glassX = sx;
-            glassY = sy;
-            glassW = w;
-            glassH = h;
-            glassDirty = false;
-        }
-        int save = canvas.save();
-        canvas.clipPath(shape);
-        if (glassNode != null) {
-            canvas.drawRenderNode(glassNode);
-        }
-        if (glassTint) {
-            Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            tint.setColor((color & 0x00FFFFFF) | (TINT_ALPHA << 24));
-            canvas.drawPath(shape, tint);
-        }
-        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(1.2f * density);
-        rim.setColor(0x33FFFFFF);
-        canvas.drawPath(shape, rim);
-        canvas.restoreToCount(save);
-        return true;
+        return glassCopy == null || glassCopy.isRecycled() ? null : glassCopy;
     }
 
     private void buildGlassNode(android.graphics.Bitmap wallpaper, int sx, int sy,
