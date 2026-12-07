@@ -828,9 +828,19 @@ final class ChatGlassHook {
         }
         android.graphics.Bitmap bitmap = backgroundBitmap(content, 0, content);
         if (bitmap != null && !bitmap.isRecycled()) {
-            com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(bitmap);
+            // Keep a private copy: WeChat recycles its wallpaper bitmap when the
+            // chat page is recreated, which used to crash the glass draw.
+            android.graphics.Bitmap owned = null;
+            try {
+                owned = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+            } catch (Throwable ignored) {
+            }
+            if (owned == null) {
+                owned = bitmap;
+            }
+            com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(owned);
             android.util.Log.i("WeChatGlass", "CB wallpaper auto image "
-                    + bitmap.getWidth() + "x" + bitmap.getHeight());
+                    + owned.getWidth() + "x" + owned.getHeight());
             return true;
         }
         android.graphics.drawable.Drawable bg = content.getBackground();
