@@ -41,6 +41,7 @@ final class BubbleDrawable extends Drawable {
     private final float outsetX;
     private final float outsetY;
     private boolean drawLogged;
+    private int drawCount;
     private boolean glass;
     private boolean glassTint;
     private int tintColor = 0xFF07C160;
@@ -62,6 +63,7 @@ final class BubbleDrawable extends Drawable {
             this.glass = glass;
             this.glassTint = tint;
             this.glassDirty = true;
+            android.util.Log.i("WeChatGlass", "bubble setGlass " + glass + " tint=" + tint);
         }
     }
 
@@ -132,6 +134,12 @@ final class BubbleDrawable extends Drawable {
             return;
         }
         logFirstDraw(b);
+        if (drawCount++ % 120 == 0) {
+            android.util.Log.i("WeChatGlass", "bubble draw glass=" + glass
+                    + " anchor=" + (anchor != null)
+                    + " wallpaper=" + (com.wechatglass.liquid.LiquidPanelFactory
+                    .wallpaperBitmap() != null));
+        }
 
         float left = b.left - outsetX;
         float top = b.top - outsetY;
@@ -211,8 +219,7 @@ final class BubbleDrawable extends Drawable {
     private boolean drawGlassShape(Canvas canvas, Path shape, RectF area) {
         if (!glass || anchor == null || area.isEmpty()) {
             return false;
-        }
-        android.graphics.Bitmap wallpaper = glassWallpaper();
+        }        android.graphics.Bitmap wallpaper = glassWallpaper();
         if (wallpaper == null) {
             if (!glassFallbackLogged) {
                 glassFallbackLogged = true;
