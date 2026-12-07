@@ -2249,6 +2249,10 @@ final class ChatBubbleStyler {
                     && image.getDrawable() != null) {
                 CARD_ICONS.put(image, Boolean.TRUE);
                 ICON_ORIGINAL.put(image, image.getDrawable());
+                // WeChat tints card icons with the bubble/text colour; a tint
+                // would repaint the themed glyph black, so clear it first.
+                image.setImageTintList(null);
+                image.setColorFilter(null);
                 image.setImageDrawable(new ThemedIconDrawable(0xFFFFFFFF));
             }
             return;
