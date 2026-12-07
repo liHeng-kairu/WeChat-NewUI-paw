@@ -63,7 +63,6 @@ final class BubbleDrawable extends Drawable {
             this.glass = glass;
             this.glassTint = tint;
             this.glassDirty = true;
-            android.util.Log.i("WeChatGlass", "bubble setGlass " + glass + " tint=" + tint);
         }
     }
 
@@ -134,12 +133,6 @@ final class BubbleDrawable extends Drawable {
             return;
         }
         logFirstDraw(b);
-        if (drawCount++ % 120 == 0) {
-            android.util.Log.i("WeChatGlass", "bubble draw glass=" + glass
-                    + " anchor=" + (anchor != null)
-                    + " wallpaper=" + (com.wechatglass.liquid.LiquidPanelFactory
-                    .wallpaperBitmap() != null));
-        }
 
         float left = b.left - outsetX;
         float top = b.top - outsetY;

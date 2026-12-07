@@ -1084,7 +1084,14 @@ final class ChatGlassHook {
         if (!(bgView instanceof ViewGroup)) return;
         View bgParent = (bgView.getParent() instanceof ViewGroup)
                 ? (View) bgView.getParent() : bgView;
-        if (!wallpaperTried) { wallpaperTried = true; scanWall(decor, 0); loadWallpaper(); }
+        // Keep retrying until the chat background is known: on a cold open the
+        // content group may not be attached yet, and latching once left the
+        // wallpaper null for the whole session (glass bubbles fell back to flat).
+        if (com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap() == null) {
+            wallpaperTried = true;
+            scanWall(decor, 0);
+            loadWallpaper();
+        }
         if (!bgLogged && bgView instanceof View) {
             bgLogged = true;
             View v = (View) bgView;
