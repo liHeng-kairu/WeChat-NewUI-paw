@@ -24,7 +24,6 @@ public class SettingsActivity extends Activity {
 
     private static final String PREFS = "settings";
     private static final String KEY_GLASS = "glass_enabled";
-    private static final String KEY_WALLPAPER = "wallpaper_uri";
     private static final String KEY_NATIVE = "native_list";
     private static final String KEY_AUTO_CONFLICT = "auto_disable_original";
     private static final String KEY_MONET = "color_monet";
@@ -289,16 +288,6 @@ public class SettingsActivity extends Activity {
         wallpaperHint.setTextColor(onVar);
         wallpaperHint.setText("已自动跟随微信聊天背景，无需手动选择");
         root.addView(wallpaperHint, lp(-1, -2, 0, dp(8)));
-
-        Button pick = new Button(this);
-        pick.setText("选择壁纸（已停用）");
-        pick.setAllCaps(false);
-        pick.setTextSize(16f);
-        pick.setEnabled(false);
-        pick.setAlpha(0.4f);
-        styleButton(pick, false);
-        pick.setAlpha(0.4f);
-        root.addView(pick, lp(-1, dp(72), 0, dp(8)));
 
         // 聊天文字颜色（默认关闭 = 微信原生黑色）
         root.addView(section("聊天文字", card, onBg, onVar));
@@ -1104,52 +1093,6 @@ public class SettingsActivity extends Activity {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Throwable ignored) {
-        }
-    }
-
-    private void pickWallpaper() {
-        Intent intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
-        intent.setType("image/*");
-        try {
-            startActivityForResult(intent, 1001);
-        } catch (Throwable t) {
-            Intent fallback = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            fallback.addCategory(Intent.CATEGORY_OPENABLE);
-            fallback.setType("image/*");
-            startActivityForResult(fallback, 1001);
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 1001 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            Uri uri = data.getData();
-            try {
-                getContentResolver().takePersistableUriPermission(uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (Throwable ignored) {
-            }
-            getSharedPreferences(PREFS, 0).edit().putString(KEY_WALLPAPER, uri.toString()).apply();
-            try {
-                java.io.InputStream in = getContentResolver().openInputStream(uri);
-                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in);
-                if (in != null) in.close();
-                if (bmp != null) {
-                    java.io.File dir = getExternalFilesDir(null);
-                    if (dir != null) {
-                        if (!dir.exists()) dir.mkdirs();
-                        java.io.FileOutputStream out =
-                                new java.io.FileOutputStream(new java.io.File(dir, "wallpaper.png"));
-                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                        out.close();
-                        wallpaperHint.setText("已保存: " + uri);
-                    }
-                }
-            } catch (Throwable t) {
-                wallpaperHint.setText("保存失败: " + t);
-            }
-            wallpaperHint.setText(uri.toString());
         }
     }
 

@@ -803,56 +803,8 @@ final class ChatGlassHook {
         return null;
     }
 
-    /**
-     * Reads the wallpaper through the module's exported provider: the picker
-     * URI grant belongs to the module app, not to WeChat's process.
-     */
-    private android.graphics.Bitmap wallpaperFromProvider() {
-        try {
-            android.database.Cursor cursor = activity.getContentResolver().query(
-                    android.net.Uri.parse(
-                            "content://io.github.yingxingyswx_design.wechatglass.config/wallpaper"),
-                    null, null, null, null);
-            if (cursor == null) {
-                return null;
-            }
-            try {
-                if (!cursor.moveToFirst()) {
-                    return null;
-                }
-                byte[] data = cursor.getBlob(0);
-                if (data == null || data.length == 0) {
-                    return null;
-                }
-                return android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
-            } finally {
-                cursor.close();
-            }
-        } catch (Throwable throwable) {
-            android.util.Log.w("WeChatGlass", "CB wallpaper provider fail", throwable);
-            return null;
-        }
-    }
-
     private void loadWallpaper() {
         try {
-            android.graphics.Bitmap picked = wallpaperFromProvider();
-            if (picked == null) {
-                String cfg = readConfig("wallpaper_uri");
-                if (cfg != null && !cfg.isEmpty()) {
-                    java.io.InputStream cin = activity.getContentResolver()
-                            .openInputStream(android.net.Uri.parse(cfg));
-                    picked = android.graphics.BitmapFactory.decodeStream(cin);
-                    if (cin != null) cin.close();
-                }
-            }
-            if (picked != null) {
-                // An explicit pick in the module wins over WeChat's own setting.
-                com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(picked);
-                android.util.Log.i("WeChatGlass", "CB wallpaper picked "
-                        + picked.getWidth() + "x" + picked.getHeight());
-                return;
-            }
             if (applyChatBackground()) {
                 return;
             }
@@ -1010,39 +962,6 @@ final class ChatGlassHook {
     private boolean wallProbeLogged;
     private boolean scopeLogged;
 
-    private void syncWallpaperFromProvider() {
-        long now = System.currentTimeMillis();
-        if (now - lastWallCheck < 2000) return;
-        lastWallCheck = now;
-        try {
-            java.io.File f = new java.io.File(
-                    android.os.Environment.getExternalStorageDirectory(),
-                    "Android/data/com.wechatglass/files/wallpaper.png");
-            if (!wallProbeLogged) {
-                wallProbeLogged = true;
-                android.util.Log.i("WeChatGlass", "CB wall probe path=" + f.getAbsolutePath()
-                        + " exists=" + f.exists() + " len=" + f.length()
-                        + " extDir=" + android.os.Environment.getExternalStorageDirectory());
-            }
-            if (!f.exists()) return;
-            long mod = f.lastModified();
-            if (mod == lastWallMod) return;
-            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (bmp == null) return;
-            lastWallMod = mod;
-            com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(bmp);
-            com.wechatglass.liquid.LiquidPanelFactory.enableCaptureWallpaper(true);
-            View rvp = Ui.findByClassContains(decor, "ScrollControlRecyclerView");
-            if (rvp instanceof ViewGroup) {
-                com.wechatglass.liquid.LiquidPanelFactory
-                        .setWallpaperEnabled((ViewGroup) rvp, true);
-            }
-            android.util.Log.i("WeChatGlass", "CB wall file " + bmp.getWidth() + "x" + bmp.getHeight());
-        } catch (Throwable t) {
-            android.util.Log.e("WeChatGlass", "CB wall file fail", t);
-        }
-    }
-
     private void ensureWallpaperLayer() { }
 
     private void ensureFooterLiquid() {
@@ -1109,7 +1028,6 @@ final class ChatGlassHook {
                 assertWallScope();
                 ensureLiquidPills();
                 ensureFooterLiquid();
-                syncWallpaperFromProvider();
                 ensureWallpaperLayer();
                 if (decor != null) decor.postDelayed(this, 250);
             }
