@@ -110,6 +110,16 @@ public final class LiquidPanelFactory {
         Backdrop.sWallpaper = bmp;
     }
 
+    /** The chat wallpaper bitmap, or null when WeChat uses a solid colour. */
+    public static android.graphics.Bitmap wallpaperBitmap() {
+        return Backdrop.sWallpaper;
+    }
+
+    /** AGSL lens shader used by the glass surfaces. */
+    public static String lensShader() {
+        return LiquidGlassPanel.LENS_SHADER;
+    }
+
     public static void setWallpaperEnabled(ViewGroup pager, boolean on) {
         Backdrop.setWallpaperEnabled(pager, on);
     }

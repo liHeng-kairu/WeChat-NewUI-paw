@@ -64,6 +64,8 @@ public class SettingsActivity extends Activity {
     private M3Switch bubbleTailSwitch;
     private M3Switch chatTextWhiteSwitch;
     private M3Switch redPacketIconSwitch;
+    private M3Switch bubbleGlassSwitch;
+    private M3Switch bubbleGlassTintSwitch;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -75,6 +77,8 @@ public class SettingsActivity extends Activity {
     private static final String KEY_BUBBLE_TAIL = "bubble_tail";
     private static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
     private static final String KEY_RED_PACKET_ICON = "red_packet_icon";
+    private static final String KEY_BUBBLE_GLASS = "bubble_glass";
+    private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -440,6 +444,53 @@ public class SettingsActivity extends Activity {
         redPacketRow.addView(redPacketIconSwitch);
         root.addView(redPacketRow, lp(-1, -2, 0, dp(8)));
 
+        // 7.7 液态玻璃消息气泡（实验，默认关闭）
+        LinearLayout bubbleGlassRow = new LinearLayout(this);
+        bubbleGlassRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleGlassRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bubbleGlassLabel = new TextView(this);
+        bubbleGlassLabel.setText("液态玻璃消息气泡");
+        bubbleGlassLabel.setTextSize(16f);
+        bubbleGlassLabel.setTextColor(onBg);
+        bubbleGlassRow.addView(bubbleGlassLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bubbleGlassSwitch = new M3Switch(this);
+        bubbleGlassSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_BUBBLE_GLASS, false));
+        bubbleGlassSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !bubbleGlassSwitch.isChecked();
+            bubbleGlassSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BUBBLE_GLASS, on).commit();
+            pushConfig();
+        });
+        bubbleGlassRow.addView(bubbleGlassSwitch);
+        root.addView(bubbleGlassRow, lp(-1, -2, 0, dp(8)));
+
+        LinearLayout bubbleGlassTintRow = new LinearLayout(this);
+        bubbleGlassTintRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleGlassTintRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bubbleGlassTintLabel = new TextView(this);
+        bubbleGlassTintLabel.setText("液态玻璃消息气泡玻璃染色");
+        bubbleGlassTintLabel.setTextSize(16f);
+        bubbleGlassTintLabel.setTextColor(onBg);
+        bubbleGlassTintRow.addView(bubbleGlassTintLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bubbleGlassTintSwitch = new M3Switch(this);
+        bubbleGlassTintSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_BUBBLE_GLASS_TINT, false));
+        bubbleGlassTintSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !bubbleGlassTintSwitch.isChecked();
+            bubbleGlassTintSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BUBBLE_GLASS_TINT, on).commit();
+            pushConfig();
+        });
+        bubbleGlassTintRow.addView(bubbleGlassTintSwitch);
+        root.addView(bubbleGlassTintRow, lp(-1, -2, 0, dp(8)));
+
         TextView gatedHint = new TextView(this);
         gatedHint.setText("圆形头像、媒体气泡、小尾巴与每条消息时间需先开启 Material Design，否则不可用。");
         gatedHint.setTextSize(13f);
@@ -696,6 +747,22 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_RED_PACKET_ICON, md).apply();
                 }
+                if (intent.hasExtra("bubble_glass")) {
+                    boolean on = intent.getBooleanExtra("bubble_glass", false);
+                    if (bubbleGlassSwitch != null) {
+                        bubbleGlassSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_BUBBLE_GLASS, on).apply();
+                }
+                if (intent.hasExtra("bubble_glass_tint")) {
+                    boolean on = intent.getBooleanExtra("bubble_glass_tint", false);
+                    if (bubbleGlassTintSwitch != null) {
+                        bubbleGlassTintSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
+                }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
                     if (unifiedListSwitch != null) {
@@ -781,6 +848,10 @@ public class SettingsActivity extends Activity {
                     chatTextWhiteSwitch != null && chatTextWhiteSwitch.isChecked());
             intent.putExtra("red_packet_icon",
                     redPacketIconSwitch != null && redPacketIconSwitch.isChecked());
+            intent.putExtra("bubble_glass",
+                    bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked());
+            intent.putExtra("bubble_glass_tint",
+                    bubbleGlassTintSwitch != null && bubbleGlassTintSwitch.isChecked());
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",

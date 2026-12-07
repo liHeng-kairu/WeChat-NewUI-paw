@@ -35,6 +35,10 @@ public final class HookConfig {
     static final String KEY_CHAT_TEXT_WHITE = "chat_text_white";
     /** Replace the red packet card icon with the themed glyph; off = native. */
     static final String KEY_RED_PACKET_ICON = "red_packet_icon";
+    /** Experimental: liquid glass message bubbles (default off). */
+    static final String KEY_BUBBLE_GLASS = "bubble_glass";
+    /** Experimental: theme-coloured tint on glass bubbles (default off). */
+    static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
     /** Glass tuning, pushed from the GUI. Values are plain ints. */
     static final String KEY_GLASS_BLUR = "glass_blur_dp";
     static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
@@ -89,6 +93,8 @@ public final class HookConfig {
                         reply.putExtra(KEY_BUBBLE_TAIL, bubbleTail(ctx));
                         reply.putExtra(KEY_CHAT_TEXT_WHITE, chatTextWhite(ctx));
                         reply.putExtra(KEY_RED_PACKET_ICON, redPacketIcon(ctx));
+                        reply.putExtra(KEY_BUBBLE_GLASS, bubbleGlass(ctx));
+                        reply.putExtra(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint(ctx));
                         reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
                         reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
                         reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
@@ -113,6 +119,9 @@ public final class HookConfig {
                     boolean bubbleTail = intent.getBooleanExtra(KEY_BUBBLE_TAIL, false);
                     boolean chatTextWhite = intent.getBooleanExtra(KEY_CHAT_TEXT_WHITE, false);
                     boolean redPacketIcon = intent.getBooleanExtra(KEY_RED_PACKET_ICON, false);
+                    boolean bubbleGlass = intent.getBooleanExtra(KEY_BUBBLE_GLASS, false);
+                    boolean bubbleGlassTint = intent.getBooleanExtra(
+                            KEY_BUBBLE_GLASS_TINT, false);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -133,6 +142,8 @@ public final class HookConfig {
                             .putBoolean(KEY_BUBBLE_TAIL, bubbleTail)
                             .putBoolean(KEY_CHAT_TEXT_WHITE, chatTextWhite)
                             .putBoolean(KEY_RED_PACKET_ICON, redPacketIcon)
+                            .putBoolean(KEY_BUBBLE_GLASS, bubbleGlass)
+                            .putBoolean(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint)
                             .putInt(KEY_GLASS_BLUR, glassBlur)
                             .putInt(KEY_GLASS_REFRACTION, glassRefraction)
                             .putInt(KEY_GLASS_AMOUNT, glassAmount)
@@ -232,6 +243,16 @@ public final class HookConfig {
     /** Use the Material themed icon on red packet cards; default native. */
     static boolean redPacketIcon(Context context) {
         return boolWithModuleFallback(context, KEY_RED_PACKET_ICON, false);
+    }
+
+    /** Liquid glass message bubbles; experimental, off by default. */
+    static boolean bubbleGlass(Context context) {
+        return boolWithModuleFallback(context, KEY_BUBBLE_GLASS, false);
+    }
+
+    /** Theme-coloured tint on glass bubbles; experimental, off by default. */
+    static boolean bubbleGlassTint(Context context) {
+        return boolWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT, false);
     }
 
     public static int glassBlur(Context context) {
