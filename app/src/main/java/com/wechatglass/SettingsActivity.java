@@ -72,6 +72,8 @@ public class SettingsActivity extends Activity {
     private M3Switch redPacketIconSwitch;
     private M3Switch bubbleGlassSwitch;
     private M3Switch bubbleGlassTintSwitch;
+    private M3Switch stickerRoundSwitch;
+    private M3Switch stickerStrokeSwitch;
     private LinearLayout tintSwatchRow;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
@@ -87,6 +89,8 @@ public class SettingsActivity extends Activity {
     private static final String KEY_BUBBLE_GLASS = "bubble_glass";
     private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
     private static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
+    private static final String KEY_STICKER_ROUND = "sticker_round";
+    private static final String KEY_STICKER_STROKE = "sticker_stroke";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -326,6 +330,55 @@ public class SettingsActivity extends Activity {
         });
         whiteTextRow.addView(chatTextWhiteSwitch);
         root.addView(whiteTextRow, lp(-1, -2, 0, dp(8)));
+
+        // 表情包：圆角与描边
+        root.addView(section("表情包", card, onBg, onVar));
+
+        LinearLayout stickerRoundRow = new LinearLayout(this);
+        stickerRoundRow.setOrientation(LinearLayout.HORIZONTAL);
+        stickerRoundRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView stickerRoundLabel = new TextView(this);
+        stickerRoundLabel.setText("表情包圆角");
+        stickerRoundLabel.setTextSize(16f);
+        stickerRoundLabel.setTextColor(onBg);
+        stickerRoundRow.addView(stickerRoundLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stickerRoundSwitch = new M3Switch(this);
+        stickerRoundSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_STICKER_ROUND, true));
+        stickerRoundSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !stickerRoundSwitch.isChecked();
+            stickerRoundSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_STICKER_ROUND, on).commit();
+            pushConfig();
+        });
+        stickerRoundRow.addView(stickerRoundSwitch);
+        root.addView(stickerRoundRow, lp(-1, -2, 0, dp(8)));
+
+        LinearLayout stickerStrokeRow = new LinearLayout(this);
+        stickerStrokeRow.setOrientation(LinearLayout.HORIZONTAL);
+        stickerStrokeRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView stickerStrokeLabel = new TextView(this);
+        stickerStrokeLabel.setText("表情包描边");
+        stickerStrokeLabel.setTextSize(16f);
+        stickerStrokeLabel.setTextColor(onBg);
+        stickerStrokeRow.addView(stickerStrokeLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stickerStrokeSwitch = new M3Switch(this);
+        stickerStrokeSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_STICKER_STROKE, true));
+        stickerStrokeSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !stickerStrokeSwitch.isChecked();
+            stickerStrokeSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_STICKER_STROKE, on).commit();
+            pushConfig();
+        });
+        stickerStrokeRow.addView(stickerStrokeSwitch);
+        root.addView(stickerStrokeRow, lp(-1, -2, 0, dp(8)));
 
         // 6. 开启圆形头像
         LinearLayout roundAvatarRow = new LinearLayout(this);
@@ -780,6 +833,22 @@ public class SettingsActivity extends Activity {
                     }
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
+                }
+                if (intent.hasExtra("sticker_round")) {
+                    boolean on = intent.getBooleanExtra("sticker_round", true);
+                    if (stickerRoundSwitch != null) {
+                        stickerRoundSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_STICKER_ROUND, on).apply();
+                }
+                if (intent.hasExtra("sticker_stroke")) {
+                    boolean on = intent.getBooleanExtra("sticker_stroke", true);
+                    if (stickerStrokeSwitch != null) {
+                        stickerStrokeSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_STICKER_STROKE, on).apply();
                 }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);

@@ -46,8 +46,6 @@ final class ChatBubbleStyler {
             new WeakHashMap<>();
     private static final WeakHashMap<View, android.view.ViewOutlineProvider>
             STICKER_OUTLINES = new WeakHashMap<>();
-    private static final WeakHashMap<View, StickerStrokeDrawable>
-            STICKER_STROKES = new WeakHashMap<>();
     /** Grey outline around stickers, matching the glass bubble rim. */
     private static final int STICKER_STROKE_COLOR = 0xCC9E9E9E;
     private static final WeakHashMap<View, Boolean> AVATAR_CHAIN_LOGGED =
@@ -91,6 +89,8 @@ final class ChatBubbleStyler {
     private static volatile boolean bubbleGlass;
     private static volatile boolean bubbleGlassTint;
     private static volatile int bubbleGlassTintColor = 0xFF07C160;
+    private static volatile boolean stickerRoundOn = true;
+    private static volatile boolean stickerStrokeOn = true;
     private static boolean glassLoopRunning;
 
     /**
@@ -357,6 +357,8 @@ final class ChatBubbleStyler {
                     bubbleGlass = HookConfig.bubbleGlass(activity);
                     bubbleGlassTint = HookConfig.bubbleGlassTint(activity);
                     bubbleGlassTintColor = HookConfig.bubbleGlassTintColor(activity);
+                    stickerRoundOn = HookConfig.stickerRound(activity);
+                    stickerStrokeOn = HookConfig.stickerStroke(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -454,7 +456,6 @@ final class ChatBubbleStyler {
         APPLIED.clear();
         ROUNDED_STICKERS.clear();
         STICKER_OUTLINES.clear();
-        STICKER_STROKES.clear();
         MEDIA_WATCHERS.clear();
         MEDIA_TARGET.clear();
         // Detach the media bubble ring views we added to WeChat's rows.
@@ -1637,7 +1638,9 @@ final class ChatBubbleStyler {
                 && isPanelStickerThumbnail(view, context);
         if (isStickerView(view) || panelThumbnail) {
             // Softer corners than before: panel thumbnails 4dp, chat stickers 10dp.
-            final float radius = M3Theme.dpF(context, panelThumbnail ? 4f : 10f);
+            // With rounded corners off the sticker stays a plain square.
+            final float radius = stickerRoundOn
+                    ? M3Theme.dpF(context, panelThumbnail ? 4f : 10f) : 0f;
             boolean firstClip = ROUNDED_STICKERS.put(view, Boolean.TRUE) == null;
 
             // ImageViews are rounded through their drawable instead of clipToOutline.
@@ -1648,18 +1651,21 @@ final class ChatBubbleStyler {
             // wrapping them adds a drawable layer on every frame and the animation
             // stutters, so those are rounded by the view outline instead.
             boolean roundedByDrawable = false;
+            float strokeWidth = stickerStrokeOn ? M3Theme.dpF(context, 1.5f) : 0f;
             if (view instanceof android.widget.ImageView) {
                 android.widget.ImageView image = (android.widget.ImageView) view;
                 android.graphics.drawable.Drawable drawable = image.getDrawable();
                 boolean alreadyRounded = drawable instanceof RoundedRectClipDrawable
-                        && ((RoundedRectClipDrawable) drawable).hasRadius(radius);
+                        && ((RoundedRectClipDrawable) drawable).hasRadius(radius)
+                        && ((RoundedRectClipDrawable) drawable).hasStroke(strokeWidth);
                 boolean animated = drawable instanceof android.graphics.drawable.Animatable;
-                if (drawable != null && !alreadyRounded && !animated) {
+                if (drawable != null && !alreadyRounded && (!animated || strokeWidth > 0f)) {
                     if (drawable instanceof RoundedRectClipDrawable) {
                         drawable = ((RoundedRectClipDrawable) drawable).getWrappedDrawable();
                     }
                     remember(view);
-                    image.setImageDrawable(new RoundedRectClipDrawable(drawable, radius));
+                    image.setImageDrawable(new RoundedRectClipDrawable(drawable, radius,
+                            strokeWidth, STICKER_STROKE_COLOR));
                     roundedByDrawable = true;
                 }
             }
@@ -1697,21 +1703,6 @@ final class ChatBubbleStyler {
                     view.invalidateOutline();
                     view.invalidate();
                 }
-            }
-            // Grey outline hugging the rounded sticker edge.
-            try {
-                StickerStrokeDrawable stroke = STICKER_STROKES.get(view);
-                if (stroke == null && view.getForeground() == null) {
-                    stroke = new StickerStrokeDrawable(radius, STICKER_STROKE_COLOR,
-                            M3Theme.dpF(context, 1.5f));
-                    STICKER_STROKES.put(view, stroke);
-                    remember(view);
-                    view.setForeground(stroke);
-                }
-                if (stroke != null) {
-                    stroke.setRadius(radius);
-                }
-            } catch (Throwable ignored) {
             }
             if (firstClip) {
                 android.util.Log.i("WeChatGlass", "CB rounded sticker "

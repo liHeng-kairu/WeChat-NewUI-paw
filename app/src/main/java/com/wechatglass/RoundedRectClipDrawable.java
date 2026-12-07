@@ -16,11 +16,30 @@ final class RoundedRectClipDrawable extends Drawable
     private final float radius;
     private final Path clipPath = new Path();
     private final RectF clipRect = new RectF();
+    private final RectF strokeRect = new RectF();
+    private final android.graphics.Paint strokePaint = new android.graphics.Paint(
+            android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final float strokeWidth;
 
     RoundedRectClipDrawable(Drawable wrapped, float radius) {
+        this(wrapped, radius, 0f, 0);
+    }
+
+    RoundedRectClipDrawable(Drawable wrapped, float radius, float strokeWidth,
+                            int strokeColor) {
         this.wrapped = wrapped;
         this.radius = radius;
+        this.strokeWidth = strokeWidth;
+        if (strokeWidth > 0f) {
+            strokePaint.setStyle(android.graphics.Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(strokeWidth);
+            strokePaint.setColor(strokeColor);
+        }
         wrapped.setCallback(this);
+    }
+
+    boolean hasStroke(float width) {
+        return Float.compare(strokeWidth, width) == 0;
     }
 
     Drawable getWrappedDrawable() {
@@ -45,6 +64,15 @@ final class RoundedRectClipDrawable extends Drawable
         wrapped.setBounds(bounds);
         wrapped.draw(canvas);
         canvas.restoreToCount(save);
+
+        if (strokeWidth > 0f) {
+            // Drawn outside the clip, inset by half the stroke so the full line
+            // stays inside the image bounds.
+            float inset = strokeWidth / 2f;
+            strokeRect.set(bounds.left + inset, bounds.top + inset,
+                    bounds.right - inset, bounds.bottom - inset);
+            canvas.drawRoundRect(strokeRect, radius, radius, strokePaint);
+        }
     }
 
     @Override
