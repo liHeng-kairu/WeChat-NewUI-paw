@@ -1185,17 +1185,6 @@ final class HomeGlassHook {
             return;
         }
         boolean otherTab = currentTab() > 0;
-        int probe = propInt("debug.wxglass.bar.probe", 0);
-        if (probe > 0) {
-            // Magenta probe: paint one suspect layer so it is obvious on screen.
-            View target = probe == 1 ? taskBar : probeTarget(probe);
-            if (target != null) {
-                target.setVisibility(View.VISIBLE);
-                target.setAlpha(1f);
-                target.setBackgroundColor(0xFFFF00FF);
-            }
-            return;
-        }
         if (otherTab) {
             // WeChat re-shows this header from its own scroll/animation code, so
             // GONE alone is not enough: also fade it out and push it off-screen.
@@ -2796,7 +2785,6 @@ final class HomeGlassHook {
         if (!installed && renderer == null) {
             return;
         }
-        logVisibleTop();
         suppressTaskBarHeader();
         forceContentBehindTop();
         View contentRoot = decor.findViewById(android.R.id.content);

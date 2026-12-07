@@ -1559,17 +1559,8 @@ final class ChatGlassHook {
         }
     }
 
-    /** Periodic tree dump while debug.wxglass.panel.log=1; 1 per 2s. */
     private void debugDumpIfRequested(View emojiPanel) {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastTreeDump < 2000L) {
-            return;
-        }
-        lastTreeDump = now;
-        if (!"1".equals(prop("debug.wxglass.panel.log"))) {
-            return;
-        }
-        dumpPanelChain(emojiPanel, emojiPanel != null && emojiPanel.isShown());
+        // Debug tree dumps removed from shipped builds.
     }
 
     private static String prop(String key) {
@@ -2200,26 +2191,7 @@ final class ChatGlassHook {
 
     /** Rate-limited state line so a panel that stops being styled is visible. */
     private void logPanelStyle(String tag, View panel) {
-        if (!"1".equals(prop("debug.wxglass.panel.log"))) {
-            return;
-        }
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastPanelStyleLog < 900L) {
-            return;
-        }
-        lastPanelStyleLog = now;
-        android.util.Log.i(TAG, "style " + tag
-                + " panel=" + (panel == null ? "null"
-                : panel.getClass().getSimpleName() + "@"
-                + Integer.toHexString(System.identityHashCode(panel)))
-                + " vis=" + (panel == null ? -1 : panel.getVisibility())
-                + " size=" + (panel == null ? 0 : panel.getWidth()) + "x"
-                + (panel == null ? 0 : panel.getHeight())
-                + " parent=" + (panel == null || panel.getParent() == null
-                ? "null" : "ok")
-                + " attached=" + (panel != null && panel.isAttachedToWindow())
-                + " bg=" + (panel == null ? "null"
-                : String.valueOf(panel.getBackground()).replace("com.wechatglass.", "")));
+        // Diagnostics removed from shipped builds.
     }
 
     private void styleEmojiPanel() {

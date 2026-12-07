@@ -473,9 +473,6 @@ final class ChatBubbleStyler {
         if (item == null) {
             return;
         }
-        if ("1".equals(prop("debug.wxglass.media.tree"))) {
-            dumpMediaTree(item, 0);
-        }
         boolean roundAvatarOn = HookConfig.roundAvatarEnabled(context);
         boolean mediaBubbleOn = HookConfig.mediaBubbleEnabled(context);
         // Sticker messages do not necessarily contain text, so apply their

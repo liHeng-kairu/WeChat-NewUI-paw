@@ -1,4 +1,4 @@
-import java.text.SimpleDateFormat
+﻿import java.text.SimpleDateFormat
 import java.util.Date
 
 plugins {
@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.yingxingyswx_design.wechatglass"
         minSdk = 24
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.3.4.release"
+        versionCode = 13
+        versionName = "1.3.5.release"
     }
 
     compileOptions {
@@ -117,7 +117,7 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
         }
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date())
         val appVersion = android.defaultConfig.versionName ?: "unknown"
-        val message = "build: 自动备份 $appVersion @ $stamp"
+        val message = "build: 鑷姩澶囦唤 $appVersion @ $stamp"
         println("backup -> C:\\git\\wechat_chat_ui   ($message)")
         val process = ProcessBuilder(
             "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
@@ -128,3 +128,4 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
         }
     }
 }
+
