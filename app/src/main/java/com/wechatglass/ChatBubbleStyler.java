@@ -46,6 +46,10 @@ final class ChatBubbleStyler {
             new WeakHashMap<>();
     private static final WeakHashMap<View, android.view.ViewOutlineProvider>
             STICKER_OUTLINES = new WeakHashMap<>();
+    private static final WeakHashMap<View, StickerStrokeDrawable>
+            STICKER_STROKES = new WeakHashMap<>();
+    /** Grey outline around stickers, matching the glass bubble rim. */
+    private static final int STICKER_STROKE_COLOR = 0xCC9E9E9E;
     private static final WeakHashMap<View, Boolean> AVATAR_CHAIN_LOGGED =
             new WeakHashMap<>();
     private static final WeakHashMap<View, String> DIAGNOSTIC_SNAPSHOTS =
@@ -450,6 +454,7 @@ final class ChatBubbleStyler {
         APPLIED.clear();
         ROUNDED_STICKERS.clear();
         STICKER_OUTLINES.clear();
+        STICKER_STROKES.clear();
         MEDIA_WATCHERS.clear();
         MEDIA_TARGET.clear();
         // Detach the media bubble ring views we added to WeChat's rows.
@@ -1692,6 +1697,21 @@ final class ChatBubbleStyler {
                     view.invalidateOutline();
                     view.invalidate();
                 }
+            }
+            // Grey outline hugging the rounded sticker edge.
+            try {
+                StickerStrokeDrawable stroke = STICKER_STROKES.get(view);
+                if (stroke == null && view.getForeground() == null) {
+                    stroke = new StickerStrokeDrawable(radius, STICKER_STROKE_COLOR,
+                            M3Theme.dpF(context, 1.5f));
+                    STICKER_STROKES.put(view, stroke);
+                    remember(view);
+                    view.setForeground(stroke);
+                }
+                if (stroke != null) {
+                    stroke.setRadius(radius);
+                }
+            } catch (Throwable ignored) {
             }
             if (firstClip) {
                 android.util.Log.i("WeChatGlass", "CB rounded sticker "
