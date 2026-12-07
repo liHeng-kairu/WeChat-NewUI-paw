@@ -109,6 +109,11 @@ public class SettingsActivity extends Activity {
         int onBg = scheme.onSurface;
         int onVar = scheme.onSurfaceVariant;
         int barColor = scheme.primary;
+        // The window background shows through the transparent status bar; without
+        // this the theme's light window background paints a white strip in dark
+        // mode.
+        getWindow().setBackgroundDrawable(
+                new android.graphics.drawable.ColorDrawable(bg));
         // Transparent status bar: the page is laid out underneath it and the
         // content gets a matching top inset, so the system bar shows the page
         // background instead of an opaque block.
