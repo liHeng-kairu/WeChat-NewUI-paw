@@ -86,6 +86,36 @@ final class ChatBubbleStyler {
     private static volatile boolean redPacketIconOn;
     private static volatile boolean bubbleGlass;
     private static volatile boolean bubbleGlassTint;
+    private static boolean glassLoopRunning;
+
+    /**
+     * Background drawables are baked into the row's display list, so a scrolled
+     * bubble would keep the wallpaper crop from where it was first drawn.
+     * Invalidating the styled rows every frame keeps the glass aligned.
+     */
+    private static void ensureGlassLoop(View any) {
+        if (glassLoopRunning || any == null) {
+            return;
+        }
+        glassLoopRunning = true;
+        final android.os.Handler handler = new android.os.Handler(
+                android.os.Looper.getMainLooper());
+        handler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (!bubbleGlass) {
+                    glassLoopRunning = false;
+                    return;
+                }
+                for (View view : APPLIED.keySet()) {
+                    if (view != null) {
+                        view.invalidate();
+                    }
+                }
+                handler.postDelayed(this, 16L);
+            }
+        });
+    }
     private static final java.util.WeakHashMap<View, Boolean> PAG_HIDDEN =
             new java.util.WeakHashMap<>();
     private static final java.util.WeakHashMap<android.widget.ImageView,
@@ -578,6 +608,9 @@ final class ChatBubbleStyler {
         }
         remember(bubble);
         bubble.setBackground(shape);
+        if (bubbleGlass) {
+            ensureGlassLoop(bubble);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             bubble.setBackgroundTintList(null);
         }
@@ -2050,6 +2083,9 @@ final class ChatBubbleStyler {
         if (!alreadyApplied) {
             remember(card);
             card.setBackground(shape);
+            if (bubbleGlass) {
+                ensureGlassLoop(card);
+            }
             if (android.os.Build.VERSION.SDK_INT >= 21) {
                 card.setBackgroundTintList(null);
             }
@@ -2423,6 +2459,9 @@ final class ChatBubbleStyler {
         }
         remember(media);
         media.setBackground(shape);
+        if (bubbleGlass) {
+            ensureGlassLoop(media);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             media.setBackgroundTintList(null);
         }

@@ -53,6 +53,7 @@ final class BubbleDrawable extends Drawable {
     private RuntimeShader glassLens;
     private static android.graphics.Bitmap glassCopy;
     private static android.graphics.Bitmap glassCopySource;
+    private static boolean glassFallbackLogged;
     private static final int TINT_ALPHA = 0x66;
 
     void setGlass(boolean glass, boolean tint) {
@@ -200,6 +201,10 @@ final class BubbleDrawable extends Drawable {
         }
         android.graphics.Bitmap wallpaper = glassWallpaper();
         if (wallpaper == null) {
+            if (!glassFallbackLogged) {
+                glassFallbackLogged = true;
+                android.util.Log.i("WeChatGlass", "bubble glass: no wallpaper bitmap");
+            }
             return false;
         }
         try {
