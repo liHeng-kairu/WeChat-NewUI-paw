@@ -2828,6 +2828,18 @@ final class HomeGlassHook {
         int top = Math.max(Ui.dp(activity, 4f), status + Ui.dp(activity, 4f));
         top = Math.min(top, Math.max(0, height - chipHeight - Ui.dp(activity, 2f)));
 
+        // Some ROMs (Flyme) start the window below the status bar, so an overlay
+        // added at decor 0 would sit a whole status-bar height too low once the
+        // chips add their own status offset. Align the overlay to screen 0.
+        if (overlay != null && decor != null) {
+            int[] decorLoc = new int[2];
+            decor.getLocationOnScreen(decorLoc);
+            float want = -decorLoc[1];
+            if (overlay.getTranslationY() != want) {
+                overlay.setTranslationY(want);
+            }
+        }
+
         if (overlay != null) {
             int overlayHeight = Math.max(height,
                     top + chipHeight + Ui.dp(activity, 4f));
