@@ -1176,6 +1176,18 @@ final class ChatGlassHook {
             flp.leftMargin = ch.getLeft();
             flp.topMargin = ch.getTop() + 3;
             host.addView(lp, Math.max(0, host.indexOfChild(ch)), flp);
+            int[] chLoc = new int[2];
+            int[] hostLoc = new int[2];
+            int[] decorLoc = new int[2];
+            ch.getLocationOnScreen(chLoc);
+            host.getLocationOnScreen(hostLoc);
+            if (decor != null) {
+                decor.getLocationOnScreen(decorLoc);
+            }
+            android.util.Log.i("WeChatGlassTop", "chat pill chTop=" + ch.getTop()
+                    + " chScreenY=" + chLoc[1] + " hostY=" + hostLoc[1]
+                    + " decorY=" + decorLoc[1] + " host=" + host.getClass().getSimpleName()
+                    + " h=" + ch.getHeight());
             android.util.Log.i("WeChatGlass", "CB liquid pill " + ch.getWidth() + "x" + ch.getHeight());
         }
     }
