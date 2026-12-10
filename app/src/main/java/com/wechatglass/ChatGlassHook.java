@@ -1142,6 +1142,11 @@ final class ChatGlassHook {
                     topChainLogged = true;
                     logTopBarChain();
                 }
+                // AppCompat sets both topMargin and translationY to the status
+                // bar inset on this ROM; the margin is enough, drop the duplicate.
+                if (actionBar != null && actionBar.getTranslationY() != 0f) {
+                    actionBar.setTranslationY(0f);
+                }
                 if (decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
