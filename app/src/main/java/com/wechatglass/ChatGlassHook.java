@@ -265,6 +265,30 @@ final class ChatGlassHook {
         }
     }
 
+    /**
+     * Flyme lays the chat ActionBar out below an extra status-bar inset (its raw
+     * screen Y is 2x the status bar height). Pull it back up by one status bar so
+     * the title bar sits right under the status bar like on stock ROMs.
+     */
+    private void fixTopBarOffset() {
+        if (actionBar == null || activity == null) {
+            return;
+        }
+        int status = Ui.statusBarHeight(activity);
+        if (status <= 0) {
+            return;
+        }
+        int[] loc = new int[2];
+        actionBar.getLocationOnScreen(loc);
+        float rawY = loc[1] - actionBar.getTranslationY();
+        float want = rawY >= status * 1.5f ? -status : 0f;
+        if (actionBar.getTranslationY() != want) {
+            actionBar.setTranslationY(want);
+            Log.i("WeChatGlassTop", "chat bar offset rawY=" + rawY
+                    + " status=" + status + " ty=" + want);
+        }
+    }
+
     private boolean tryInstall() {
         if (attached) {
             return true;
@@ -1078,6 +1102,7 @@ final class ChatGlassHook {
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
+                fixTopBarOffset();
                 if (decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
