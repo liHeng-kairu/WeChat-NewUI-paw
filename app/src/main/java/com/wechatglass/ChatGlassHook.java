@@ -241,6 +241,11 @@ final class ChatGlassHook {
             android.view.Window window = activity.getWindow();
             if (window != null) {
                 window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    // Flyme otherwise keeps applying a status inset to the layout
+                    // even though the window already draws edge to edge.
+                    window.setDecorFitsSystemWindows(false);
+                }
             }
             int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
@@ -1102,7 +1107,6 @@ final class ChatGlassHook {
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
-                fixTopBarOffset();
                 if (decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
