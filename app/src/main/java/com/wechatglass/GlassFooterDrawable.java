@@ -110,11 +110,6 @@ final class GlassFooterDrawable extends Drawable {
         tintPaint.setStyle(android.graphics.Paint.Style.FILL);
         tintPaint.setColor(Ui.isNight(footer.getContext()) ? 0x33000000 : 0x33FFFFFF);
         canvas.drawPath(shape, tintPaint);
-        // WeChat-gray hairline around the capsule
-        tintPaint.setStyle(android.graphics.Paint.Style.STROKE);
-        tintPaint.setStrokeWidth(footer.getResources().getDisplayMetrics().density);
-        tintPaint.setColor(Ui.isNight(footer.getContext()) ? 0x22FFFFFF : 0x33000000);
-        canvas.drawPath(shape, tintPaint);
         tintPaint.setStyle(android.graphics.Paint.Style.FILL);
         canvas.restoreToCount(save);
     }
