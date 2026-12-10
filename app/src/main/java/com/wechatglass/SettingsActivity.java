@@ -42,7 +42,7 @@ public class SettingsActivity extends Activity {
     private static final int[] GLASS_TINT_COLORS = {
             0xFF07C160, 0xFF1A73E8, 0xFF6750A4, 0xFFFF7A00,
             0xFFE53935, 0xFF00A6A6, 0xFFE91E63, 0xFFF2B600,
-            0xFF9E9E9E, 0xFF40E0D0
+            0xFF9E9E9E, 0xFF40E0D0, 0xFFE0E0E0
     };
     private static final String ACTION = "com.wechatglass.CONFIG";
     private static final String ACTION_QUERY = "com.wechatglass.QUERY";
