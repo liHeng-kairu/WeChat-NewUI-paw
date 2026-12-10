@@ -228,6 +228,43 @@ final class ChatGlassHook {
         });
     }
 
+    /**
+     * Re-assert edge-to-edge on the chat page. Some OEM ROMs (Flyme in
+     * particular) keep the status bar opaque and leave a status-bar-height top
+     * padding on the page root, which pushes the whole chat down.
+     */
+    private void applyEdgeToEdge() {
+        if (activity == null || decor == null) {
+            return;
+        }
+        try {
+            android.view.Window window = activity.getWindow();
+            if (window != null) {
+                window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            }
+            int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            if (!Ui.isNight(activity)) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+
+            View content = activity.findViewById(android.R.id.content);
+            if (content instanceof ViewGroup
+                    && ((ViewGroup) content).getChildCount() > 0) {
+                View root = ((ViewGroup) content).getChildAt(0);
+                int statusBar = Ui.statusBarHeight(activity);
+                if (statusBar > 0 && Math.abs(root.getPaddingTop() - statusBar) <= 2) {
+                    root.setPadding(root.getPaddingLeft(), 0,
+                            root.getPaddingRight(), root.getPaddingBottom());
+                    root.requestLayout();
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "edge-to-edge failed", t);
+        }
+    }
+
     private boolean tryInstall() {
         if (attached) {
             return true;
@@ -236,6 +273,7 @@ final class ChatGlassHook {
             Log.i(TAG, "chat tryInstall decor attached=" + (decor != null && decor.isAttachedToWindow()));
             return false;
         }
+        applyEdgeToEdge();
 
         View f = decor.findViewById(ID_FOOTER);
         if (f == null || !f.getClass().getName().contains("ChatFooter")) {
