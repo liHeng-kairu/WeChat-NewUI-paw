@@ -273,60 +273,6 @@ final class ChatGlassHook {
     }
 
     /**
-     * Flyme lays the chat ActionBar out below an extra status-bar inset (its raw
-     * screen Y is 2x the status bar height). Pull it back up by one status bar so
-     * the title bar sits right under the status bar like on stock ROMs.
-     */
-    private void fixTopBarOffset() {
-        if (actionBar == null || activity == null) {
-            return;
-        }
-        int status = Ui.statusBarHeight(activity);
-        if (status <= 0) {
-            return;
-        }
-        int[] loc = new int[2];
-        actionBar.getLocationOnScreen(loc);
-        float rawY = loc[1] - actionBar.getTranslationY();
-        float want = rawY >= status * 1.5f ? -status : 0f;
-        if (actionBar.getTranslationY() != want) {
-            actionBar.setTranslationY(want);
-            Log.i("WeChatGlassTop", "chat bar offset rawY=" + rawY
-                    + " status=" + status + " ty=" + want);
-        }
-    }
-
-    /** One-shot dump of the ActionBar chain, to see where the extra inset lives. */
-    private void logTopBarChain() {
-        if (actionBar == null) {
-            Log.i("WeChatGlassTop", "chain: actionBar null");
-            return;
-        }
-        StringBuilder sb = new StringBuilder("chain:");
-        View cur = actionBar;
-        int depth = 0;
-        while (cur != null && depth < 6) {
-            int[] loc = new int[2];
-            cur.getLocationOnScreen(loc);
-            sb.append(" [").append(depth).append(' ')
-                    .append(cur.getClass().getSimpleName())
-                    .append(" y=").append(loc[1])
-                    .append(" h=").append(cur.getHeight())
-                    .append(" pt=").append(cur.getPaddingTop())
-                    .append(" ty=").append(cur.getTranslationY());
-            ViewGroup.LayoutParams lp = cur.getLayoutParams();
-            if (lp instanceof ViewGroup.MarginLayoutParams) {
-                sb.append(" mt=").append(((ViewGroup.MarginLayoutParams) lp).topMargin);
-            }
-            sb.append(']');
-            android.view.ViewParent parent = cur.getParent();
-            cur = parent instanceof View ? (View) parent : null;
-            depth++;
-        }
-        Log.i("WeChatGlassTop", sb.toString());
-    }
-
-    /**
      * Some ROMs (Flyme) let AppCompat set BOTH a status-bar topMargin and a
      * matching translationY on the chat ActionBar, pushing it down twice.
      * Clearing the translation in a pre-draw pass wins the race with WeChat's
@@ -1162,10 +1108,6 @@ final class ChatGlassHook {
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
-                if (!topChainLogged) {
-                    topChainLogged = true;
-                    logTopBarChain();
-                }
                 installTopBarPreDraw();
                 if (decor != null) decor.postDelayed(this, 250);
             }
@@ -1265,18 +1207,6 @@ final class ChatGlassHook {
             flp.leftMargin = ch.getLeft();
             flp.topMargin = ch.getTop() + 3;
             host.addView(lp, Math.max(0, host.indexOfChild(ch)), flp);
-            int[] chLoc = new int[2];
-            int[] hostLoc = new int[2];
-            int[] decorLoc = new int[2];
-            ch.getLocationOnScreen(chLoc);
-            host.getLocationOnScreen(hostLoc);
-            if (decor != null) {
-                decor.getLocationOnScreen(decorLoc);
-            }
-            android.util.Log.i("WeChatGlassTop", "chat pill chTop=" + ch.getTop()
-                    + " chScreenY=" + chLoc[1] + " hostY=" + hostLoc[1]
-                    + " decorY=" + decorLoc[1] + " host=" + host.getClass().getSimpleName()
-                    + " h=" + ch.getHeight());
             android.util.Log.i("WeChatGlass", "CB liquid pill " + ch.getWidth() + "x" + ch.getHeight());
         }
     }
