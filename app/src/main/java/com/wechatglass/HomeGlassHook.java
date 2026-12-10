@@ -2838,6 +2838,12 @@ final class HomeGlassHook {
             if (overlay.getTranslationY() != want) {
                 overlay.setTranslationY(want);
             }
+            Log.i("WeChatGlassTop", "geo status=" + status
+                    + " decorY=" + decorLoc[1]
+                    + " abY=" + abLoc[1] + " abH=" + actionBarHeight
+                    + " overlayT=" + overlay.getTranslationY()
+                    + " chipTop=" + top + " chipH=" + chipHeight
+                    + " overlayH=" + height);
         }
 
         if (overlay != null) {
