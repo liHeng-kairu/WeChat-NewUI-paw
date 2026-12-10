@@ -75,6 +75,8 @@ public class SettingsActivity extends Activity {
     private M3Switch bubbleGlassTintSwitch;
     private M3Switch stickerRoundSwitch;
     private LinearLayout tintSwatchRow;
+    private M3Switch bubbleStyleSwitch;
+    private LinearLayout bubbleColorRow;
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
@@ -90,6 +92,8 @@ public class SettingsActivity extends Activity {
     private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
     private static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     private static final String KEY_STICKER_ROUND = "sticker_round";
+    private static final String KEY_BUBBLE_STYLE = "bubble_style";
+    private static final String KEY_BUBBLE_COLOR = "bubble_color";
     private static final String KEY_GLASS_BLUR = "glass_blur_dp";
     private static final String KEY_GLASS_REFRACTION = "glass_refraction_dp";
     private static final String KEY_GLASS_AMOUNT = "glass_amount_pct";
@@ -334,6 +338,42 @@ public class SettingsActivity extends Activity {
         });
         whiteTextRow.addView(chatTextWhiteSwitch);
         root.addView(whiteTextRow, lp(-1, -2, 0, dp(8)));
+
+        // 消息气泡：总开关 + 颜色色卡（与玻璃染色同一套调色板）
+        root.addView(section("消息气泡", card, onBg, onVar));
+
+        LinearLayout bubbleStyleRow = new LinearLayout(this);
+        bubbleStyleRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleStyleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bubbleStyleLabel = new TextView(this);
+        bubbleStyleLabel.setText("启用消息气泡样式");
+        bubbleStyleLabel.setTextSize(16f);
+        bubbleStyleLabel.setTextColor(onBg);
+        bubbleStyleRow.addView(bubbleStyleLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bubbleStyleSwitch = new M3Switch(this);
+        bubbleStyleSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_BUBBLE_STYLE, false));
+        bubbleStyleSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !bubbleStyleSwitch.isChecked();
+            bubbleStyleSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BUBBLE_STYLE, on).commit();
+            pushConfig();
+        });
+        bubbleStyleRow.addView(bubbleStyleSwitch);
+        root.addView(bubbleStyleRow, lp(-1, -2, 0, dp(8)));
+
+        bubbleColorRow = new LinearLayout(this);
+        bubbleColorRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleColorRow.setPadding(dp(2), dp(2), dp(2), dp(2));
+        android.widget.HorizontalScrollView bubbleColorScroll =
+                new android.widget.HorizontalScrollView(this);
+        bubbleColorScroll.setHorizontalScrollBarEnabled(false);
+        bubbleColorScroll.addView(bubbleColorRow);
+        root.addView(bubbleColorScroll, lp(-1, dp(48), 0, dp(8)));
+        refreshBubbleColorSwatches();
 
         // 表情包：圆角与描边
         root.addView(section("表情包", card, onBg, onVar));
@@ -618,14 +658,14 @@ public class SettingsActivity extends Activity {
         monetRow.setOrientation(LinearLayout.HORIZONTAL);
         monetRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView monetLabel = new TextView(this);
-        monetLabel.setText("使用系统 Monet 取色");
+        monetLabel.setText("莫奈取色");
         monetLabel.setTextSize(16f);
         monetLabel.setTextColor(onBg);
         monetRow.addView(monetLabel, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         monetSwitch = new M3Switch(this);
         monetSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_MONET, true));
+                .getBoolean(KEY_MONET, false));
         monetSwitch.setOnClickListener(v -> {
             boolean on = !monetSwitch.isChecked();
             monetSwitch.setChecked(on);
@@ -815,6 +855,20 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
                 }
+                if (intent.hasExtra("bubble_style")) {
+                    boolean on = intent.getBooleanExtra("bubble_style", false);
+                    if (bubbleStyleSwitch != null) {
+                        bubbleStyleSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_BUBBLE_STYLE, on).apply();
+                }
+                if (intent.hasExtra("bubble_color")) {
+                    int color = intent.getIntExtra("bubble_color", 0xFF07C160);
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putInt(KEY_BUBBLE_COLOR, color).apply();
+                    refreshBubbleColorSwatches();
+                }
                 if (intent.hasExtra("sticker_round")) {
                     boolean on = intent.getBooleanExtra("sticker_round", false);
                     if (stickerRoundSwitch != null) {
@@ -835,7 +889,7 @@ public class SettingsActivity extends Activity {
                 if (!intent.hasExtra("color_monet") && !intent.hasExtra("color_seed")) {
                     return;
                 }
-                boolean monet = intent.getBooleanExtra("color_monet", true);
+                boolean monet = intent.getBooleanExtra("color_monet", false);
                 int seed = intent.getIntExtra("color_seed", DEFAULT_SEED);
                 boolean changed = selectedSeed != seed
                         || (monetSwitch != null && monetSwitch.isChecked() != monet);
@@ -917,6 +971,11 @@ public class SettingsActivity extends Activity {
                             .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160));
             intent.putExtra("sticker_round",
                     stickerRoundSwitch != null && stickerRoundSwitch.isChecked());
+            intent.putExtra("bubble_style",
+                    bubbleStyleSwitch != null && bubbleStyleSwitch.isChecked());
+            intent.putExtra("bubble_color",
+                    getSharedPreferences(PREFS, 0)
+                            .getInt(KEY_BUBBLE_COLOR, 0xFF07C160));
             android.content.SharedPreferences glassPrefs = getSharedPreferences(PREFS, 0);
             intent.putExtra("glass_blur_dp", glassPrefs.getInt(KEY_GLASS_BLUR, 12));
             intent.putExtra("glass_refraction_dp",
@@ -1233,12 +1292,21 @@ public class SettingsActivity extends Activity {
     }
 
     private void refreshGlassTintSwatches() {
-        if (tintSwatchRow == null) {
+        refreshColorSwatches(tintSwatchRow, KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160);
+    }
+
+    private void refreshBubbleColorSwatches() {
+        refreshColorSwatches(bubbleColorRow, KEY_BUBBLE_COLOR, 0xFF07C160);
+    }
+
+    /** Shared palette picker: used by the glass tint and the bubble colour. */
+    private void refreshColorSwatches(final LinearLayout row, final String key,
+                                      int fallback) {
+        if (row == null) {
             return;
         }
-        tintSwatchRow.removeAllViews();
-        int selected = getSharedPreferences(PREFS, 0)
-                .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160);
+        row.removeAllViews();
+        int selected = getSharedPreferences(PREFS, 0).getInt(key, fallback);
         boolean night = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
@@ -1256,11 +1324,11 @@ public class SettingsActivity extends Activity {
             dot.setOnClickListener(v -> {
                 userToggled = true;
                 getSharedPreferences(PREFS, 0).edit()
-                        .putInt(KEY_BUBBLE_GLASS_TINT_COLOR, color).commit();
+                        .putInt(key, color).commit();
                 pushConfig();
-                refreshGlassTintSwatches();
+                refreshColorSwatches(row, key, fallback);
             });
-            tintSwatchRow.addView(dot);
+            row.addView(dot);
         }
     }
 

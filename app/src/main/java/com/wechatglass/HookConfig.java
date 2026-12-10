@@ -43,6 +43,11 @@ public final class HookConfig {
     static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     /** Sticker/emoji rounded corners (off = plain square). */
     static final String KEY_STICKER_ROUND = "sticker_round";
+    /** Master switch for our message-bubble styling; off = native bubbles. */
+    static final String KEY_BUBBLE_STYLE = "bubble_style";
+    /** Bubble fill colour, chosen from the same palette as the glass tint. */
+    static final String KEY_BUBBLE_COLOR = "bubble_color";
+    static final int DEFAULT_BUBBLE_COLOR = 0xFF07C160;
     static final int DEFAULT_GLASS_TINT_COLOR = 0xFF07C160;
     /** Glass tuning, pushed from the GUI. Values are plain ints. */
     static final String KEY_GLASS_BLUR = "glass_blur_dp";
@@ -88,7 +93,7 @@ public final class HookConfig {
                         reply.putExtra(KEY_NATIVE_LIST, ctx.getSharedPreferences(PREFS, 0)
                                 .getBoolean(KEY_NATIVE_LIST, true));
                         reply.putExtra(KEY_COLOR_MONET, ctx.getSharedPreferences(PREFS, 0)
-                                .getBoolean(KEY_COLOR_MONET, true));
+                                .getBoolean(KEY_COLOR_MONET, false));
                         reply.putExtra(KEY_COLOR_SEED, ctx.getSharedPreferences(PREFS, 0)
                                 .getInt(KEY_COLOR_SEED, DEFAULT_SEED));
                         reply.putExtra(KEY_MESSAGE_TIME, messageTimeEnabled(ctx));
@@ -103,6 +108,8 @@ public final class HookConfig {
                         reply.putExtra(KEY_BUBBLE_GLASS_TINT_COLOR,
                                 bubbleGlassTintColor(ctx));
                         reply.putExtra(KEY_STICKER_ROUND, stickerRound(ctx));
+                        reply.putExtra(KEY_BUBBLE_STYLE, bubbleStyle(ctx));
+                        reply.putExtra(KEY_BUBBLE_COLOR, bubbleColor(ctx));
                         reply.putExtra(KEY_GLASS_BLUR, glassBlur(ctx));
                         reply.putExtra(KEY_GLASS_REFRACTION, glassRefraction(ctx));
                         reply.putExtra(KEY_GLASS_AMOUNT, glassAmount(ctx));
@@ -118,7 +125,7 @@ public final class HookConfig {
                     }
                     boolean glass = intent.getBooleanExtra(KEY_GLASS, true);
                     boolean nativeList = intent.getBooleanExtra(KEY_NATIVE_LIST, false);
-                    boolean monet = intent.getBooleanExtra(KEY_COLOR_MONET, true);
+                    boolean monet = intent.getBooleanExtra(KEY_COLOR_MONET, false);
                     int seed = intent.getIntExtra(KEY_COLOR_SEED, DEFAULT_SEED);
                     boolean messageTime = intent.getBooleanExtra(KEY_MESSAGE_TIME, false);
                     boolean mediaBubble = intent.getBooleanExtra(KEY_MEDIA_BUBBLE, false);
@@ -133,6 +140,9 @@ public final class HookConfig {
                     int bubbleGlassTintColor = intent.getIntExtra(
                             KEY_BUBBLE_GLASS_TINT_COLOR, DEFAULT_GLASS_TINT_COLOR);
                     boolean stickerRound = intent.getBooleanExtra(KEY_STICKER_ROUND, false);
+                    boolean bubbleStyle = intent.getBooleanExtra(KEY_BUBBLE_STYLE, false);
+                    int bubbleColor = intent.getIntExtra(KEY_BUBBLE_COLOR,
+                            DEFAULT_BUBBLE_COLOR);
                     int glassBlur = intent.getIntExtra(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR);
                     int glassRefraction = intent.getIntExtra(KEY_GLASS_REFRACTION,
                             DEFAULT_GLASS_REFRACTION);
@@ -157,6 +167,8 @@ public final class HookConfig {
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint)
                             .putInt(KEY_BUBBLE_GLASS_TINT_COLOR, bubbleGlassTintColor)
                             .putBoolean(KEY_STICKER_ROUND, stickerRound)
+                            .putBoolean(KEY_BUBBLE_STYLE, bubbleStyle)
+                            .putInt(KEY_BUBBLE_COLOR, bubbleColor)
                             .putInt(KEY_GLASS_BLUR, glassBlur)
                             .putInt(KEY_GLASS_REFRACTION, glassRefraction)
                             .putInt(KEY_GLASS_AMOUNT, glassAmount)
@@ -277,6 +289,17 @@ public final class HookConfig {
     /** Rounded corners on stickers; off means plain square images. */
     static boolean stickerRound(Context context) {
         return boolWithModuleFallback(context, KEY_STICKER_ROUND, false);
+    }
+
+    /** Message-bubble styling master switch; off = WeChat's native bubbles. */
+    static boolean bubbleStyle(Context context) {
+        return boolWithModuleFallback(context, KEY_BUBBLE_STYLE, false);
+    }
+
+    /** Chosen message-bubble fill colour. */
+    static int bubbleColor(Context context) {
+        return intWithModuleFallback(context, KEY_BUBBLE_COLOR,
+                DEFAULT_BUBBLE_COLOR);
     }
 
     public static int glassBlur(Context context) {

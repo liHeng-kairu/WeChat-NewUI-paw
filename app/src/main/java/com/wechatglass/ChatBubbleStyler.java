@@ -88,6 +88,8 @@ final class ChatBubbleStyler {
     private static volatile boolean bubbleGlassTint;
     private static volatile int bubbleGlassTintColor = 0xFF07C160;
     private static volatile boolean stickerRoundOn;
+    private static volatile boolean bubbleStyleOn;
+    private static volatile int bubbleColorValue = 0xFF07C160;
     private static boolean glassLoopRunning;
 
     /**
@@ -355,6 +357,8 @@ final class ChatBubbleStyler {
                     bubbleGlassTint = HookConfig.bubbleGlassTint(activity);
                     bubbleGlassTintColor = HookConfig.bubbleGlassTintColor(activity);
                     stickerRoundOn = HookConfig.stickerRound(activity);
+                    bubbleStyleOn = HookConfig.bubbleStyle(activity);
+                    bubbleColorValue = HookConfig.bubbleColor(activity);
                     updateActive();
                     if (enabled) {
                         View decor = activity.getWindow() == null
@@ -471,8 +475,22 @@ final class ChatBubbleStyler {
         diagnosticItemsLogged = 0;
     }
 
+    /** Black on light bubble colours, white on dark ones. */
+    private static int readableTextColor(int color) {
+        double r = ((color >> 16) & 0xFF) / 255.0;
+        double g = ((color >> 8) & 0xFF) / 255.0;
+        double b = (color & 0xFF) / 255.0;
+        double luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return luminance > 0.6 ? 0xFF1A1A1A : 0xFFFFFFFF;
+    }
+
     private static void styleItem(View item, Context context) {
         if (item == null) {
+            return;
+        }
+        // Master switch: with bubble styling off nothing here may repaint a
+        // bubble, so leave WeChat's own bubbles completely untouched.
+        if (!bubbleStyleOn) {
             return;
         }
         boolean roundAvatarOn = HookConfig.roundAvatarEnabled(context);
@@ -581,9 +599,8 @@ final class ChatBubbleStyler {
             outgoing = bl[0] > rightMargin;
         }
         M3ColorScheme scheme = M3ColorScheme.forContext(context, true);
-        boolean md = !HookConfig.nativeList(context);
-        int color = md ? scheme.primary : 0xFF95EC69;
-        int textColor = md ? scheme.onPrimary : 0xFF1A1A1A;
+        int color = bubbleColorValue;
+        int textColor = readableTextColor(color);
 
         View cur = target;
         while (cur != null && cur != bubble) {
@@ -2112,9 +2129,8 @@ final class ChatBubbleStyler {
         // Transaction/red-packet cards always use the selected dark-palette
         // primary role, regardless of the current page brightness.
         M3ColorScheme cardScheme = M3ColorScheme.forContext(context, true);
-        boolean mdCard = !HookConfig.nativeList(context);
-        int color = mdCard ? cardScheme.primary : 0xFF95EC69;
-        int textColor = mdCard ? cardScheme.onPrimary : 0xFF1A1A1A;
+        int color = bubbleColorValue;
+        int textColor = readableTextColor(color);
         float radius = M3Theme.dpF(context, M3Shape.LARGE_INCREASED);
         float tail = M3Theme.dpF(context, 7f);
         BubbleDrawable shape = new BubbleDrawable(color, radius, tail, outgoing,
@@ -2473,7 +2489,7 @@ final class ChatBubbleStyler {
             outgoing = loc[0] > screen - (loc[0] + media.getWidth());
         }
         M3ColorScheme scheme = M3ColorScheme.forContext(context, true);
-        int color = HookConfig.nativeList(context) ? 0xFF95EC69 : scheme.primary;
+        int color = bubbleColorValue;
         float radius = M3Theme.dpF(context, M3Shape.LARGE_INCREASED);
         float tail = M3Theme.dpF(context, 7f);
         // The bubble is the media's own background, grown past the media's bounds
