@@ -100,6 +100,7 @@ final class ChatGlassHook {
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
     private boolean topChainLogged;
+    private boolean topBarPreDrawInstalled;
     private boolean panelContentGrown;
     private boolean drawerChromeHidden;
     private boolean lastPanelOpenState;
@@ -323,6 +324,29 @@ final class ChatGlassHook {
             depth++;
         }
         Log.i("WeChatGlassTop", sb.toString());
+    }
+
+    /**
+     * Some ROMs (Flyme) let AppCompat set BOTH a status-bar topMargin and a
+     * matching translationY on the chat ActionBar, pushing it down twice.
+     * Clearing the translation in a pre-draw pass wins the race with WeChat's
+     * own re-application without the visible oscillation of a polling loop.
+     */
+    private void installTopBarPreDraw() {
+        if (topBarPreDrawInstalled || decor == null) {
+            return;
+        }
+        topBarPreDrawInstalled = true;
+        decor.getViewTreeObserver().addOnPreDrawListener(
+                new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        if (actionBar != null && actionBar.getTranslationY() != 0f) {
+                            actionBar.setTranslationY(0f);
+                        }
+                        return true;
+                    }
+                });
     }
 
     private boolean tryInstall() {
@@ -1142,11 +1166,7 @@ final class ChatGlassHook {
                     topChainLogged = true;
                     logTopBarChain();
                 }
-                // AppCompat sets both topMargin and translationY to the status
-                // bar inset on this ROM; the margin is enough, drop the duplicate.
-                if (actionBar != null && actionBar.getTranslationY() != 0f) {
-                    actionBar.setTranslationY(0f);
-                }
+                installTopBarPreDraw();
                 if (decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
