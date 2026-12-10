@@ -99,6 +99,7 @@ final class ChatGlassHook {
     private int footerOriginalBottomMargin = Integer.MIN_VALUE;
     private int footerOriginalTopMargin = Integer.MIN_VALUE;
     private boolean panelLayoutNeutralized;
+    private boolean topChainLogged;
     private boolean panelContentGrown;
     private boolean drawerChromeHidden;
     private boolean lastPanelOpenState;
@@ -292,6 +293,36 @@ final class ChatGlassHook {
             Log.i("WeChatGlassTop", "chat bar offset rawY=" + rawY
                     + " status=" + status + " ty=" + want);
         }
+    }
+
+    /** One-shot dump of the ActionBar chain, to see where the extra inset lives. */
+    private void logTopBarChain() {
+        if (actionBar == null) {
+            Log.i("WeChatGlassTop", "chain: actionBar null");
+            return;
+        }
+        StringBuilder sb = new StringBuilder("chain:");
+        View cur = actionBar;
+        int depth = 0;
+        while (cur != null && depth < 6) {
+            int[] loc = new int[2];
+            cur.getLocationOnScreen(loc);
+            sb.append(" [").append(depth).append(' ')
+                    .append(cur.getClass().getSimpleName())
+                    .append(" y=").append(loc[1])
+                    .append(" h=").append(cur.getHeight())
+                    .append(" pt=").append(cur.getPaddingTop())
+                    .append(" ty=").append(cur.getTranslationY());
+            ViewGroup.LayoutParams lp = cur.getLayoutParams();
+            if (lp instanceof ViewGroup.MarginLayoutParams) {
+                sb.append(" mt=").append(((ViewGroup.MarginLayoutParams) lp).topMargin);
+            }
+            sb.append(']');
+            android.view.ViewParent parent = cur.getParent();
+            cur = parent instanceof View ? (View) parent : null;
+            depth++;
+        }
+        Log.i("WeChatGlassTop", sb.toString());
     }
 
     private boolean tryInstall() {
@@ -1107,6 +1138,10 @@ final class ChatGlassHook {
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
+                if (!topChainLogged) {
+                    topChainLogged = true;
+                    logTopBarChain();
+                }
                 if (decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
