@@ -242,16 +242,22 @@ final class ChatGlassHook {
             android.view.Window window = activity.getWindow();
             if (window != null) {
                 window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-                // Keep the navigation bar transparent, but do NOT lay the page out
-                // underneath it: Flyme's gesture bar paints an opaque strip there,
-                // which covered the input row.
+                // The chat is a real edge-to-edge screen: the wallpaper and the
+                // floating input bar have to reach under the gesture bar,
+                // otherwise the bottom nav strip shows the DecorView's opaque
+                // #ededed fill. The footer is lifted by the nav inset in
+                // applyEdgeLayout() so the input capsule stays above the pill.
                 window.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
                     window.setNavigationBarContrastEnforced(false);
                 }
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    window.setDecorFitsSystemWindows(false);
+                }
             }
             int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
             if (!Ui.isNight(activity)) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             }
