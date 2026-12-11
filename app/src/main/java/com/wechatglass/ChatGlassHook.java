@@ -343,6 +343,11 @@ final class ChatGlassHook {
         scrollLayout = scroll;
         contentFrame = content;
         footer = f;
+        // WeChat's footer carries a ~20px bottom padding; on gesture navigation
+        // that strip shows the root background under the glass. Drop it so the
+        // input row/glass reaches the screen bottom.
+        footer.setPadding(f.getPaddingLeft(), f.getPaddingTop(),
+                f.getPaddingRight(), 0);
         applyStatusBar();
 
         // Only the chat's own ActionBar may be moved. The Activity's AppCompat
