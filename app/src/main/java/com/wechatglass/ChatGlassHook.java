@@ -69,7 +69,6 @@ final class ChatGlassHook {
     private View footerBottom;
 
     private View chatRoot;
-    private View navFiller;
     private View statusScrim;
     private int normalPanelBaseHeight = -1;
     private int normalPanelParentBaseHeight = -1;
@@ -510,9 +509,6 @@ final class ChatGlassHook {
         if (wrapper != null) {
             wrapper.setPadding(wrapper.getPaddingLeft(), 0,
                     wrapper.getPaddingRight(), 0);
-        }
-        if (navFiller != null) {
-            navFiller.setVisibility(View.GONE);
         }
         if (chatRoot != null && chatRoot.getLayoutParams() != null) {
             ViewGroup.LayoutParams lp = chatRoot.getLayoutParams();
@@ -1619,7 +1615,6 @@ final class ChatGlassHook {
         scanPanels(true);
         styleEmojiPanel();
         styleFooterPanel();
-        ensureNavFiller();
         debugDumpIfRequested(smileyPanel);
     }
 
@@ -1687,49 +1682,6 @@ final class ChatGlassHook {
             return value instanceof String ? (String) value : "";
         } catch (Throwable ignored) {
             return "";
-        }
-    }
-
-    private int navigationBarHeight() {
-        int nav = 0;
-        android.view.WindowInsets insets = decor == null ? null : decor.getRootWindowInsets();
-        if (insets != null) {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                nav = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
-            } else {
-                nav = insets.getSystemWindowInsetBottom();
-            }
-        }
-        if (nav <= 0 && scrollLayout != null && decor != null) {
-            nav = decor.getHeight() - scrollLayout.getHeight();
-        }
-        return nav;
-    }
-
-    private void ensureNavFiller() {
-        if (!(decor instanceof ViewGroup)) return;
-        int nav = navigationBarHeight();
-        if (nav <= 0) {
-            if (navFiller != null) navFiller.setVisibility(View.GONE);
-            return;
-        }
-        if (navFiller == null) {
-            View fill = new View(activity);
-            fill.setClickable(false);
-            fill.setFocusable(false);
-            fill.setBackground(new GlassBarDrawable(renderer, fill, 0f,
-                    tint, border, 0));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, nav, Gravity.BOTTOM);
-            ((ViewGroup) decor).addView(fill, lp);
-            navFiller = fill;
-        } else {
-            ViewGroup.LayoutParams lp = navFiller.getLayoutParams();
-            if (lp.height != nav) {
-                lp.height = nav;
-                navFiller.setLayoutParams(lp);
-            }
-            navFiller.setVisibility(View.VISIBLE);
         }
     }
 
@@ -2643,12 +2595,6 @@ final class ChatGlassHook {
             if (menuChip != null) {
                 group.removeView(menuChip);
             }
-        }
-        if (navFiller != null) {
-            if (navFiller.getParent() instanceof ViewGroup) {
-                ((ViewGroup) navFiller.getParent()).removeView(navFiller);
-            }
-            navFiller = null;
         }
         restoreActionBarParent();
     }
