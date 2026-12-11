@@ -1630,48 +1630,6 @@ final class ChatGlassHook {
         styleEmojiPanel();
         styleFooterPanel();
         debugDumpIfRequested(smileyPanel);
-        dumpBottomStackOnce();
-    }
-
-    private long lastBottomDump;
-
-    /** Debug: every visible view that covers the gesture-bar strip. */
-    private void dumpBottomStackOnce() {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastBottomDump < 3000L || !(decor instanceof ViewGroup)) {
-            return;
-        }
-        lastBottomDump = now;
-        int y = decor.getHeight() - 30;
-        Log.i(TAG, "BOTTOM decor=" + decor.getWidth() + "x" + decor.getHeight()
-                + " y=" + y);
-        dumpBottomStack(decor, 0, y);
-    }
-
-    private void dumpBottomStack(View view, int depth, int screenY) {
-        if (view == null || depth > 60) {
-            return;
-        }
-        int[] loc = new int[2];
-        view.getLocationOnScreen(loc);
-        boolean covers = view.getWidth() > 0 && view.getHeight() > 0
-                && loc[1] <= screenY && loc[1] + view.getHeight() >= screenY
-                && view.getVisibility() == View.VISIBLE;
-        if (covers) {
-            Log.i(TAG, "BOTTOM d=" + depth + " " + view.getClass().getName()
-                    + " @" + loc[0] + "," + loc[1]
-                    + " " + view.getWidth() + "x" + view.getHeight()
-                    + " bg=" + describeDrawable(view.getBackground())
-                    + " a=" + view.getAlpha()
-                    + " ty=" + view.getTranslationY()
-                    + " clip=" + view.getClipToOutline());
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                dumpBottomStack(group.getChildAt(i), depth + 1, screenY);
-            }
-        }
     }
 
     private long lastLayoutDump;
