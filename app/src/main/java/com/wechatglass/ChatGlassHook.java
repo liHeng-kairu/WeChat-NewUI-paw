@@ -264,14 +264,13 @@ final class ChatGlassHook {
             decor.setSystemUiVisibility(flags);
 
             View content = activity.findViewById(android.R.id.content);
-            if (content instanceof ViewGroup
-                    && ((ViewGroup) content).getChildCount() > 0) {
-                View root = ((ViewGroup) content).getChildAt(0);
-                int statusBar = Ui.statusBarHeight(activity);
-                if (statusBar > 0 && Math.abs(root.getPaddingTop() - statusBar) <= 2) {
-                    root.setPadding(root.getPaddingLeft(), 0,
-                            root.getPaddingRight(), root.getPaddingBottom());
-                    root.requestLayout();
+            if (content instanceof ViewGroup) {
+                // Keep WeChat's own status-bar inset on the page root: clearing it
+                // pushed the message list under the status bar icons.
+                View root = ((ViewGroup) content).getChildCount() > 0
+                        ? ((ViewGroup) content).getChildAt(0) : null;
+                if (root != null) {
+                    root.requestApplyInsets();
                 }
             }
         } catch (Throwable t) {
@@ -343,11 +342,6 @@ final class ChatGlassHook {
         scrollLayout = scroll;
         contentFrame = content;
         footer = f;
-        // WeChat's footer carries a ~20px bottom padding; on gesture navigation
-        // that strip shows the root background under the glass. Drop it so the
-        // input row/glass reaches the screen bottom.
-        footer.setPadding(f.getPaddingLeft(), f.getPaddingTop(),
-                f.getPaddingRight(), 0);
         applyStatusBar();
 
         // Only the chat's own ActionBar may be moved. The Activity's AppCompat
