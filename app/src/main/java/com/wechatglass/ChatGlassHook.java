@@ -1112,6 +1112,7 @@ final class ChatGlassHook {
         decor.postDelayed(new Runnable() {
             @Override public void run() {
                 assertWallScope();
+                applyEdgeToEdge();
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
