@@ -281,10 +281,60 @@ final class ChatGlassHook {
     }
 
     /**
-     * Some ROMs (Flyme) let AppCompat set BOTH a status-bar topMargin and a
-     * matching translationY on the chat ActionBar, pushing it down twice.
-     * Clearing the translation in a pre-draw pass wins the race with WeChat's
-     * own re-application without the visible oscillation of a polling loop.
+     * Keep the chat ActionBar exactly one status-bar height below the top of
+     * the window, whatever the ROM/AppCompat already did.
+     *
+     * <p>Two layouts exist in the wild:
+     * <ul>
+     *   <li>AppCompat already offsets the bar through a top margin / layout
+     *       position (MIUI, Flyme): the required translation is 0.</li>
+     *   <li>The bar is laid out at the very top because the window is
+     *       edge-to-edge (AOSP 16+ with setDecorFitsSystemWindows(false)): the
+     *       required translation is the full status-bar height.</li>
+     * </ul>
+     * Forcing either a fixed 0 or a fixed status-bar height breaks one of the
+     * two. Deriving the translation from the bar's real parent/layout position
+     * works for both.
+     */
+    private void syncTopBarOffset() {
+        if (actionBar == null || decor == null) {
+            return;
+        }
+        int status = Ui.statusBarHeight(decor);
+        float desired;
+        // offsetDescendantRectToMyCoords uses layout positions (parent padding,
+        // margins and reparenting included) but ignores translationY, which is
+        // exactly the value we need to solve for.
+        android.graphics.Rect rect = new android.graphics.Rect(
+                0, 0, actionBar.getWidth(), actionBar.getHeight());
+        boolean hasLayoutRect = false;
+        try {
+            if (decor instanceof ViewGroup) {
+                ((ViewGroup) decor).offsetDescendantRectToMyCoords(actionBar, rect);
+                hasLayoutRect = true;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (hasLayoutRect) {
+            desired = Math.max(0f, status - rect.top);
+        } else if (actionBar.getParent() instanceof View) {
+            View parent = (View) actionBar.getParent();
+            int[] loc = new int[2];
+            parent.getLocationOnScreen(loc);
+            desired = Math.max(0f, status - (loc[1] + actionBar.getTop()));
+        } else {
+            desired = status;
+        }
+        if (Math.abs(actionBar.getTranslationY() - desired) > 0.5f) {
+            actionBar.setTranslationY(desired);
+        }
+    }
+
+    /**
+     * Pre-draw pass: ROMs/AppCompat re-apply their own translation after our
+     * tick, so re-sync immediately before every frame. Unlike the old version
+     * this does not blindly clear the translation (which buried the bar under
+     * the status bar on AOSP).
      */
     private void installTopBarPreDraw() {
         if (topBarPreDrawInstalled || decor == null) {
@@ -295,9 +345,7 @@ final class ChatGlassHook {
                 new android.view.ViewTreeObserver.OnPreDrawListener() {
                     @Override
                     public boolean onPreDraw() {
-                        if (actionBar != null && actionBar.getTranslationY() != 0f) {
-                            actionBar.setTranslationY(0f);
-                        }
+                        syncTopBarOffset();
                         return true;
                     }
                 });
@@ -1462,9 +1510,7 @@ final class ChatGlassHook {
      */
     private void applyEdgeLayout() {
         // tick: re-apply top offset (WeChat resets translation on its layout)
-        if (actionBar != null) {
-            actionBar.setTranslationY(Ui.statusBarHeight(decor));
-        }
+        syncTopBarOffset();
         ensureFooterGlass();
         if (renderer == null) {
             return;
@@ -1486,9 +1532,7 @@ final class ChatGlassHook {
         // Status scrim disabled: it painted a white gradient over the status
         // bar and read as a duplicate top bar in screenshots.
         // ensureStatusScrim();
-        if (actionBar != null) {
-            actionBar.setTranslationY(Ui.statusBarHeight(decor));
-        }
+        syncTopBarOffset();
         // WeChat's own bottom inset shrinks the chat container by the status
         // bar height (107px on this device); stretch it back to full height.
         int decorHeight = decor == null ? 0 : decor.getHeight();
