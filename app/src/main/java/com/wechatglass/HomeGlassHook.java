@@ -1295,6 +1295,11 @@ final class HomeGlassHook {
             Window window = activity.getWindow();
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.setStatusBarColor(Color.TRANSPARENT);
+            // Gesture navigation bar: transparent so the page draws underneath.
+            window.setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 29) {
+                window.setNavigationBarContrastEnforced(false);
+            }
             if (resetBackgrounds) {
                 decor.setBackgroundColor(Color.TRANSPARENT);
             }
@@ -1325,7 +1330,8 @@ final class HomeGlassHook {
                 }
             } else {
                 decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
             }
         } catch (Throwable throwable) {
             Log.w(TAG, "status bar failed", throwable);
