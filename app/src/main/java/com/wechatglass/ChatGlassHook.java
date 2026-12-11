@@ -243,21 +243,16 @@ final class ChatGlassHook {
             android.view.Window window = activity.getWindow();
             if (window != null) {
                 window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-                // Gesture navigation: let the page draw under the nav bar too, so
-                // the gesture area shows the chat background instead of a strip.
+                // Keep the navigation bar transparent, but do NOT lay the page out
+                // underneath it: Flyme's gesture bar paints an opaque strip there,
+                // which covered the input row.
                 window.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
                     window.setNavigationBarContrastEnforced(false);
                 }
-                if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    // Flyme otherwise keeps applying a status inset to the layout
-                    // even though the window already draws edge to edge.
-                    window.setDecorFitsSystemWindows(false);
-                }
             }
             int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
             if (!Ui.isNight(activity)) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             }
@@ -299,6 +294,29 @@ final class ChatGlassHook {
                         return true;
                     }
                 });
+    }
+
+    /**
+     * With the page drawing under the navigation bar the input row would sit
+     * beneath the gesture pill (Flyme reports a 63px nav inset, WeChat's footer
+     * only pads ~21px). Lift the footer by the real navigation-bar inset.
+     */
+    private void applyNavInsetPadding() {
+        if (footer == null || decor == null) {
+            return;
+        }
+        int navBottom = 0;
+        android.view.WindowInsets insets = decor.getRootWindowInsets();
+        if (insets != null && android.os.Build.VERSION.SDK_INT >= 30) {
+            navBottom = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        }
+        if (navBottom <= 0) {
+            return;
+        }
+        if (footer.getPaddingBottom() != navBottom) {
+            footer.setPadding(footer.getPaddingLeft(), footer.getPaddingTop(),
+                    footer.getPaddingRight(), navBottom);
+        }
     }
 
     private boolean tryInstall() {
