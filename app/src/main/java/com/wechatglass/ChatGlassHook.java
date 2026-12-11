@@ -108,6 +108,7 @@ final class ChatGlassHook {
     private int lastVisibleFooterHeight = -1;
     private int lastNavInset = -1;
     private int lastDecorHeight = -1;
+    private boolean scrollHeightDirty;
     private boolean supportActionBarOverlaySet;
 
     // Original host of the reparented ActionBar, so destroy() can put it back.
@@ -301,30 +302,17 @@ final class ChatGlassHook {
             return;
         }
         int status = Ui.statusBarHeight(decor);
-        float desired;
-        // offsetDescendantRectToMyCoords uses layout positions (parent padding,
-        // margins and reparenting included) but ignores translationY, which is
-        // exactly the value we need to solve for.
-        android.graphics.Rect rect = new android.graphics.Rect(
-                0, 0, actionBar.getWidth(), actionBar.getHeight());
-        boolean hasLayoutRect = false;
-        try {
-            if (decor instanceof ViewGroup) {
-                ((ViewGroup) decor).offsetDescendantRectToMyCoords(actionBar, rect);
-                hasLayoutRect = true;
-            }
-        } catch (Throwable ignored) {
+        if (!actionBar.isAttachedToWindow()) {
+            return;
         }
-        if (hasLayoutRect) {
-            desired = Math.max(0f, status - rect.top);
-        } else if (actionBar.getParent() instanceof View) {
-            View parent = (View) actionBar.getParent();
-            int[] loc = new int[2];
-            parent.getLocationOnScreen(loc);
-            desired = Math.max(0f, status - (loc[1] + actionBar.getTop()));
-        } else {
-            desired = status;
-        }
+        // Screen top includes the current translation; subtracting it gives the
+        // pure layout position, so this calculation is stable even if the
+        // window/AppCompat also moves the bar. (Computing from a rect that may
+        // or may not include translation created a per-frame feedback loop.)
+        int[] loc = new int[2];
+        actionBar.getLocationOnScreen(loc);
+        int layoutTop = loc[1] - Math.round(actionBar.getTranslationY());
+        float desired = Math.max(0f, status - layoutTop);
         if (Math.abs(actionBar.getTranslationY() - desired) > 0.5f) {
             actionBar.setTranslationY(desired);
         }
@@ -563,8 +551,12 @@ final class ChatGlassHook {
         View wrapper = Ui.findByClass(decor,
                 "com.tencent.mm.ui.widget.EdgeToEdgeWrapperLayout");
         if (wrapper != null) {
-            wrapper.setPadding(wrapper.getPaddingLeft(), 0,
-                    wrapper.getPaddingRight(), 0);
+            // setPadding() always requests a layout pass, even with identical
+            // values; doing that on the 600ms tick made the page jitter.
+            if (wrapper.getPaddingTop() != 0 || wrapper.getPaddingBottom() != 0) {
+                wrapper.setPadding(wrapper.getPaddingLeft(), 0,
+                        wrapper.getPaddingRight(), 0);
+            }
         }
         if (chatRoot != null && chatRoot.getLayoutParams() != null) {
             ViewGroup.LayoutParams lp = chatRoot.getLayoutParams();
@@ -942,6 +934,7 @@ final class ChatGlassHook {
     }
 
     private boolean pillLoopStarted;
+    private int lastEdgeWindowHeight = -1;
     private boolean bgLogged;
     private int wallHits;
     private boolean wallpaperTried;
@@ -1196,7 +1189,15 @@ final class ChatGlassHook {
         decor.postDelayed(new Runnable() {
             @Override public void run() {
                 assertWallScope();
-                applyEdgeToEdge();
+                // Only re-assert the window flags when the window size changed.
+                // Calling setDecorFitsSystemWindows()/requestApplyInsets() every
+                // 250ms restarted the insets/layout pass and made the whole chat
+                // page visibly jump.
+                int height = decor == null ? 0 : decor.getHeight();
+                if (height != lastEdgeWindowHeight) {
+                    lastEdgeWindowHeight = height;
+                    applyEdgeToEdge();
+                }
                 ensureLiquidPills();
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
@@ -1533,21 +1534,23 @@ final class ChatGlassHook {
         // bar and read as a duplicate top bar in screenshots.
         // ensureStatusScrim();
         syncTopBarOffset();
-        // WeChat's own bottom inset shrinks the chat container by the status
-        // bar height (107px on this device); stretch it back to full height.
+        // WeChat's own bottom inset shrinks the chat container by the nav-bar
+        // height. Stretch it back once per window size, not on every tick:
+        // re-applying an absolute height every 600ms made WeChat's own layout
+        // pass and ours fight each other, which read as the page jumping.
         int decorHeight = decor == null ? 0 : decor.getHeight();
-        boolean windowResized = decorHeight > 0 && decorHeight != lastDecorHeight;
-        if (windowResized) {
+        if (decorHeight > 0 && decorHeight != lastDecorHeight) {
             lastDecorHeight = decorHeight;
+            scrollHeightDirty = true;
         }
-        if (decorHeight > 0 && scrollLayout != null
-                && scrollLayout.getHeight() > 0
-                && (scrollLayout.getHeight() < decorHeight || windowResized)) {
+        if (scrollHeightDirty && decorHeight > 0 && scrollLayout != null
+                && scrollLayout.getHeight() > 0) {
             ViewGroup.LayoutParams scrollParams = scrollLayout.getLayoutParams();
             if (scrollParams != null && scrollParams.height != decorHeight) {
                 scrollParams.height = decorHeight;
                 scrollLayout.setLayoutParams(scrollParams);
             }
+            scrollHeightDirty = false;
         }
         enableSupportActionBarOverlay();
         forceContentBehindTop();
