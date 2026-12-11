@@ -2521,7 +2521,13 @@ final class ChatGlassHook {
                 || actionBar.getHeight() <= 0) {
             return;
         }
-
+        // The chips are laid out in the ActionBar's local coordinates, but the
+        // status-bar clamp below compares against screen coordinates. If a
+        // layout pass runs while WeChat has briefly zeroed our translation
+        // (AOSP), the bar reads as y=0 and the chips get an extra status-bar
+        // offset — the "glass one bar too low" bug. Re-sync first so the clamp
+        // always sees the bar's final screen position.
+        syncTopBarOffset();
         int abWidth = actionBar.getWidth();
         int abHeight = actionBar.getHeight();
         int chipHeight = Ui.dp(activity, 44f);
