@@ -39,6 +39,8 @@ public final class HookConfig {
     static final String KEY_BUBBLE_GLASS = "bubble_glass";
     /** Experimental: theme-coloured tint on glass bubbles (default off). */
     static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
+    /** Skip the 1dp rim on glass message bubbles (default off = keep rim). */
+    static final String KEY_BUBBLE_NO_RIM = "bubble_no_rim";
     /** Colour used by the glass-bubble tint; default WeChat green. */
     static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     /** Sticker/emoji rounded corners (off = plain square). */
@@ -105,6 +107,7 @@ public final class HookConfig {
                         reply.putExtra(KEY_RED_PACKET_ICON, redPacketIcon(ctx));
                         reply.putExtra(KEY_BUBBLE_GLASS, bubbleGlass(ctx));
                         reply.putExtra(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint(ctx));
+                        reply.putExtra(KEY_BUBBLE_NO_RIM, bubbleNoRim(ctx));
                         reply.putExtra(KEY_BUBBLE_GLASS_TINT_COLOR,
                                 bubbleGlassTintColor(ctx));
                         reply.putExtra(KEY_STICKER_ROUND, stickerRound(ctx));
@@ -137,6 +140,8 @@ public final class HookConfig {
                     boolean bubbleGlass = intent.getBooleanExtra(KEY_BUBBLE_GLASS, false);
                     boolean bubbleGlassTint = intent.getBooleanExtra(
                             KEY_BUBBLE_GLASS_TINT, true);
+                    boolean bubbleNoRim = intent.getBooleanExtra(
+                            KEY_BUBBLE_NO_RIM, false);
                     int bubbleGlassTintColor = intent.getIntExtra(
                             KEY_BUBBLE_GLASS_TINT_COLOR, DEFAULT_GLASS_TINT_COLOR);
                     boolean stickerRound = intent.getBooleanExtra(KEY_STICKER_ROUND, false);
@@ -165,6 +170,7 @@ public final class HookConfig {
                             .putBoolean(KEY_RED_PACKET_ICON, redPacketIcon)
                             .putBoolean(KEY_BUBBLE_GLASS, bubbleGlass)
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, bubbleGlassTint)
+                            .putBoolean(KEY_BUBBLE_NO_RIM, bubbleNoRim)
                             .putInt(KEY_BUBBLE_GLASS_TINT_COLOR, bubbleGlassTintColor)
                             .putBoolean(KEY_STICKER_ROUND, stickerRound)
                             .putBoolean(KEY_BUBBLE_STYLE, bubbleStyle)
@@ -278,6 +284,11 @@ public final class HookConfig {
     /** Theme-coloured tint on glass bubbles; on by default for readability. */
     static boolean bubbleGlassTint(Context context) {
         return boolWithModuleFallback(context, KEY_BUBBLE_GLASS_TINT, true);
+    }
+
+    /** Hide the 1dp rim around glass message bubbles; off keeps the rim. */
+    static boolean bubbleNoRim(Context context) {
+        return boolWithModuleFallback(context, KEY_BUBBLE_NO_RIM, false);
     }
 
     /** Tint colour for glass bubbles; default WeChat green. */

@@ -73,6 +73,7 @@ public class SettingsActivity extends Activity {
     private M3Switch redPacketIconSwitch;
     private M3Switch bubbleGlassSwitch;
     private M3Switch bubbleGlassTintSwitch;
+    private M3Switch bubbleNoRimSwitch;
     private M3Switch stickerRoundSwitch;
     private LinearLayout tintSwatchRow;
     private M3Switch bubbleStyleSwitch;
@@ -90,6 +91,7 @@ public class SettingsActivity extends Activity {
     private static final String KEY_RED_PACKET_ICON = "red_packet_icon";
     private static final String KEY_BUBBLE_GLASS = "bubble_glass";
     private static final String KEY_BUBBLE_GLASS_TINT = "bubble_glass_tint";
+    private static final String KEY_BUBBLE_NO_RIM = "bubble_no_rim";
     private static final String KEY_BUBBLE_GLASS_TINT_COLOR = "bubble_glass_tint_color";
     private static final String KEY_STICKER_ROUND = "sticker_round";
     private static final String KEY_BUBBLE_STYLE = "bubble_style";
@@ -544,6 +546,29 @@ public class SettingsActivity extends Activity {
         bubbleGlassTintRow.addView(bubbleGlassTintSwitch);
         root.addView(bubbleGlassTintRow, lp(-1, -2, 0, dp(8)));
 
+        LinearLayout bubbleNoRimRow = new LinearLayout(this);
+        bubbleNoRimRow.setOrientation(LinearLayout.HORIZONTAL);
+        bubbleNoRimRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bubbleNoRimLabel = new TextView(this);
+        bubbleNoRimLabel.setText("去掉消息气泡描边");
+        bubbleNoRimLabel.setTextSize(16f);
+        bubbleNoRimLabel.setTextColor(onBg);
+        bubbleNoRimRow.addView(bubbleNoRimLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bubbleNoRimSwitch = new M3Switch(this);
+        bubbleNoRimSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_BUBBLE_NO_RIM, false));
+        bubbleNoRimSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !bubbleNoRimSwitch.isChecked();
+            bubbleNoRimSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BUBBLE_NO_RIM, on).commit();
+            pushConfig();
+        });
+        bubbleNoRimRow.addView(bubbleNoRimSwitch);
+        root.addView(bubbleNoRimRow, lp(-1, -2, 0, dp(8)));
+
         tintSwatchRow = new LinearLayout(this);
         tintSwatchRow.setOrientation(LinearLayout.HORIZONTAL);
         tintSwatchRow.setPadding(dp(2), dp(2), dp(2), dp(2));
@@ -855,6 +880,14 @@ public class SettingsActivity extends Activity {
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
                 }
+                if (intent.hasExtra("bubble_no_rim")) {
+                    boolean on = intent.getBooleanExtra("bubble_no_rim", false);
+                    if (bubbleNoRimSwitch != null) {
+                        bubbleNoRimSwitch.setCheckedNoAnim(on);
+                    }
+                    getSharedPreferences(PREFS, 0).edit()
+                            .putBoolean(KEY_BUBBLE_NO_RIM, on).apply();
+                }
                 if (intent.hasExtra("bubble_style")) {
                     boolean on = intent.getBooleanExtra("bubble_style", false);
                     if (bubbleStyleSwitch != null) {
@@ -966,6 +999,8 @@ public class SettingsActivity extends Activity {
                     bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked());
             intent.putExtra("bubble_glass_tint",
                     bubbleGlassTintSwitch != null && bubbleGlassTintSwitch.isChecked());
+            intent.putExtra("bubble_no_rim",
+                    bubbleNoRimSwitch != null && bubbleNoRimSwitch.isChecked());
             intent.putExtra("bubble_glass_tint_color",
                     getSharedPreferences(PREFS, 0)
                             .getInt(KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160));
@@ -1397,6 +1432,7 @@ public class SettingsActivity extends Activity {
         applyGated(redPacketIconSwitch, true);
         applyGated(bubbleGlassSwitch, true);
         applyGated(bubbleGlassTintSwitch, true);
+        applyGated(bubbleNoRimSwitch, true);
         applyGated(balanceCardSwitch, m3);
     }
 

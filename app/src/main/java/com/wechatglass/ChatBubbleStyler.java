@@ -86,6 +86,8 @@ final class ChatBubbleStyler {
     private static volatile boolean redPacketIconOn;
     private static volatile boolean bubbleGlass;
     private static volatile boolean bubbleGlassTint;
+    /** Skip the glass bubble's 1dp rim; read on every glass draw. */
+    private static volatile boolean bubbleNoRim;
     private static volatile int bubbleGlassTintColor = 0xFF07C160;
     private static volatile boolean stickerRoundOn;
     private static volatile boolean bubbleStyleOn;
@@ -334,6 +336,11 @@ final class ChatBubbleStyler {
         return active;
     }
 
+    /** Called by {@link BubbleDrawable} while drawing a glass bubble. */
+    static boolean bubbleNoRim() {
+        return bubbleNoRim;
+    }
+
     static void attach(final android.app.Activity activity) {
         if (activity == null || SESSIONS.containsKey(activity)) {
             return;
@@ -355,6 +362,7 @@ final class ChatBubbleStyler {
                     redPacketIconOn = HookConfig.redPacketIcon(activity);
                     bubbleGlass = HookConfig.bubbleGlass(activity);
                     bubbleGlassTint = HookConfig.bubbleGlassTint(activity);
+                    bubbleNoRim = HookConfig.bubbleNoRim(activity);
                     bubbleGlassTintColor = HookConfig.bubbleGlassTintColor(activity);
                     stickerRoundOn = HookConfig.stickerRound(activity);
                     bubbleStyleOn = HookConfig.bubbleStyle(activity);

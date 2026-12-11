@@ -250,11 +250,13 @@ final class BubbleDrawable extends Drawable {
                 tint.setColor((tintColor & 0x00FFFFFF) | (TINT_ALPHA << 24));
                 canvas.drawPath(shape, tint);
             }
-            Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-            rim.setStyle(Paint.Style.STROKE);
-            rim.setStrokeWidth(1.2f * density);
-            rim.setColor(0xFF9E9E9E);
-            canvas.drawPath(shape, rim);
+            if (!ChatBubbleStyler.bubbleNoRim()) {
+                Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+                rim.setStyle(Paint.Style.STROKE);
+                rim.setStrokeWidth(1.2f * density);
+                rim.setColor(0xFF9E9E9E);
+                canvas.drawPath(shape, rim);
+            }
             canvas.restoreToCount(save);
             return true;
         } catch (Throwable t) {
