@@ -106,6 +106,7 @@ final class ChatGlassHook {
     /** Blur layer behind the floating top bar; hidden with the chips. */
     private View topGlassLayer;
     private int lastVisibleFooterHeight = -1;
+    private int lastNavInset = -1;
     private boolean supportActionBarOverlaySet;
 
     // Original host of the reparented ActionBar, so destroy() can put it back.
@@ -1535,8 +1536,11 @@ final class ChatGlassHook {
         }
 
         int footerHeight = footer == null ? 0 : footer.getHeight();
-        if (!panelOpen && footerHeight > 0 && footerHeight != lastFooterHeight) {
+        int navInset = navigationBarInset();
+        if (!panelOpen && footerHeight > 0
+                && (footerHeight != lastFooterHeight || navInset != lastNavInset)) {
             lastFooterHeight = footerHeight;
+            lastNavInset = navInset;
             ViewGroup.LayoutParams params = footer.getLayoutParams();
             if (params instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) params;
@@ -1554,7 +1558,11 @@ final class ChatGlassHook {
                     visibleHeight = footerHeight;
                 }
                 lastVisibleFooterHeight = visibleHeight;
-                lp.topMargin = -visibleHeight;
+                // The chat now draws under the gesture bar, so the footer's
+                // anchor moved down by the whole navigation inset. Lift it by
+                // that inset to keep the input capsule above the gesture pill
+                // (the 10dp side margins stay untouched).
+                lp.topMargin = -(visibleHeight + navInset);
                 lp.bottomMargin = footerOriginalBottomMargin;
                 lp.leftMargin = Ui.dp(activity, 10f);
                 lp.rightMargin = Ui.dp(activity, 10f);
@@ -2442,13 +2450,33 @@ final class ChatGlassHook {
         }
     }
 
+    /**
+     * Height of the navigation bar / gesture area. With the window now truly
+     * edge-to-edge this is the strip the footer has to be lifted by, and the
+     * area the chat wallpaper is allowed to paint behind.
+     */
+    private int navigationBarInset() {
+        if (decor == null) {
+            return 0;
+        }
+        android.view.WindowInsets insets = decor.getRootWindowInsets();
+        if (insets == null) {
+            return 0;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            return insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        }
+        return insets.getSystemWindowInsetBottom();
+    }
+
     private void applyListPadding(int footerHeight) {
         if (list == null || !listBaseSaved) {
             return;
         }
         int actionBarHeight = actionBar == null ? 0 : actionBar.getHeight();
         int topPad = actionBarHeight + Ui.dp(activity, 6f);
-        int bottomPad = Math.max(0, footerHeight) + Ui.dp(activity, 14f);
+        int bottomPad = Math.max(0, footerHeight) + navigationBarInset()
+                + Ui.dp(activity, 14f);
         int expectedTop = listBaseTop + topPad;
         int expectedBottom = listBaseBottom + bottomPad;
         if (list.getPaddingTop() == expectedTop
