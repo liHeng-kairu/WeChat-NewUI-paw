@@ -212,7 +212,13 @@ final class BubbleDrawable extends Drawable {
     private boolean drawGlassShape(Canvas canvas, Path shape, RectF area) {
         if (!glass || anchor == null || area.isEmpty()) {
             return false;
-        }        android.graphics.Bitmap wallpaper = glassWallpaper();
+        }
+        // RenderNode capture + RenderEffect blur start at API 31; below that
+        // the bubble stays an opaque fill instead of throwing every frame.
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            return false;
+        }
+        android.graphics.Bitmap wallpaper = glassWallpaper();
         if (wallpaper == null) {
             if (!glassFallbackLogged) {
                 glassFallbackLogged = true;

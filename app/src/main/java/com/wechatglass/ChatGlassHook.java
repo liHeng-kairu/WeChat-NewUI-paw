@@ -107,6 +107,7 @@ final class ChatGlassHook {
     private View topGlassLayer;
     private int lastVisibleFooterHeight = -1;
     private int lastNavInset = -1;
+    private int lastDecorHeight = -1;
     private boolean supportActionBarOverlaySet;
 
     // Original host of the reparented ActionBar, so destroy() can put it back.
@@ -525,6 +526,21 @@ final class ChatGlassHook {
                 chatRoot.requestLayout();
             }
         }
+    }
+
+    /**
+     * Compatibility guard: the footer may only be lifted by the navigation
+     * inset when the chat root really reaches the bottom of the window. On a
+     * WeChat/ROM combination where the page still lays out above the nav bar,
+     * lifting it would open a nav-height gap instead of removing an overlap.
+     */
+    private boolean chatRootReachesBottom() {
+        if (decor == null || chatRoot == null || chatRoot.getHeight() <= 0) {
+            return false;
+        }
+        int[] loc = new int[2];
+        chatRoot.getLocationOnScreen(loc);
+        return loc[1] + chatRoot.getHeight() >= decor.getHeight();
     }
 
     private void applyStatusBar() {
@@ -1476,9 +1492,13 @@ final class ChatGlassHook {
         // WeChat's own bottom inset shrinks the chat container by the status
         // bar height (107px on this device); stretch it back to full height.
         int decorHeight = decor == null ? 0 : decor.getHeight();
+        boolean windowResized = decorHeight > 0 && decorHeight != lastDecorHeight;
+        if (windowResized) {
+            lastDecorHeight = decorHeight;
+        }
         if (decorHeight > 0 && scrollLayout != null
                 && scrollLayout.getHeight() > 0
-                && scrollLayout.getHeight() < decorHeight) {
+                && (scrollLayout.getHeight() < decorHeight || windowResized)) {
             ViewGroup.LayoutParams scrollParams = scrollLayout.getLayoutParams();
             if (scrollParams != null && scrollParams.height != decorHeight) {
                 scrollParams.height = decorHeight;
@@ -1536,7 +1556,7 @@ final class ChatGlassHook {
         }
 
         int footerHeight = footer == null ? 0 : footer.getHeight();
-        int navInset = navigationBarInset();
+        int navInset = chatRootReachesBottom() ? navigationBarInset() : 0;
         if (!panelOpen && footerHeight > 0
                 && (footerHeight != lastFooterHeight || navInset != lastNavInset)) {
             lastFooterHeight = footerHeight;
@@ -2433,7 +2453,8 @@ final class ChatGlassHook {
         }
         int actionBarHeight = actionBar == null ? 0 : actionBar.getHeight();
         int topPad = actionBarHeight + Ui.dp(activity, 6f);
-        int bottomPad = Math.max(0, footerHeight) + navigationBarInset()
+        int navInset = chatRootReachesBottom() ? navigationBarInset() : 0;
+        int bottomPad = Math.max(0, footerHeight) + navInset
                 + Ui.dp(activity, 14f);
         int expectedTop = listBaseTop + topPad;
         int expectedBottom = listBaseBottom + bottomPad;
