@@ -1,43 +1,44 @@
-# 微信NewUI v1.3.4
+# 微信NewUI v1.3.7
 
-- versionCode：`12`
-- versionName：`1.3.4.release`（开发版为 `1.3.5.dev`）
-- Release tag：`12-1.3.4.release`
-- APK：`wechat-glass-1.3.4.apk`
-- 源码：`wechat-glass-1.3.4-source.zip`
+- versionCode：`15`
+- versionName：`1.3.7.release`
+- Release tag：`15-1.3.7.release`
+- APK：`wechat-glass-1.3.7.apk`
+- 源码：`wechat-glass-1.3.7-source.zip`
 - 作用域：仅 `com.tencent.mm`（微信）
 
-## 1.3.4 变更
-
-- **模块更名**：`微信悬浮玻璃栏 / WeChat NewUI` → **微信NewUI**（应用标签与模块描述同步）。
-- **README 重写**：删掉「必须手动锁定壁纸」的旧说明（聊天页玻璃现在自动跟随微信聊天背景），
-  改为 M3E 三页 + 液态玻璃的功能总览。
-- 版本号体系：Gradle 与 `ModuleVersion.java` 双处校验，构建成功后自动备份到 git。
-
-## 1.3.3 内容（累计）
-
-### 新增
-
-- 聊天页玻璃自动跟随微信壁纸：读取微信渲染的 `ChattingImageBGView` 位图，
-  纯色背景取聊天容器颜色；零请求、零文件读取。
-- GUI：壁纸按钮改为「已停用」；顶部显示版本号；余额卡片开关受 Material Design 门控。
+## 1.3.7 变更
 
 ### 修复
 
-- 余额不刷新：钱包页文案跟随 App 语言（英文 `Balance ¥0.40`），
-  改为「带货币符号的金额即足够」，并把金额正则收紧到「必须带 ¥」或「两位小数」，
-  未读角标不会再被写进缓存。
-- 通讯录/发现概率性冒出原生 ActionBar：每帧重新解析 `ActionBarContainer` 并强制隐藏。
-- 发现页条目不全：条目数量变化即重建。
-- 消息时间标签移到气泡下方，不再遮挡群成员昵称。
-- 群聊昵称被套气泡：气泡容器若包含昵称，改为只包内容视图。
-- 移除"取相册最新图片当壁纸"的错误兜底。
+- **聊天页手势条背景不透明**：删除 decor 底部那块不透明的 `navFiller`，聊天根
+  `ChattingUILayout` / `ChattingContent` / 壁纸真正铺满到 2400px；输入栏按导航栏
+  inset 上抬，不再和 gesture pill 重叠。壁纸聊天页现在能直接透出手势条背景。
+- **聊天页整体反复横跳**：去掉每 250ms 重复 `setDecorFitsSystemWindows(false)` +
+  `requestApplyInsets()` 的校准，改为仅在窗口尺寸变化时重设；`setPadding` 只在值
+  真的变化时调用；scroll 高度只在窗口尺寸变化后修正一次，避免和微信自己的布局
+  每 600ms 互相打架。
+- **AOSP / Android 16+ 顶栏压进状态栏**：`installTopBarPreDraw()` 不再无条件把
+  ActionBar 的 `translationY` 清零；改为按“状态栏高度 − bar 实际布局顶部”计算目标
+  偏移，MIUI（bar 本身已让出状态栏）和 AOSP（bar 在 0，需要整体下移）都正确。
+- **顶栏玻璃比图标低一个 bar 高度**：`updateTopGeometry()` 先同步顶栏偏移再计算
+  chip 的 `minTopForStatus`，AOSP 上不再给 chip 多加一份状态栏高度。
+- **低版本 API 崩溃兜底**：`EdgeForce` / `GlobalEdgeToEdge` 的
+  `setDecorFitsSystemWindows()` 增加 API 30 判断；`BubbleDrawable` 的玻璃气泡在
+  API 31 以下直接退回不透明气泡，不再每帧抛异常。
 
-### 清理
+### 新增
 
-- 移除开发期探测 hook（`WallpaperProbe`），release 包不含探测代码。
+- **GUI「去掉消息气泡描边」开关**：关闭玻璃气泡路径里那条 1.2dp `#9E9E9E`
+  描边；通过现有 CONFIG 广播实时下发，无需重启微信。
 
-## 已知问题
+### 兼容性说明
 
-- 从「服务」等原生页面返回后，首页可能掉回微信原生列表。
-- 群聊仍有少量成员昵称被套气泡。
+- Android 16/17 上系统强制 edge-to-edge、且状态栏 inset 的回报方式和旧版不同，
+  顶栏偏移现在由运行时布局位置推导，不再写死状态栏高度。
+- 三键导航 / 手势导航都按实际 `navigationBars` inset 处理；API 29 以下三键导航
+  的系统栏本身不透明属于平台限制。
+
+## 1.3.6 及更早
+
+见 git 历史与各版本 Release note。
