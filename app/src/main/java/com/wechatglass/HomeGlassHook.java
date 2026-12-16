@@ -775,18 +775,6 @@ final class HomeGlassHook {
                 searchView = rightIcons.get(rightIcons.size() - 2);
             }
         }
-        topRegionDump(decor, 0);
-        dumpSubtree(toolbar, 0);
-        dumpSubtree(actionBar, 0);
-        Log.i("WeChatGlass", "RBTN search=" + describeView(searchView)
-                + " plus=" + describeView(plusView));
-        decor.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                topRegionDumped = false;
-                topRegionDump(decor, 0);
-            }
-        }, 1200L);
         frostedContent = Ui.findByClass(decor, "com.tencent.mm.ui.FrostedContentView");
         Log.i("WeChatGlassFrost", "find frost=" + (frostedContent == null ? "null"
                 : frostedContent.getClass().getName()));
@@ -1433,14 +1421,6 @@ final class HomeGlassHook {
         return best;
     }
 
-    private static String describeView(View v) {
-        if (v == null) {
-            return "null";
-        }
-        return v.getClass().getSimpleName() + "@" + Integer.toHexString(v.getId())
-                + " desc=" + v.getContentDescription();
-    }
-
     private boolean searchIconSet;
     private boolean plusIconSet;
 
@@ -1459,7 +1439,6 @@ final class HomeGlassHook {
                 searchChip.setIcon(d, Ui.dp(activity, 22f));
                 clickThrough(searchChip, searchView);
                 searchIconSet = true;
-                Log.i("WeChatGlass", "RBTN search icon attached");
             }
         }
         if (!plusIconSet && plusChip != null && plusView != null) {
@@ -1468,66 +1447,7 @@ final class HomeGlassHook {
                 plusChip.setIcon(d, Ui.dp(activity, 22f));
                 clickThrough(plusChip, plusView);
                 plusIconSet = true;
-                Log.i("WeChatGlass", "RBTN plus icon attached");
             }
-        }
-    }
-
-    private boolean topRegionDumped;
-
-    private void dumpSubtree(View view, int depth) {
-        if (view == null || depth > 12) {
-            return;
-        }
-        String idName = "";
-        try {
-            if (view.getId() != View.NO_ID) {
-                idName = view.getResources().getResourceEntryName(view.getId());
-            }
-        } catch (Throwable ignored) {
-        }
-        Log.i("WeChatGlass", "SUB d=" + depth + " " + view.getClass().getName()
-                + " id=" + idName + " " + view.getWidth() + "x" + view.getHeight()
-                + " click=" + view.isClickable() + " vis=" + view.getVisibility()
-                + " desc=" + view.getContentDescription());
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                dumpSubtree(group.getChildAt(i), depth + 1);
-            }
-        }
-    }
-
-    /** Temporary diagnostic: every view in the top bar region. */
-    private void topRegionDump(View view, int depth) {
-        if (view == null || depth > 20 || topRegionDumped) {
-            return;
-        }
-        int[] loc = new int[2];
-        view.getLocationOnScreen(loc);
-        if (loc[1] < 320 && view.getWidth() > 0 && view.getHeight() > 0) {
-            String idName = "";
-            try {
-                if (view.getId() != View.NO_ID) {
-                    idName = view.getResources().getResourceEntryName(view.getId());
-                }
-            } catch (Throwable ignored) {
-            }
-            CharSequence desc = view.getContentDescription();
-            Log.i("WeChatGlass", "TBD d=" + depth + " " + view.getClass().getSimpleName()
-                    + " id=" + idName + " @" + loc[0] + "," + loc[1]
-                    + " " + view.getWidth() + "x" + view.getHeight()
-                    + " click=" + view.isClickable() + " vis=" + view.getVisibility()
-                    + " desc=" + desc);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                topRegionDump(group.getChildAt(i), depth + 1);
-            }
-        }
-        if (depth == 0) {
-            topRegionDumped = true;
         }
     }
 

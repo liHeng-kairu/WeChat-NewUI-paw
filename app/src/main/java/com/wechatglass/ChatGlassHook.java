@@ -2595,25 +2595,6 @@ final class ChatGlassHook {
         list.setPadding(listBaseLeft, expectedTop, listBaseRight, expectedBottom);
     }
 
-    private boolean menuDebugLogged;
-
-    private void dumpTopChildren(View view, int depth) {
-        if (view == null || depth > 6) {
-            return;
-        }
-        android.util.Log.i("WeChatGlass", "CTB d=" + depth + " "
-                + view.getClass().getSimpleName() + " id=0x"
-                + Integer.toHexString(view.getId())
-                + " " + view.getWidth() + "x" + view.getHeight()
-                + " click=" + view.isClickable());
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                dumpTopChildren(group.getChildAt(i), depth + 1);
-            }
-        }
-    }
-
     private void updateTopGeometry() {
         if (!attached || actionBar == null || actionBar.getWidth() <= 0
                 || actionBar.getHeight() <= 0) {
@@ -2686,15 +2667,6 @@ final class ChatGlassHook {
             // centre it over the native icon.
             menuW = chipHeight;
             menuX = rawX + Math.max(0, (menuView.getWidth() - menuW) / 2);
-            if (!menuDebugLogged) {
-                menuDebugLogged = true;
-                android.util.Log.i("WeChatGlass", "CTB menu cls="
-                        + menuView.getClass().getName() + " id=0x"
-                        + Integer.toHexString(menuView.getId())
-                        + " w=" + menuView.getWidth() + " h=" + menuView.getHeight()
-                        + " rawX=" + rawX + " chipW=" + menuW);
-                dumpTopChildren(menuView, 0);
-            }
         } else {
             menuW = chipHeight;
             menuX = abWidth - menuW - Ui.dp(activity, 8f);
