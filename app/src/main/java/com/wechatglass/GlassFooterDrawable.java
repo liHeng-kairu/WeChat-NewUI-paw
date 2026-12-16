@@ -15,7 +15,7 @@ import android.view.ViewGroup;
 final class GlassFooterDrawable extends Drawable {
     private final View footer;
     private final View anchor;
-    private final ViewGroup backdrop;
+    private ViewGroup backdrop;
     private RenderNode node;
     private RenderEffect effect;
     private int lastBlur = -1;
@@ -31,6 +31,19 @@ final class GlassFooterDrawable extends Drawable {
         this.footer = footer;
         this.anchor = anchor;
         this.backdrop = backdrop;
+    }
+
+    /**
+     * The capture source. Must be the chat content container (wallpaper + list),
+     * not the message list alone: the list has no wallpaper, so the input glass
+     * would never show it.
+     */
+    void setBackdrop(ViewGroup backdrop) {
+        if (this.backdrop == backdrop) {
+            return;
+        }
+        this.backdrop = backdrop;
+        invalidateSelf();
     }
 
     /**

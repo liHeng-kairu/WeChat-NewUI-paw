@@ -441,9 +441,9 @@ final class ChatGlassHook {
         renderer = new GlassRenderer(decor);
         renderer.setHiddenViews(actionBar, footer);
         renderer.setGlassEnabled(HookConfig.glassEnabled(activity));
-        // The footer lives inside ChattingScrollLayout, so using that as the
-        // backdrop would record the footer's own glass and recurse. Use the
-        // content list instead, which never contains our surfaces.
+        // ChattingContent holds the wallpaper ImageView and the message list,
+        // and does not contain the footer (a sibling inside ChattingScrollLayout),
+        // so sampling it gives glass the live wallpaper without recursing.
         View chatContent = Ui.findByClassContains(scrollLayout, "ChattingContent");
         if (chatContent instanceof ViewGroup) {
             chatContentGroup = (ViewGroup) chatContent;
@@ -940,6 +940,7 @@ final class ChatGlassHook {
     private boolean wallpaperTried;
     private boolean footerProbeLogged;
     private View footerLiquid;
+    private ViewGroup footerLiquidBackdrop;
 
     private String readConfig(String key) {
         try {
@@ -961,7 +962,10 @@ final class ChatGlassHook {
             if (applyChatBackground()) {
                 return;
             }
-            android.util.Log.i("WeChatGlass", "CB wallpaper none");
+            if (!wallpaperNoneLogged) {
+                wallpaperNoneLogged = true;
+                android.util.Log.i("WeChatGlass", "CB wallpaper none");
+            }
         } catch (Throwable t) {
             android.util.Log.e("WeChatGlass", "CB wallpaper fail", t);
         }
@@ -981,6 +985,12 @@ final class ChatGlassHook {
         }
         android.graphics.Bitmap bitmap = backgroundBitmap(content, 0, content);
         if (bitmap != null && !bitmap.isRecycled()) {
+            android.graphics.Bitmap previous = wallpaperSourceRef == null
+                    ? null : wallpaperSourceRef.get();
+            if (previous == bitmap
+                    && com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap() != null) {
+                return true;
+            }
             // Keep a private copy: WeChat recycles its wallpaper bitmap when the
             // chat page is recreated, which used to crash the glass draw.
             android.graphics.Bitmap owned = null;
@@ -992,17 +1002,28 @@ final class ChatGlassHook {
                 owned = bitmap;
             }
             com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(owned);
+            wallpaperSourceRef = new java.lang.ref.WeakReference<>(bitmap);
+            wallpaperHadColor = false;
+            wallpaperNoneLogged = false;
             android.util.Log.i("WeChatGlass", "CB wallpaper auto image "
                     + owned.getWidth() + "x" + owned.getHeight());
             return true;
         }
+        wallpaperSourceRef = null;
         android.graphics.drawable.Drawable bg = content.getBackground();
         if (bg instanceof android.graphics.drawable.ColorDrawable) {
             int color = ((android.graphics.drawable.ColorDrawable) bg).getColor();
+            if (wallpaperHadColor && wallpaperColor == color
+                    && com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap() != null) {
+                return true;
+            }
             android.graphics.Bitmap solid = android.graphics.Bitmap.createBitmap(
                     2, 2, android.graphics.Bitmap.Config.ARGB_8888);
             solid.eraseColor(color);
             com.wechatglass.liquid.LiquidPanelFactory.setWallpaper(solid);
+            wallpaperHadColor = true;
+            wallpaperColor = color;
+            wallpaperNoneLogged = false;
             android.util.Log.i("WeChatGlass", "CB wallpaper auto color #"
                     + Integer.toHexString(color));
             return true;
@@ -1124,6 +1145,11 @@ final class ChatGlassHook {
     private long lastWallMod = -1;
     private boolean wallProbeLogged;
     private boolean scopeLogged;
+    private java.lang.ref.WeakReference<android.graphics.Bitmap> wallpaperSourceRef;
+    private boolean wallpaperHadColor;
+    private int wallpaperColor;
+    private boolean wallpaperNoneLogged;
+    private long lastWallpaperSync;
 
     private void ensureWallpaperLayer() { }
 
@@ -1150,20 +1176,30 @@ final class ChatGlassHook {
             vp = g.getParent();
         }
         if (frame == null) return;
-        if (footerLiquid != null && footerLiquid.getParent() == frame) return;
+        // The capture source must contain the chat wallpaper. The message
+        // RecyclerView is only a sibling of the wallpaper view, so sampling it
+        // made the input glass lag behind wallpaper changes. ChattingContent
+        // holds wallpaper + list and does not contain the footer (no recursion).
+        ViewGroup footerBackdrop = chatContentGroup;
+        if (footerBackdrop == null) return;
+        if (footerLiquid != null && footerLiquid.getParent() == frame
+                && footerLiquidBackdrop == footerBackdrop) return;
+        if (footerLiquid != null && footerLiquid.getParent() instanceof ViewGroup) {
+            ((ViewGroup) footerLiquid.getParent()).removeView(footerLiquid);
+            footerLiquid = null;
+        }
         int[] bl = new int[2];
         int[] fl = new int[2];
         bar.getLocationOnScreen(bl);
         frame.getLocationOnScreen(fl);
-        View bgv = Ui.findByClassContains(decor, "ScrollControlRecyclerView");
-        if (!(bgv instanceof ViewGroup)) return;
         View lp = com.wechatglass.liquid.LiquidPanelFactory.create(activity,
-                (ViewGroup) bgv,
+                footerBackdrop,
                 activity.getResources().getDisplayMetrics().density,
                 Ui.isNight(activity));
         if (lp == null) return;
         lp.setTag(bar);
         footerLiquid = lp;
+        footerLiquidBackdrop = footerBackdrop;
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
                 bar.getWidth(), bar.getHeight());
         flp.leftMargin = bl[0] - fl[0];
@@ -1258,12 +1294,19 @@ final class ChatGlassHook {
         if (!(bgView instanceof ViewGroup)) return;
         View bgParent = (bgView.getParent() instanceof ViewGroup)
                 ? (View) bgView.getParent() : bgView;
-        // Keep retrying until the chat background is known: on a cold open the
-        // content group may not be attached yet, and latching once left the
-        // wallpaper null for the whole session (glass bubbles fell back to flat).
-        if (com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap() == null) {
-            wallpaperTried = true;
-            scanWall(decor, 0);
+        // Keep following the live chat background. The old code only loaded the
+        // bitmap while it was null, so a wallpaper that loaded late, or a
+        // background changed while the chat stayed open, left the input glass
+        // (and glass bubbles/panels) showing the old wallpaper. The identity /
+        // colour check inside applyChatBackground makes this cheap: no copy
+        // unless the actual bitmap or solid colour changed.
+        long wallpaperNow = android.os.SystemClock.uptimeMillis();
+        if (wallpaperNow - lastWallpaperSync >= 500L) {
+            lastWallpaperSync = wallpaperNow;
+            if (com.wechatglass.liquid.LiquidPanelFactory.wallpaperBitmap() == null) {
+                wallpaperTried = true;
+                scanWall(decor, 0);
+            }
             loadWallpaper();
         }
         if (!bgLogged && bgView instanceof View) {
@@ -1345,11 +1388,18 @@ final class ChatGlassHook {
         android.util.Log.i("WeChatGlass", diag.toString());
         // Only build the drawable once: re-creating it every pass threw away
         // its corner state and allocated on every frame.
+        // Capture ChattingContent (wallpaper + message list), not the list
+        // alone: the wallpaper is a sibling of the list, so sampling the list
+        // left the input glass without (or with a stale) wallpaper.
+        ViewGroup backdrop = chatContentGroup != null
+                ? chatContentGroup : (ViewGroup) rv;
         if (!(bar.getBackground() instanceof GlassFooterDrawable)) {
-            bar.setBackground(new GlassFooterDrawable(bar, bar, (ViewGroup) rv));
+            bar.setBackground(new GlassFooterDrawable(bar, bar, backdrop));
             android.util.Log.i("WeChatGlass", "CL footer apply on "
                     + bar.getClass().getSimpleName() + " h=" + bar.getHeight());
             makeTranslucent(bar, 204);
+        } else {
+            ((GlassFooterDrawable) bar.getBackground()).setBackdrop(backdrop);
         }
         inputRow = bar;
         footerGlassSet = true;
