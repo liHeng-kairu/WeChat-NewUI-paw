@@ -26,10 +26,19 @@ final class WeChatBlurBar {
             bvCls.getMethod("c", ViewGroup.class).invoke(bv, decor);
 
             Object ctl = bvCls.getMethod("getBlurController").invoke(bv);
-            Class<?> f = Class.forName("ll5.f", false, cl);
-            Object algo = Class.forName("ll5.k", false, cl)
+            // The blur controller package changed between WeChat releases
+            // (8.0.79: ll5.*, 8.0.81: bp5.*); resolve whichever is present.
+            String pkg = "bp5";
+            Class<?> f;
+            try {
+                f = Class.forName(pkg + ".f", false, cl);
+            } catch (Throwable missing) {
+                pkg = "ll5";
+                f = Class.forName(pkg + ".f", false, cl);
+            }
+            Object algo = Class.forName(pkg + ".k", false, cl)
                     .getConstructor(Context.class).newInstance(context);
-            f.getMethod("b", Class.forName("ll5.e", false, cl)).invoke(ctl, algo);
+            f.getMethod("b", Class.forName(pkg + ".e", false, cl)).invoke(ctl, algo);
             f.getMethod("j", Drawable.class).invoke(ctl, decor.getBackground());
             f.getMethod("h", float.class).invoke(ctl, 15f);
             f.getMethod("k", boolean.class).invoke(ctl, true);

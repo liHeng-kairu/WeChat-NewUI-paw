@@ -570,7 +570,7 @@ final class ChatBubbleStyler {
             bubble = target;
         }
         if (bubble == null) {
-            bubble = item.findViewById(ID_BKJ);
+            bubble = item.findViewById(Ui.wechatId(context, "bkj", ID_BKJ));
         }
         String simpleFailure = bubble == null ? "bubble-missing"
                 : bubble == item ? "bubble-is-row"

@@ -233,6 +233,8 @@ final class HomeGlassHook {
     private HomeCategoryPage categoryPage;
     private M3PageHost pages;
     private android.widget.ListView homeListView;
+    /** 8.0.81+ home list can be a RecyclerView instead of ConversationListView. */
+    private ViewGroup homeListAnchor;
     private View taskBarContainer;
     private boolean miniProgramShown;
     private int miniHits;
@@ -735,7 +737,7 @@ final class HomeGlassHook {
         rightView = findRightView();
         Ui.transparent(leftView);
 
-        View rightGroup = toolbar.findViewById(0x7f0a183e);
+        View rightGroup = toolbar.findViewById(Ui.wechatId(activity, "cor", 0x7f0a183e));
         if (rightGroup instanceof ViewGroup) {
             ViewGroup rg = (ViewGroup) rightGroup;
             if (rg.getChildCount() > 0) {
@@ -743,6 +745,30 @@ final class HomeGlassHook {
             }
             if (rg.getChildCount() > 1) {
                 plusView = rg.getChildAt(1);
+            }
+        }
+        // Resource ids (and even obfuscated names) are reshuffled between
+        // WeChat releases. If the id-based lookup missed, derive the two right
+        // buttons from the toolbar's own children: for the home top bar they
+        // are the rightmost two image buttons (search, then plus).
+        if (searchView == null || plusView == null) {
+            java.util.List<View> rightIcons = new java.util.ArrayList<>();
+            collectRightToolbarIcons(toolbar, rightIcons);
+            java.util.Collections.sort(rightIcons, new java.util.Comparator<View>() {
+                @Override
+                public int compare(View a, View b) {
+                    int[] la = new int[2];
+                    int[] lb = new int[2];
+                    a.getLocationOnScreen(la);
+                    b.getLocationOnScreen(lb);
+                    return Integer.compare(la[0], lb[0]);
+                }
+            });
+            if (rightIcons.size() >= 1) {
+                plusView = rightIcons.get(rightIcons.size() - 1);
+            }
+            if (rightIcons.size() >= 2) {
+                searchView = rightIcons.get(rightIcons.size() - 2);
             }
         }
         frostedContent = Ui.findByClass(decor, "com.tencent.mm.ui.FrostedContentView");
@@ -1391,6 +1417,36 @@ final class HomeGlassHook {
         return best;
     }
 
+    /**
+     * Right-hand toolbar image buttons, sorted left to right. WeChat shuffles
+     * resource ids/names between releases, so the top-bar search/plus buttons
+     * are located by their position and type instead of a hard-coded id.
+     */
+    private void collectRightToolbarIcons(View view, java.util.List<View> out) {
+        if (view == null || view.getWidth() <= 0 || view.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        String name = view.getClass().getName();
+        boolean image = name.contains("WeImageView") || name.contains("ImageView");
+        if (image) {
+            int[] loc = new int[2];
+            int[] tl = new int[2];
+            view.getLocationOnScreen(loc);
+            if (toolbar != null) {
+                toolbar.getLocationOnScreen(tl);
+                if (loc[0] + view.getWidth() / 2 > tl[0] + toolbar.getWidth() / 2) {
+                    out.add(view);
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectRightToolbarIcons(group.getChildAt(i), out);
+            }
+        }
+    }
+
     private View findRightView() {
         View menu = Ui.findByClass(toolbar, "androidx.appcompat.widget.ActionMenuView");
         if (menu != null && menu.getWidth() > 0) {
@@ -1748,6 +1804,10 @@ final class HomeGlassHook {
             homeListView.setVisibility(View.VISIBLE);
             homeListView.setAlpha(full && !nativeList ? 0f : 1f);
         }
+        if (homeListAnchor != null) {
+            homeListAnchor.setVisibility(View.VISIBLE);
+            homeListAnchor.setAlpha(full && !nativeList ? 0f : 1f);
+        }
         setChipVisible(leftChip, false);
         setChipVisible(searchChip, full);
         setChipVisible(plusChip, full);
@@ -1889,13 +1949,15 @@ final class HomeGlassHook {
     }
 
     private void resolveHomeList() {
-        if (homeListView != null || decor == null) {
+        if (homeListView != null || homeListAnchor != null || decor == null) {
             return;
         }
         View found = findVisibleList(decor);
         if (found instanceof android.widget.ListView) {
             homeListView = (android.widget.ListView) found;
             HomeConversationFilter.attach(homeListView);
+        } else if (found instanceof ViewGroup) {
+            homeListAnchor = (ViewGroup) found;
         }
     }
 
@@ -1928,7 +1990,9 @@ final class HomeGlassHook {
             return;
         }
         String name = view.getClass().getName();
-        if (name.contains("ConversationListView") || name.contains("WxRecyclerView")) {
+        if (name.contains("ConversationListView")
+                || name.contains("ConversationRecyclerView")
+                || name.contains("WxRecyclerView")) {
             out.add(view);
         }
         if (view instanceof ViewGroup) {
@@ -2002,10 +2066,12 @@ final class HomeGlassHook {
         if (nativeList instanceof android.widget.ListView) {
             homeListView = (android.widget.ListView) nativeList;
             HomeConversationFilter.attach(homeListView);
+        } else if (nativeList instanceof ViewGroup) {
+            homeListAnchor = (ViewGroup) nativeList;
         }
         resolveHomeList();
         if (nativeList == null) {
-            nativeList = homeListView;
+            nativeList = homeListView != null ? homeListView : homeListAnchor;
         }
         boolean nativeMode = HookConfig.nativeList(activity);
         // Sample the container that actually paints the list (the list's
@@ -2071,11 +2137,12 @@ final class HomeGlassHook {
      * adapter, scroll state and pull-down panel stay intact.
      */
     private void installCategoryPage() {
-        if (homeListView == null || !(homeListView.getParent() instanceof ViewGroup)) {
+        View anchor = homeListView != null ? homeListView : homeListAnchor;
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) {
             return;
         }
-        ViewGroup parent = (ViewGroup) homeListView.getParent();
-        int index = parent.indexOfChild(homeListView);
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        int index = parent.indexOfChild(anchor);
         int status = Math.max(Ui.statusBarHeight(decor), Ui.statusBarHeight(activity));
         // Blank strip at the top of the custom list, sized for the floating
         // top bar (status bar + 40dp bar + 8dp breathing room).
@@ -2109,7 +2176,10 @@ final class HomeGlassHook {
         parent.addView(categoryPage, index + 1,
                 new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT));
-        homeListView.setVisibility(View.INVISIBLE);
+        if (homeListView != null) {
+            homeListView.setVisibility(View.INVISIBLE);
+        }
+        anchor.setVisibility(View.INVISIBLE);
         android.util.Log.i("WeChatGlass", "HL category page installed top=" + top
                 + " status=" + status + " bottom=" + bottom);
     }

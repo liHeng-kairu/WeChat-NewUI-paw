@@ -362,6 +362,10 @@ final class ChatGlassHook {
         }
     }
 
+    private int wid(String name, int fallback) {
+        return Ui.wechatId(activity, name, fallback);
+    }
+
     private boolean tryInstall() {
         if (attached) {
             return true;
@@ -372,7 +376,7 @@ final class ChatGlassHook {
         }
         applyEdgeToEdge();
 
-        View f = decor.findViewById(ID_FOOTER);
+        View f = decor.findViewById(wid("k52", ID_FOOTER));
         if (f == null || !f.getClass().getName().contains("ChatFooter")) {
             f = Ui.findByClassContains(decor, "ChatFooter");
         }
@@ -409,7 +413,7 @@ final class ChatGlassHook {
         // ActionBar lives inside ActionBarOverlayLayout and must stay where it
         // is, otherwise ActionBarOverlayLayout.onMeasure() throws
         // ClassCastException (FrameLayout.LayoutParams -> its own params).
-        View ab = chatRoot.findViewById(ID_ACTION_BAR_CONTAINER);
+        View ab = chatRoot.findViewById(wid("ei", ID_ACTION_BAR_CONTAINER));
         if (ab == null || !ab.getClass().getName().contains("ActionBarContainer")) {
             ab = Ui.findByClassContains(chatRoot, "ActionBarContainer");
         }
@@ -417,7 +421,7 @@ final class ChatGlassHook {
             // No ActionBar inside the chat layout: WeChat is using the
             // Activity's support ActionBar. Use it for styling/chips, but never
             // move it (ActionBarOverlayLayout owns it).
-            ab = decor.findViewById(ID_ACTION_BAR_CONTAINER);
+            ab = decor.findViewById(wid("ei", ID_ACTION_BAR_CONTAINER));
             if (ab == null || !ab.getClass().getName().contains("ActionBarContainer")) {
                 ab = Ui.findByClass(decor, "androidx.appcompat.widget.ActionBarContainer");
             }
@@ -595,18 +599,18 @@ final class ChatGlassHook {
     private void setupTopBar() {
         Ui.clearActionBarBackground(actionBar);
         Ui.transparent(toolbar);
-        Ui.transparent(actionBar.findViewById(ID_ACTION_BAR_ROOT));
+        Ui.transparent(actionBar.findViewById(wid("el", ID_ACTION_BAR_ROOT)));
         toolbar.setBackground(null);
         actionBar.setBackground(null);
 
-        backView = actionBar.findViewById(ID_BACK);
+        backView = actionBar.findViewById(wid("actionbar_up_indicator", ID_BACK));
         if (backView == null) {
-            backView = actionBar.findViewById(ID_BACK_BTN);
+            backView = actionBar.findViewById(wid("actionbar_up_indicator_btn", ID_BACK_BTN));
         }
-        titleView = actionBar.findViewById(ID_TITLE);
-        menuView = actionBar.findViewById(ID_MENU);
+        titleView = actionBar.findViewById(wid("oct", ID_TITLE));
+        menuView = actionBar.findViewById(wid("coz", ID_MENU));
         if (menuView == null || menuView.getWidth() == 0) {
-            View innerMenu = actionBar.findViewById(ID_MENU_INNER);
+            View innerMenu = actionBar.findViewById(wid("coy", ID_MENU_INNER));
             if (innerMenu != null) {
                 menuView = innerMenu;
             }
@@ -865,7 +869,7 @@ final class ChatGlassHook {
     }
 
     private void dumpVisibleGeometry() {
-        View input = footer == null ? null : footer.findViewById(0x7f0a0f81);
+        View input = footer == null ? null : footer.findViewById(wid("bke", 0x7f0a0f81));
         View button = null;
         if (footer instanceof ViewGroup) {
             button = findVisibleButton((ViewGroup) footer);
@@ -1422,11 +1426,11 @@ final class ChatGlassHook {
         clearFooterBackgrounds();
         footerBottom = Ui.findByClassContains(footer, "ChatFooterBottom");
         if (footerBottom == null) {
-            footerBottom = footer.findViewById(ID_FOOTER_BOTTOM);
+            footerBottom = footer.findViewById(wid("bkc", ID_FOOTER_BOTTOM));
         }
         footerPanel = Ui.findByClassContains(footer, "AppPanel");
         if (footerPanel == null) {
-            footerPanel = footer.findViewById(ID_FOOTER_PANEL);
+            footerPanel = footer.findViewById(wid("bhm", ID_FOOTER_PANEL));
         }
         if (footerBottom != null) {
             Ui.transparent(footerBottom);
@@ -1966,7 +1970,7 @@ final class ChatGlassHook {
                 || footerPanel.getParent() == null)) {
             View found = Ui.findByClassContains(footer, "AppPanel");
             if (found == null) {
-                found = footer.findViewById(ID_FOOTER_PANEL);
+                found = footer.findViewById(wid("bhm", ID_FOOTER_PANEL));
             }
             if (found != null && found != footerPanel) {
                 footerPanel = found;
@@ -2483,7 +2487,7 @@ final class ChatGlassHook {
 
     private void applyInputHeight() {
         if (footer == null) return;
-        View input = footer.findViewById(0x7f0a0f81);
+        View input = footer.findViewById(wid("bke", 0x7f0a0f81));
         if (input == null || !input.isShown() || input.getHeight() == 0) return;
         View editView = null;
         if (input instanceof ViewGroup) {

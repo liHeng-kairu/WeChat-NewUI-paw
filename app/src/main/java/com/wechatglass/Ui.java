@@ -18,6 +18,28 @@ final class Ui {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 
+    /**
+     * Resolve a WeChat resource id by its (obfuscated) resource name. Numeric
+     * ids shift between WeChat releases even when the name stays the same, so
+     * hard-coded 0x7f0a... constants break wholesale on an app update.
+     * {@code fallback} keeps the old numeric id for a version where the name is
+     * missing.
+     */
+    static int wechatId(Context context, String name, int fallback) {
+        if (context == null || name == null) {
+            return fallback;
+        }
+        try {
+            int id = context.getResources().getIdentifier(
+                    name, "id", context.getPackageName());
+            if (id > 0) {
+                return id;
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
     static boolean isNight(Context context) {
         int mode = context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;

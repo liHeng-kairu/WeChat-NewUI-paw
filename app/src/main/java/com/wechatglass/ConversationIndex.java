@@ -47,6 +47,11 @@ final class ConversationIndex {
     private static volatile int version;
     /** Conversation storage handle, cached so refresh() re-queries without re-resolving. */
     private static Object conversationDb;
+    /**
+     * 8.0.81 moved the storage entry to o61.i9 and changed the database
+     * raw-query method from A(String, Object[]) to C(String, String[]).
+     */
+    private static volatile boolean modernStorage;
     /** Read-only contact DB handle, kept only for the P0 column probe. */
     /** Logged-in account, excluded from the contacts list. */
     private static volatile String selfUsername = "";
@@ -122,8 +127,16 @@ final class ConversationIndex {
             return;
         }
         try {
-            Class<?> serviceClass = de.robv.android.xposed.XposedHelpers
-                    .findClass("l51.i9", cl);
+            Class<?> serviceClass;
+            try {
+                serviceClass = de.robv.android.xposed.XposedHelpers
+                        .findClass("o61.i9", cl);
+                modernStorage = true;
+            } catch (Throwable modernMissing) {
+                serviceClass = de.robv.android.xposed.XposedHelpers
+                        .findClass("l51.i9", cl);
+                modernStorage = false;
+            }
             Object container = de.robv.android.xposed.XposedHelpers
                     .callStaticMethod(serviceClass, "b");
             Object contactStorage = de.robv.android.xposed.XposedHelpers
@@ -280,11 +293,20 @@ final class ConversationIndex {
         return n;
     }
 
+    /** Runs a read-only raw SQL query across old and new WeChat storage APIs. */
+    private static Cursor rawQuery(Object db, String sql) throws Throwable {
+        if (modernStorage) {
+            return (Cursor) de.robv.android.xposed.XposedHelpers
+                    .callMethod(db, "C", sql, new String[0]);
+        }
+        return (Cursor) de.robv.android.xposed.XposedHelpers
+                .callMethod(db, "A", sql, null);
+    }
+
     private static void logCount(Object db, String label, String sql) {
         Cursor cursor = null;
         try {
-            cursor = (Cursor) de.robv.android.xposed.XposedHelpers
-                    .callMethod(db, "A", sql, null);
+            cursor = rawQuery(db, sql);
             if (cursor != null && cursor.moveToFirst()) {
                 android.util.Log.i("WeChatGlass", "HL count " + label + "=" + cursor.getInt(0));
             }
@@ -304,8 +326,7 @@ final class ConversationIndex {
         List<Entry> out = new ArrayList<>();
         Cursor cursor = null;
         try {
-            cursor = (Cursor) de.robv.android.xposed.XposedHelpers
-                    .callMethod(db, "A", sql, null);
+            cursor = rawQuery(db, sql);
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
                 int nickCol = cursor.getColumnIndex("nickname");
@@ -349,10 +370,10 @@ final class ConversationIndex {
         Map<String, Entry> out = new HashMap<>();
         Cursor cursor = null;
         try {
-            cursor = (Cursor) de.robv.android.xposed.XposedHelpers.callMethod(db, "A",
+            cursor = rawQuery(db,
                     "select username, digest, content, msgType, conversationTime,"
                             + " unReadCount, flag from rconversation"
-                            + " order by flag desc, conversationTime desc", null);
+                            + " order by flag desc, conversationTime desc");
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
                 int digestCol = cursor.getColumnIndex("digest");
@@ -405,8 +426,8 @@ final class ConversationIndex {
         Map<String, String> out = new HashMap<>();
         Cursor cursor = null;
         try {
-            cursor = (Cursor) de.robv.android.xposed.XposedHelpers.callMethod(db, "A",
-                    "select username, nickname, conRemark from rcontact", null);
+            cursor = rawQuery(db,
+                    "select username, nickname, conRemark from rcontact");
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
                 int nickCol = cursor.getColumnIndex("nickname");
@@ -599,8 +620,8 @@ final class ConversationIndex {
     private static String querySelfUsername(Object db) {
         Cursor cursor = null;
         try {
-            cursor = (Cursor) de.robv.android.xposed.XposedHelpers.callMethod(
-                    db, "A", "select value from userinfo where id=2 and type=3 limit 1", null);
+            cursor = rawQuery(db,
+                    "select value from userinfo where id=2 and type=3 limit 1");
             if (cursor != null && cursor.moveToFirst()) {
                 String value = cursor.getString(0);
                 return value == null ? "" : value;
