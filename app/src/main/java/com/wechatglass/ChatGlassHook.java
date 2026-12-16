@@ -1160,7 +1160,7 @@ final class ChatGlassHook {
     private void ensureFooterLiquid() {
         if (decor == null || activity == null) return;
         if (!HookConfig.glassEnabled(activity)) return;
-        View bar = findInputRow();
+        View bar = inputRow != null ? inputRow : findInputRow();
         if (!footerProbeLogged) {
             footerProbeLogged = true;
             android.util.Log.i("WeChatGlass", "CB footer probe footer=" + footer
@@ -1760,8 +1760,15 @@ final class ChatGlassHook {
         // The input row stays a full capsule even while a panel is open: the
         // panel is a separate card now, not the bottom half of this one.
         if (inputRow != null && inputRow.getBackground() instanceof GlassFooterDrawable) {
-            float r = inputRow.getHeight() / 2f;
+            // Single line stays a capsule; once the text wraps the bar grows,
+            // and the corners must stop at a fixed rounded-rect radius.
+            float r = Math.min(inputRow.getHeight() / 2f, Ui.dp(activity, 22f));
             ((GlassFooterDrawable) inputRow.getBackground()).setRadii(r, r);
+        }
+        if (footerLiquid != null) {
+            float r = Math.min(inputRow == null ? 0 : inputRow.getHeight() / 2f,
+                    Ui.dp(activity, 22f));
+            com.wechatglass.liquid.LiquidPanelFactory.setCornerRadius(footerLiquid, r);
         }
 
         if (!panelOpen) {

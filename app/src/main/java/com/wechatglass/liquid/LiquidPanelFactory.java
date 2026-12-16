@@ -31,6 +31,16 @@ public final class LiquidPanelFactory {
     }
 
     /**
+     * Updates an existing panel's corner radius (the input bar changes from a
+     * capsule to a rounded rectangle when the text wraps).
+     */
+    public static void setCornerRadius(View panel, float radiusPx) {
+        if (panel instanceof LiquidGlassPanel) {
+            ((LiquidGlassPanel) panel).setCornerRadius(radiusPx);
+        }
+    }
+
+    /**
      * Liquid glass as a background drawable, for surfaces that must not gain a
      * child view (WeChat's footer panels: adding a child would change how the
      * footer measures itself).
