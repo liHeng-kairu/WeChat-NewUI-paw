@@ -1785,6 +1785,52 @@ final class ChatGlassHook {
         styleEmojiPanel();
         styleFooterPanel();
         debugDumpIfRequested(smileyPanel);
+        dumpFooterLayers();
+    }
+
+    private long lastFooterLayerDump;
+
+    private void dumpFooterLayers() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastFooterLayerDump < 1000L) {
+            return;
+        }
+        lastFooterLayerDump = now;
+        try {
+            View edit = findVisibleEditText(footer, 0);
+            android.widget.EditText et = edit instanceof android.widget.EditText
+                    ? (android.widget.EditText) edit : null;
+            View inner = edit == null ? null : (edit.getParent() instanceof View
+                    ? (View) edit.getParent() : null);
+            int[] b = new int[2];
+            int[] e = new int[2];
+            int[] f = new int[2];
+            if (inputRow != null) inputRow.getLocationOnScreen(b);
+            if (edit != null) edit.getLocationOnScreen(e);
+            if (footer != null) footer.getLocationOnScreen(f);
+            int inset = footer != null && footer.getBackground() instanceof GlassBarDrawable
+                    ? ((GlassBarDrawable) footer.getBackground()).getBottomInset() : -1;
+            FrameLayout.LayoutParams fp = null;
+            if (footerLiquid != null
+                    && footerLiquid.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                fp = (FrameLayout.LayoutParams) footerLiquid.getLayoutParams();
+            }
+            android.util.Log.i("WeChatGlass", "FL bar="
+                    + (inputRow == null ? "null" : inputRow.getWidth() + "x"
+                    + inputRow.getHeight() + "@" + b[0] + "," + b[1])
+                    + " inner=" + (inner == null ? "null" : inner.getWidth() + "x"
+                    + inner.getHeight())
+                    + " edit=" + (et == null ? "null" : et.getWidth() + "x" + et.getHeight()
+                    + "@" + e[0] + "," + e[1] + " minH=" + et.getMinHeight()
+                    + " pad=" + et.getPaddingTop() + "/" + et.getPaddingBottom()
+                    + " lines=" + et.getLineCount())
+                    + " footer=" + (footer == null ? "null" : footer.getWidth() + "x"
+                    + footer.getHeight() + "@" + f[1])
+                    + " inset=" + inset
+                    + " liquid=" + (fp == null ? "null" : fp.width + "x" + fp.height
+                    + "@" + fp.leftMargin + "," + fp.topMargin));
+        } catch (Throwable ignored) {
+        }
     }
 
     private long lastLayoutDump;
