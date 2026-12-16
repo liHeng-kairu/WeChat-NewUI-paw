@@ -1,11 +1,23 @@
-# 微信NewUI v1.3.7
+# 微信NewUI v1.3.8
 
-- versionCode：`15`
-- versionName：`1.3.7.release`
-- Release tag：`15-1.3.7.release`
-- APK：`wechat-glass-1.3.7.apk`
-- 源码：`wechat-glass-1.3.7-source.zip`
+- versionCode：`16`
+- versionName：`1.3.8.release`
+- Release tag：`16-1.3.8.release`
+- APK：`wechat-glass-1.3.8.apk`
+- 源码：`wechat-glass-1.3.8-source.zip`
 - 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.8 变更
+
+### 修复
+
+- **输入框玻璃采集层壁纸不同步**：输入框的 `GlassFooterDrawable` 与
+  `LiquidGlassPanel` 采集源从消息列表 `ScrollControlRecyclerView` 改为
+  `ChattingContent`（壁纸 + 消息列表，不包含 footer，不递归）。顶栏胶囊本来就是
+  这个采集源，现在输入框与顶栏一致。
+- **壁纸缓存不刷新**：`sWallpaper` 不再只在为 `null` 时加载；改为按位图对象 /
+  纯色值变化节流刷新（500ms 检查，未变化不复制），图片晚加载或聊天中途换背景时，
+  输入框、气泡、面板都会同步到新壁纸。
 
 ## 1.3.7 变更
 
