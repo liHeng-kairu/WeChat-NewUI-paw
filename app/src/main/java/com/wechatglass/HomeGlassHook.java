@@ -778,6 +778,8 @@ final class HomeGlassHook {
         topRegionDump(decor, 0);
         dumpSubtree(toolbar, 0);
         dumpSubtree(actionBar, 0);
+        Log.i("WeChatGlass", "RBTN search=" + describeView(searchView)
+                + " plus=" + describeView(plusView));
         decor.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -1431,6 +1433,14 @@ final class HomeGlassHook {
         return best;
     }
 
+    private static String describeView(View v) {
+        if (v == null) {
+            return "null";
+        }
+        return v.getClass().getSimpleName() + "@" + Integer.toHexString(v.getId())
+                + " desc=" + v.getContentDescription();
+    }
+
     private boolean searchIconSet;
     private boolean plusIconSet;
 
@@ -1449,6 +1459,7 @@ final class HomeGlassHook {
                 searchChip.setIcon(d, Ui.dp(activity, 22f));
                 clickThrough(searchChip, searchView);
                 searchIconSet = true;
+                Log.i("WeChatGlass", "RBTN search icon attached");
             }
         }
         if (!plusIconSet && plusChip != null && plusView != null) {
@@ -1457,6 +1468,7 @@ final class HomeGlassHook {
                 plusChip.setIcon(d, Ui.dp(activity, 22f));
                 clickThrough(plusChip, plusView);
                 plusIconSet = true;
+                Log.i("WeChatGlass", "RBTN plus icon attached");
             }
         }
     }
