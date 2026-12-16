@@ -127,26 +127,19 @@ final class ConversationIndex {
             return;
         }
         try {
-            Class<?> serviceClass;
+            Object[] handles;
             try {
-                serviceClass = de.robv.android.xposed.XposedHelpers
-                        .findClass("o61.i9", cl);
+                handles = resolveStorage(cl, "o61.i9");
                 modernStorage = true;
             } catch (Throwable modernMissing) {
-                serviceClass = de.robv.android.xposed.XposedHelpers
-                        .findClass("l51.i9", cl);
+                // Keep the 8.0.79 entry point for older WeChat builds. The
+                // class name alone is not proof: obfuscated names get reused,
+                // so require r()/s() and the database field to resolve.
+                handles = resolveStorage(cl, "l51.i9");
                 modernStorage = false;
             }
-            Object container = de.robv.android.xposed.XposedHelpers
-                    .callStaticMethod(serviceClass, "b");
-            Object contactStorage = de.robv.android.xposed.XposedHelpers
-                    .callMethod(container, "r");
-            Object conversationStorage = de.robv.android.xposed.XposedHelpers
-                    .callMethod(container, "s");
-            Object contactDb = de.robv.android.xposed.XposedHelpers
-                    .getObjectField(contactStorage, "d");
-            conversationDb = de.robv.android.xposed.XposedHelpers
-                    .getObjectField(conversationStorage, "d");
+            Object contactDb = handles[0];
+            conversationDb = handles[1];
 
             Map<String, Entry> conversations = queryConversations(conversationDb);
 
@@ -291,6 +284,31 @@ final class ConversationIndex {
             }
         }
         return n;
+    }
+
+    /**
+     * Resolves {contact database, conversation database} from a WeChat storage
+     * entry class, throwing if the class does not have the expected object
+     * shape (this is how old/new obfuscated names are told apart safely).
+     */
+    private static Object[] resolveStorage(ClassLoader cl, String entryClass)
+            throws Throwable {
+        Class<?> serviceClass = de.robv.android.xposed.XposedHelpers
+                .findClass(entryClass, cl);
+        Object container = de.robv.android.xposed.XposedHelpers
+                .callStaticMethod(serviceClass, "b");
+        Object contactStorage = de.robv.android.xposed.XposedHelpers
+                .callMethod(container, "r");
+        Object conversationStorage = de.robv.android.xposed.XposedHelpers
+                .callMethod(container, "s");
+        Object contactDb = de.robv.android.xposed.XposedHelpers
+                .getObjectField(contactStorage, "d");
+        Object conversationDb = de.robv.android.xposed.XposedHelpers
+                .getObjectField(conversationStorage, "d");
+        if (contactDb == null || conversationDb == null) {
+            throw new IllegalStateException("storage database is null");
+        }
+        return new Object[]{contactDb, conversationDb};
     }
 
     /** Runs a read-only raw SQL query across old and new WeChat storage APIs. */

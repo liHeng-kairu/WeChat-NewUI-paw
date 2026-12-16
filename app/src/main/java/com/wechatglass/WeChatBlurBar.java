@@ -28,14 +28,26 @@ final class WeChatBlurBar {
             Object ctl = bvCls.getMethod("getBlurController").invoke(bv);
             // The blur controller package changed between WeChat releases
             // (8.0.79: ll5.*, 8.0.81: bp5.*); resolve whichever is present.
-            String pkg = "bp5";
-            Class<?> f;
-            try {
-                f = Class.forName(pkg + ".f", false, cl);
-            } catch (Throwable missing) {
-                pkg = "ll5";
-                f = Class.forName(pkg + ".f", false, cl);
+            // Validate the full shape: obfuscated package names can exist for
+            // unrelated classes, so Class.forName alone is not enough.
+            String pkg = null;
+            String[] candidates = {"bp5", "ll5"};
+            for (String candidate : candidates) {
+                try {
+                    Class<?> f = Class.forName(candidate + ".f", false, cl);
+                    Class<?> e = Class.forName(candidate + ".e", false, cl);
+                    Class<?> k = Class.forName(candidate + ".k", false, cl);
+                    k.getConstructor(Context.class);
+                    f.getMethod("b", e);
+                    pkg = candidate;
+                    break;
+                } catch (Throwable ignored) {
+                }
             }
+            if (pkg == null) {
+                throw new ClassNotFoundException("blur controller (bp5/ll5)");
+            }
+            Class<?> f = Class.forName(pkg + ".f", false, cl);
             Object algo = Class.forName(pkg + ".k", false, cl)
                     .getConstructor(Context.class).newInstance(context);
             f.getMethod("b", Class.forName(pkg + ".e", false, cl)).invoke(ctl, algo);
