@@ -2673,8 +2673,12 @@ final class ChatGlassHook {
         if (menuView != null && menuView.getWidth() > 0) {
             menuView.getLocationOnScreen(childLoc);
             int rawX = childLoc[0] - abLoc[0] - padLeft;
-            menuW = Math.max(chipHeight, menuView.getWidth() + Ui.dp(activity, 20f));
-            menuX = rawX + menuView.getWidth() - menuW + Ui.dp(activity, 8f);
+            // The menu's touch target grew in 8.0.81 (it is wider than the
+            // visible three-dot icon), so matching its width made the chip look
+            // stretched. Keep the same 44dp circle as the back/menu chips and
+            // centre it over the native icon.
+            menuW = chipHeight;
+            menuX = rawX + Math.max(0, (menuView.getWidth() - menuW) / 2);
             if (!menuDebugLogged) {
                 menuDebugLogged = true;
                 android.util.Log.i("WeChatGlass", "CTB menu cls="
