@@ -1201,6 +1201,10 @@ final class ChatGlassHook {
                     || old.height != bar.getHeight()
                     || old.leftMargin != bl[0] - fl[0]
                     || old.topMargin != bl[1] - fl[1])) {
+                android.util.Log.i("WeChatGlass", "CB liquid footer sync "
+                        + old.width + "x" + old.height + " -> "
+                        + bar.getWidth() + "x" + bar.getHeight()
+                        + " at " + (bl[0] - fl[0]) + "," + (bl[1] - fl[1]));
                 old.width = bar.getWidth();
                 old.height = bar.getHeight();
                 old.leftMargin = bl[0] - fl[0];
@@ -1226,7 +1230,9 @@ final class ChatGlassHook {
         flp.leftMargin = bl[0] - fl[0];
         flp.topMargin = bl[1] - fl[1];
         frame.addView(lp, Math.max(0, frame.indexOfChild(anchorChild)), flp);
-        android.util.Log.i("WeChatGlass", "CB liquid footer " + bar.getWidth() + "x" + bar.getHeight());
+        android.util.Log.i("WeChatGlass", "CB liquid footer create "
+                + bar.getWidth() + "x" + bar.getHeight()
+                + " at " + (bl[0] - fl[0]) + "," + (bl[1] - fl[1]));
     }
 
     private void removeLiquidPills() {
