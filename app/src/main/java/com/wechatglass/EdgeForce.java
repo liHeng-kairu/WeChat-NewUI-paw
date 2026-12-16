@@ -91,12 +91,28 @@ final class EdgeForce {
             }
             wrapper.setPadding(0, 0, 0, bottom);
 
-            // Resolve the enum through the wrapper's own field type. This avoids
-            // ClassNotFoundException from classloader isolation in ChattingUI.
+            // Resolve the enum through the wrapper's own getter return type.
+            // 8.0.81 renamed the backing field (D) but kept the Kotlin
+            // getStatusBarStrategy/setStatusBarStrategy pair; the old code
+            // looked for a Java field named "statusBarStrategy" and silently
+            // did nothing.
             try {
-                Field strategyField = wrapper.getClass().getField("statusBarStrategy");
-                Class<?> strategyClass = strategyField.getType();
-                Object alwaysHide = strategyClass.getField("d").get(null);
+                Method getter = wrapper.getClass().getMethod("getStatusBarStrategy");
+                Class<?> strategyClass = getter.getReturnType();
+                Object alwaysHide = null;
+                Object[] values = (Object[]) strategyClass.getMethod("values").invoke(null);
+                if (values != null) {
+                    for (Object value : values) {
+                        if (value instanceof Enum
+                                && "ALWAYS_HIDE".equals(((Enum<?>) value).name())) {
+                            alwaysHide = value;
+                            break;
+                        }
+                    }
+                }
+                if (alwaysHide == null) {
+                    alwaysHide = strategyClass.getField("d").get(null);
+                }
                 Method setter = wrapper.getClass()
                         .getMethod("setStatusBarStrategy", strategyClass);
                 setter.invoke(wrapper, alwaysHide);
