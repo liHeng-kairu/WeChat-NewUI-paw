@@ -2485,22 +2485,40 @@ final class ChatGlassHook {
         }
     }
 
-    private void applyInputHeight() {
-        if (footer == null) return;
-        View input = footer.findViewById(wid("bke", 0x7f0a0f81));
-        if (input == null || !input.isShown() || input.getHeight() == 0) return;
-        View editView = null;
-        if (input instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) input;
+    private static View findVisibleEditText(View view, int depth) {
+        if (view == null || depth > 20) {
+            return null;
+        }
+        if (view instanceof android.widget.EditText && view.isShown()
+                && view.getWidth() > 0) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
-                View child = group.getChildAt(i);
-                if (child instanceof android.widget.EditText && child.isShown()) {
-                    editView = child;
-                    break;
+                View found = findVisibleEditText(group.getChildAt(i), depth + 1);
+                if (found != null) {
+                    return found;
                 }
             }
         }
+        return null;
+    }
+
+    private void applyInputHeight() {
+        if (footer == null) return;
+        View input = footer.findViewById(wid("bke", 0x7f0a0f81));
+        View editView = findVisibleEditText(footer, 0);
         if (editView == null) return;
+        // The input wrapper's resource id/name changed in WeChat 8.0.81. If the
+        // id lookup did not land on an ancestor of the real EditText, use the
+        // EditText's own parent (the edit capsule) — that is the view the old
+        // id used to address.
+        if (!(input instanceof ViewGroup) || !isDescendant(editView, input)) {
+            input = editView.getParent() instanceof View
+                    ? (View) editView.getParent() : null;
+        }
+        if (input == null || !input.isShown() || input.getHeight() == 0) return;
         android.widget.EditText edit = (android.widget.EditText) editView;
         int lines = Math.max(1, edit.getLineCount());
         int content = Math.max(1, edit.getLineHeight()) * lines;
@@ -2568,6 +2586,25 @@ final class ChatGlassHook {
         appliedTopPad = topPad;
         appliedBottomPad = bottomPad;
         list.setPadding(listBaseLeft, expectedTop, listBaseRight, expectedBottom);
+    }
+
+    private boolean menuDebugLogged;
+
+    private void dumpTopChildren(View view, int depth) {
+        if (view == null || depth > 6) {
+            return;
+        }
+        android.util.Log.i("WeChatGlass", "CTB d=" + depth + " "
+                + view.getClass().getSimpleName() + " id=0x"
+                + Integer.toHexString(view.getId())
+                + " " + view.getWidth() + "x" + view.getHeight()
+                + " click=" + view.isClickable());
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                dumpTopChildren(group.getChildAt(i), depth + 1);
+            }
+        }
     }
 
     private void updateTopGeometry() {
@@ -2638,6 +2675,15 @@ final class ChatGlassHook {
             int rawX = childLoc[0] - abLoc[0] - padLeft;
             menuW = Math.max(chipHeight, menuView.getWidth() + Ui.dp(activity, 20f));
             menuX = rawX + menuView.getWidth() - menuW + Ui.dp(activity, 8f);
+            if (!menuDebugLogged) {
+                menuDebugLogged = true;
+                android.util.Log.i("WeChatGlass", "CTB menu cls="
+                        + menuView.getClass().getName() + " id=0x"
+                        + Integer.toHexString(menuView.getId())
+                        + " w=" + menuView.getWidth() + " h=" + menuView.getHeight()
+                        + " rawX=" + rawX + " chipW=" + menuW);
+                dumpTopChildren(menuView, 0);
+            }
         } else {
             menuW = chipHeight;
             menuX = abWidth - menuW - Ui.dp(activity, 8f);
