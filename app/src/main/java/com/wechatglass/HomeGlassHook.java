@@ -772,6 +772,13 @@ final class HomeGlassHook {
             }
         }
         topRegionDump(decor, 0);
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                topRegionDumped = false;
+                topRegionDump(decor, 0);
+            }
+        }, 1200L);
         frostedContent = Ui.findByClass(decor, "com.tencent.mm.ui.FrostedContentView");
         Log.i("WeChatGlassFrost", "find frost=" + (frostedContent == null ? "null"
                 : frostedContent.getClass().getName()));
