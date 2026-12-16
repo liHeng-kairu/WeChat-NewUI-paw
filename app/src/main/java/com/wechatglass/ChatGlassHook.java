@@ -1718,7 +1718,7 @@ final class ChatGlassHook {
 
                 if (footer.getBackground() instanceof GlassBarDrawable) {
                     ((GlassBarDrawable) footer.getBackground()).setBottomInset(
-                            Math.max(0, footerHeight - visibleHeight) + Ui.dp(activity, 8f));
+                            footerGlassBottomInset(footerHeight, visibleHeight));
                 }
             }
         }
@@ -1755,8 +1755,8 @@ final class ChatGlassHook {
         if (footer.getBackground() instanceof GlassBarDrawable) {
             GlassBarDrawable glass = (GlassBarDrawable) footer.getBackground();
             if (footerHeight > 0 && lastVisibleFooterHeight > 0) {
-                glass.setBottomInset(Math.max(0, footerHeight - lastVisibleFooterHeight)
-                        + Ui.dp(activity, 8f));
+                glass.setBottomInset(
+                        footerGlassBottomInset(footerHeight, lastVisibleFooterHeight));
             }
             if (plusOpen) {
                 clearLargePanelBackgrounds(footerBottom, 0);
@@ -2600,8 +2600,21 @@ final class ChatGlassHook {
         return insets.getSystemWindowInsetBottom();
     }
 
-    private void applyListPadding(int footerHeight) {
-        if (list == null || !listBaseSaved) {
+    /**
+     * Height the footer's own glass sheet should paint. Use the real visible
+     * input row, not footerHeight + negative bottom margin: on 8.0.81 those
+     * differ by ~38px, which left a flat tint band sticking out below the
+     * input capsule.
+     */
+    private int footerGlassBottomInset(int footerHeight, int fallbackVisible) {
+        int row = inputRow != null ? inputRow.getHeight() : 0;
+        if (row <= 0) {
+            row = Math.max(0, fallbackVisible - Ui.dp(activity, 8f));
+        }
+        return Math.max(0, footerHeight - row);
+    }
+
+    private void applyListPadding(int footerHeight) {        if (list == null || !listBaseSaved) {
             return;
         }
         int actionBarHeight = actionBar == null ? 0 : actionBar.getHeight();
