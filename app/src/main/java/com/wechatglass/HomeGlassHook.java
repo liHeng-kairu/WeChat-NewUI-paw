@@ -772,6 +772,8 @@ final class HomeGlassHook {
             }
         }
         topRegionDump(decor, 0);
+        dumpSubtree(toolbar, 0);
+        dumpSubtree(actionBar, 0);
         decor.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -1426,6 +1428,29 @@ final class HomeGlassHook {
     }
 
     private boolean topRegionDumped;
+
+    private void dumpSubtree(View view, int depth) {
+        if (view == null || depth > 12) {
+            return;
+        }
+        String idName = "";
+        try {
+            if (view.getId() != View.NO_ID) {
+                idName = view.getResources().getResourceEntryName(view.getId());
+            }
+        } catch (Throwable ignored) {
+        }
+        Log.i("WeChatGlass", "SUB d=" + depth + " " + view.getClass().getName()
+                + " id=" + idName + " " + view.getWidth() + "x" + view.getHeight()
+                + " click=" + view.isClickable() + " vis=" + view.getVisibility()
+                + " desc=" + view.getContentDescription());
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                dumpSubtree(group.getChildAt(i), depth + 1);
+            }
+        }
+    }
 
     /** Temporary diagnostic: every view in the top bar region. */
     private void topRegionDump(View view, int depth) {
