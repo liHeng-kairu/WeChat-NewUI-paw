@@ -2612,19 +2612,11 @@ final class ChatGlassHook {
         if (edit.getPaddingTop() != top || edit.getPaddingBottom() != bottom) {
             edit.setPadding(edit.getPaddingLeft(), top, edit.getPaddingRight(), bottom);
         }
-        ViewGroup.LayoutParams lp = input.getLayoutParams();
-        if (lp != null && lp.height != target) {
-            lp.height = target;
-            input.setLayoutParams(lp);
-        }
-        View parent = (View) input.getParent();
-        if (parent != null) {
-            ViewGroup.LayoutParams pp = parent.getLayoutParams();
-            if (pp != null && pp.height != target) {
-                pp.height = target;
-                parent.setLayoutParams(pp);
-            }
-        }
+        // Do not force the wrapper/parent heights: 8.0.81's input background
+        // has its own insets, and overriding its container height squashes that
+        // tint layer. Letting the EditText's minHeight/padding drive a natural
+        // wrap_content height shortens the input without deforming the box; it
+        // also lets multi-line text grow the whole row (and the glass) cleanly.
     }
 
     /**
