@@ -1201,10 +1201,6 @@ final class ChatGlassHook {
                     || old.height != bar.getHeight()
                     || old.leftMargin != bl[0] - fl[0]
                     || old.topMargin != bl[1] - fl[1])) {
-                android.util.Log.i("WeChatGlass", "CB liquid footer sync "
-                        + old.width + "x" + old.height + " -> "
-                        + bar.getWidth() + "x" + bar.getHeight()
-                        + " at " + (bl[0] - fl[0]) + "," + (bl[1] - fl[1]));
                 old.width = bar.getWidth();
                 old.height = bar.getHeight();
                 old.leftMargin = bl[0] - fl[0];
@@ -1230,9 +1226,8 @@ final class ChatGlassHook {
         flp.leftMargin = bl[0] - fl[0];
         flp.topMargin = bl[1] - fl[1];
         frame.addView(lp, Math.max(0, frame.indexOfChild(anchorChild)), flp);
-        android.util.Log.i("WeChatGlass", "CB liquid footer create "
-                + bar.getWidth() + "x" + bar.getHeight()
-                + " at " + (bl[0] - fl[0]) + "," + (bl[1] - fl[1]));
+        android.util.Log.i("WeChatGlass", "CB liquid footer " + bar.getWidth()
+                + "x" + bar.getHeight());
     }
 
     private void removeLiquidPills() {
@@ -1308,6 +1303,7 @@ final class ChatGlassHook {
     private boolean panelWasOpen;
     /** The input row carrying GlassFooterDrawable; its corners follow the panel. */
     private View inputRow;
+    private float inputCapsuleRadius = -1f;
     private long lastTreeDump;
 
     private void ensureLiquidPills() {
@@ -1766,14 +1762,16 @@ final class ChatGlassHook {
         // The input row stays a full capsule even while a panel is open: the
         // panel is a separate card now, not the bottom half of this one.
         if (inputRow != null && inputRow.getBackground() instanceof GlassFooterDrawable) {
-            // Single line stays a capsule; once the text wraps the bar grows,
-            // and the corners must stop at a fixed rounded-rect radius.
-            float r = Math.min(inputRow.getHeight() / 2f, Ui.dp(activity, 22f));
+            // Single line: exact capsule (half of the single-line height).
+            // Multi-line: keep that same corner radius, so the taller bar is a
+            // rounded rectangle with the capsule's rounding.
+            float r = inputCapsuleRadius > 0f
+                    ? inputCapsuleRadius : inputRow.getHeight() / 2f;
             ((GlassFooterDrawable) inputRow.getBackground()).setRadii(r, r);
         }
         if (footerLiquid != null) {
-            float r = Math.min(inputRow == null ? 0 : inputRow.getHeight() / 2f,
-                    Ui.dp(activity, 22f));
+            float r = inputCapsuleRadius > 0f ? inputCapsuleRadius
+                    : (inputRow == null ? 0 : inputRow.getHeight() / 2f);
             com.wechatglass.liquid.LiquidPanelFactory.setCornerRadius(footerLiquid, r);
         }
 
@@ -1785,52 +1783,6 @@ final class ChatGlassHook {
         styleEmojiPanel();
         styleFooterPanel();
         debugDumpIfRequested(smileyPanel);
-        dumpFooterLayers();
-    }
-
-    private long lastFooterLayerDump;
-
-    private void dumpFooterLayers() {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastFooterLayerDump < 1000L) {
-            return;
-        }
-        lastFooterLayerDump = now;
-        try {
-            View edit = findVisibleEditText(footer, 0);
-            android.widget.EditText et = edit instanceof android.widget.EditText
-                    ? (android.widget.EditText) edit : null;
-            View inner = edit == null ? null : (edit.getParent() instanceof View
-                    ? (View) edit.getParent() : null);
-            int[] b = new int[2];
-            int[] e = new int[2];
-            int[] f = new int[2];
-            if (inputRow != null) inputRow.getLocationOnScreen(b);
-            if (edit != null) edit.getLocationOnScreen(e);
-            if (footer != null) footer.getLocationOnScreen(f);
-            int inset = footer != null && footer.getBackground() instanceof GlassBarDrawable
-                    ? ((GlassBarDrawable) footer.getBackground()).getBottomInset() : -1;
-            FrameLayout.LayoutParams fp = null;
-            if (footerLiquid != null
-                    && footerLiquid.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-                fp = (FrameLayout.LayoutParams) footerLiquid.getLayoutParams();
-            }
-            android.util.Log.i("WeChatGlass", "FL bar="
-                    + (inputRow == null ? "null" : inputRow.getWidth() + "x"
-                    + inputRow.getHeight() + "@" + b[0] + "," + b[1])
-                    + " inner=" + (inner == null ? "null" : inner.getWidth() + "x"
-                    + inner.getHeight())
-                    + " edit=" + (et == null ? "null" : et.getWidth() + "x" + et.getHeight()
-                    + "@" + e[0] + "," + e[1] + " minH=" + et.getMinHeight()
-                    + " pad=" + et.getPaddingTop() + "/" + et.getPaddingBottom()
-                    + " lines=" + et.getLineCount())
-                    + " footer=" + (footer == null ? "null" : footer.getWidth() + "x"
-                    + footer.getHeight() + "@" + f[1])
-                    + " inset=" + inset
-                    + " liquid=" + (fp == null ? "null" : fp.width + "x" + fp.height
-                    + "@" + fp.leftMargin + "," + fp.topMargin));
-        } catch (Throwable ignored) {
-        }
     }
 
     private long lastLayoutDump;
@@ -2608,6 +2560,9 @@ final class ChatGlassHook {
         int extra = Math.max(0, target - content);
         int top = extra / 2;
         int bottom = extra - top;
+        if (lines <= 1 && inputRow != null && inputRow.getHeight() > 0) {
+            inputCapsuleRadius = inputRow.getHeight() / 2f;
+        }
         if (edit.getMinHeight() != target) edit.setMinHeight(target);
         if (edit.getPaddingTop() != top || edit.getPaddingBottom() != bottom) {
             edit.setPadding(edit.getPaddingLeft(), top, edit.getPaddingRight(), bottom);
