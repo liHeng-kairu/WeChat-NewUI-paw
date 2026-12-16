@@ -322,6 +322,7 @@ final class HomeGlassHook {
                 updateTabState();
             }
             refreshNativeBars();
+            refreshTopBarIcons();
             if (decor != null && HookConfig.balanceCardEnabled(activity)) {
                 long scanNow = android.os.SystemClock.uptimeMillis();
                 if (scanNow - lastWalletScan > 2500L) {
@@ -1428,6 +1429,36 @@ final class HomeGlassHook {
             }
         }
         return best;
+    }
+
+    private boolean searchIconSet;
+    private boolean plusIconSet;
+
+    /**
+     * On 8.0.81 the right-hand buttons' icons are bound after the first layout.
+     * Copy them as soon as they appear instead of leaving an empty glass chip.
+     */
+    private void refreshTopBarIcons() {
+        if (activity == null || toolbar == null) {
+            return;
+        }
+        boolean night = Ui.isNight(activity);
+        if (!searchIconSet && searchChip != null && searchView != null) {
+            Drawable d = copyIcon(searchView, night);
+            if (d != null) {
+                searchChip.setIcon(d, Ui.dp(activity, 22f));
+                clickThrough(searchChip, searchView);
+                searchIconSet = true;
+            }
+        }
+        if (!plusIconSet && plusChip != null && plusView != null) {
+            Drawable d = copyIcon(plusView, night);
+            if (d != null) {
+                plusChip.setIcon(d, Ui.dp(activity, 22f));
+                clickThrough(plusChip, plusView);
+                plusIconSet = true;
+            }
+        }
     }
 
     private boolean topRegionDumped;
