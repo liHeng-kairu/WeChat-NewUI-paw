@@ -753,7 +753,10 @@ final class HomeGlassHook {
         // are the rightmost two image buttons (search, then plus).
         if (searchView == null || plusView == null) {
             java.util.List<View> rightIcons = new java.util.ArrayList<>();
-            collectRightToolbarIcons(toolbar, rightIcons);
+            collectRightToolbarButtons(toolbar, rightIcons);
+            if (rightIcons.size() < 2) {
+                collectRightToolbarIcons(toolbar, rightIcons);
+            }
             java.util.Collections.sort(rightIcons, new java.util.Comparator<View>() {
                 @Override
                 public int compare(View a, View b) {
@@ -1483,6 +1486,74 @@ final class HomeGlassHook {
         if (depth == 0) {
             topRegionDumped = true;
         }
+    }
+
+    /**
+     * Finds the two right-hand toolbar buttons by structure. In WeChat 8.0.81
+     * each one is a clickable ViewGroup wrapping an icon (search / more), with
+     * no layout size yet at install time, so this must not depend on width or
+     * coordinates. The title container is excluded because it holds TextViews.
+     */
+    private void collectRightToolbarButtons(View view, java.util.List<View> out) {
+        if (view == null || view.getVisibility() == View.GONE) {
+            return;
+        }
+        if (view instanceof ViewGroup && view.isClickable()) {
+            String backId = "";
+            try {
+                if (leftView != null && (view == leftView
+                        || (leftView.getParent() instanceof View
+                        && view == leftView.getParent()))) {
+                    backId = "back";
+                }
+            } catch (Throwable ignored) {
+            }
+            if (backId.isEmpty() && containsImage(view, 0) && !containsText(view, 0)) {
+                out.add(view);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectRightToolbarButtons(group.getChildAt(i), out);
+            }
+        }
+    }
+
+    private static boolean containsImage(View view, int depth) {
+        if (view == null || depth > 6) {
+            return false;
+        }
+        if (view instanceof ImageView) {
+            return view.getVisibility() != View.GONE;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsImage(group.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsText(View view, int depth) {
+        if (view == null || depth > 6) {
+            return false;
+        }
+        if (view instanceof TextView) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsText(group.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
