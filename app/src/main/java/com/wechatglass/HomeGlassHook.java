@@ -1538,9 +1538,12 @@ final class HomeGlassHook {
      * coordinates. The title container is excluded because it holds TextViews.
      */
     private void collectRightToolbarButtons(View view, java.util.List<View> out) {
-        if (view == null || view.getVisibility() == View.GONE) {
+        if (view == null) {
             return;
         }
+        // Do not stop at a GONE ancestor: the module has already hidden the
+        // native Toolbar at this point, while its children still hold the
+        // search / more icons we need to copy.
         if (view instanceof ViewGroup && view.isClickable()) {
             String backId = "";
             try {
