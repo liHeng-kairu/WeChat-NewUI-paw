@@ -2070,6 +2070,12 @@ final class HomeGlassHook {
             homeListAnchor = (ViewGroup) nativeList;
         }
         resolveHomeList();
+        if (categoryPage == null && !HookConfig.nativeList(activity)) {
+            // The conversation list can arrive after tryInstall on 8.0.81's
+            // RecyclerView path; retry the page here instead of leaving the
+            // home page native forever.
+            installCategoryPage();
+        }
         if (nativeList == null) {
             nativeList = homeListView != null ? homeListView : homeListAnchor;
         }
