@@ -771,6 +771,7 @@ final class HomeGlassHook {
                 searchView = rightIcons.get(rightIcons.size() - 2);
             }
         }
+        topRegionDump(decor, 0);
         frostedContent = Ui.findByClass(decor, "com.tencent.mm.ui.FrostedContentView");
         Log.i("WeChatGlassFrost", "find frost=" + (frostedContent == null ? "null"
                 : frostedContent.getClass().getName()));
@@ -1415,6 +1416,41 @@ final class HomeGlassHook {
             }
         }
         return best;
+    }
+
+    private boolean topRegionDumped;
+
+    /** Temporary diagnostic: every view in the top bar region. */
+    private void topRegionDump(View view, int depth) {
+        if (view == null || depth > 20 || topRegionDumped) {
+            return;
+        }
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        if (loc[1] < 320 && view.getWidth() > 0 && view.getHeight() > 0) {
+            String idName = "";
+            try {
+                if (view.getId() != View.NO_ID) {
+                    idName = view.getResources().getResourceEntryName(view.getId());
+                }
+            } catch (Throwable ignored) {
+            }
+            CharSequence desc = view.getContentDescription();
+            Log.i("WeChatGlass", "TBD d=" + depth + " " + view.getClass().getSimpleName()
+                    + " id=" + idName + " @" + loc[0] + "," + loc[1]
+                    + " " + view.getWidth() + "x" + view.getHeight()
+                    + " click=" + view.isClickable() + " vis=" + view.getVisibility()
+                    + " desc=" + desc);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                topRegionDump(group.getChildAt(i), depth + 1);
+            }
+        }
+        if (depth == 0) {
+            topRegionDumped = true;
+        }
     }
 
     /**
