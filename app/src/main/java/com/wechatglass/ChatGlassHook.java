@@ -1186,16 +1186,33 @@ final class ChatGlassHook {
         // holds wallpaper + list and does not contain the footer (no recursion).
         ViewGroup footerBackdrop = chatContentGroup;
         if (footerBackdrop == null) return;
-        if (footerLiquid != null && footerLiquid.getParent() == frame
-                && footerLiquidBackdrop == footerBackdrop) return;
-        if (footerLiquid != null && footerLiquid.getParent() instanceof ViewGroup) {
-            ((ViewGroup) footerLiquid.getParent()).removeView(footerLiquid);
-            footerLiquid = null;
-        }
         int[] bl = new int[2];
         int[] fl = new int[2];
         bar.getLocationOnScreen(bl);
         frame.getLocationOnScreen(fl);
+        if (footerLiquid != null && footerLiquid.getParent() == frame
+                && footerLiquidBackdrop == footerBackdrop) {
+            // The inner input height changed after this overlay was created.
+            // Keep the glass panel's rect in sync or the dye/backdrop stays on
+            // the old (taller) geometry and reads as squashed/misaligned.
+            FrameLayout.LayoutParams old = (FrameLayout.LayoutParams)
+                    footerLiquid.getLayoutParams();
+            if (old != null && (old.width != bar.getWidth()
+                    || old.height != bar.getHeight()
+                    || old.leftMargin != bl[0] - fl[0]
+                    || old.topMargin != bl[1] - fl[1])) {
+                old.width = bar.getWidth();
+                old.height = bar.getHeight();
+                old.leftMargin = bl[0] - fl[0];
+                old.topMargin = bl[1] - fl[1];
+                footerLiquid.setLayoutParams(old);
+            }
+            return;
+        }
+        if (footerLiquid != null && footerLiquid.getParent() instanceof ViewGroup) {
+            ((ViewGroup) footerLiquid.getParent()).removeView(footerLiquid);
+            footerLiquid = null;
+        }
         View lp = com.wechatglass.liquid.LiquidPanelFactory.create(activity,
                 footerBackdrop,
                 activity.getResources().getDisplayMetrics().density,
@@ -1472,14 +1489,11 @@ final class ChatGlassHook {
                 Ui.transparent(group.getChildAt(0));
             }
         }
-        // 8.0.81's footer layout has a hidden article EditText before the real
-        // message input. Walking from the first EditText cleared the hidden
-        // chain and left the visible input capsule's own background (a dark
-        // bordered box) behind the glass. Prefer the visible EditText.
-        View edit = findVisibleEditText(footer, 0);
-        if (edit == null) {
-            edit = Ui.findByClassContains(decor, "EditText");
-        }
+        // Keep the original "clear the first EditText chain" behaviour: the
+        // visible input capsule keeps its native bordered background layer
+        // inside our glass. Clearing the visible chain removed that inner
+        // input box entirely.
+        View edit = Ui.findByClassContains(decor, "EditText");
         View current = edit;
         while (current != null && current != footer) {
             if (current instanceof ViewGroup) {
