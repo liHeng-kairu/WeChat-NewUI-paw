@@ -1472,7 +1472,14 @@ final class ChatGlassHook {
                 Ui.transparent(group.getChildAt(0));
             }
         }
-        View edit = Ui.findByClassContains(decor, "EditText");
+        // 8.0.81's footer layout has a hidden article EditText before the real
+        // message input. Walking from the first EditText cleared the hidden
+        // chain and left the visible input capsule's own background (a dark
+        // bordered box) behind the glass. Prefer the visible EditText.
+        View edit = findVisibleEditText(footer, 0);
+        if (edit == null) {
+            edit = Ui.findByClassContains(decor, "EditText");
+        }
         View current = edit;
         while (current != null && current != footer) {
             if (current instanceof ViewGroup) {
