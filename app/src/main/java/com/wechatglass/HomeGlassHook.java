@@ -1744,6 +1744,58 @@ final class HomeGlassHook {
         });
     }
 
+    /** Drawable of the native home top-right plus, copied with the current tint. */
+    static Drawable plusIcon(Activity activity) {
+        HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null || hook.plusView == null) {
+            return null;
+        }
+        return hook.copyIcon(hook.plusView, Ui.isNight(activity));
+    }
+
+    /**
+     * The liquid bottom bar's plus button uses the same native action as the
+     * home top-right plus. If another tab is showing, switch to WeChat first so
+     * the native plus panel is opened in its normal state.
+     */
+    static void performHomePlus(final Activity activity) {
+        final HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null) {
+            return;
+        }
+        if (bottomTab > 0) {
+            Object tabView = bottomTabView == null ? null : bottomTabView.get();
+            if (tabView != null) {
+                try {
+                    XposedHelpers.callMethod(tabView, "setTo", 0);
+                    if (hook.decor != null) {
+                        hook.decor.postDelayed(() -> clickPlusWhenReady(hook, 4), 220L);
+                    }
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        clickPlusWhenReady(hook, 4);
+    }
+
+    private static void clickPlusWhenReady(final HomeGlassHook hook, final int attempts) {
+        if (hook == null) {
+            return;
+        }
+        View plus = hook.plusView;
+        if (plus != null) {
+            try {
+                plus.performClick();
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (attempts > 0 && hook.decor != null) {
+            hook.decor.postDelayed(() -> clickPlusWhenReady(hook, attempts - 1), 120L);
+        }
+    }
+
     /** Applies a live GUI change (native list / glass / wallpaper). */
     private void applyConfig() {
         boolean nativeList = HookConfig.nativeList(activity);
