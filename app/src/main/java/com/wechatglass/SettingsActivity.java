@@ -3,16 +3,11 @@ package com.wechatglass;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +17,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
 import android.widget.TextView;
+
+import io.github.yingxingyswx_design.wechatglass.R;
 
 public class SettingsActivity extends Activity {
 
@@ -788,128 +785,32 @@ public class SettingsActivity extends Activity {
     /** WeChat replies with its real state, so the switches never lie. */
     private int versionTapCount;
     private long versionTapLast;
-    private static final int REQ_EASTER_EGG = 4107;
 
     private void onVersionTap() {
         long now = android.os.SystemClock.uptimeMillis();
-        if (now - versionTapLast > 1200L) {
+        if (now - versionTapLast > 1000L) {
             versionTapCount = 0;
         }
         versionTapLast = now;
         versionTapCount++;
-        if (versionTapCount >= 7) {
+        if (versionTapCount >= 2) {
             versionTapCount = 0;
-            requestEasterEggOrShow();
-        }
-    }
-
-    private String easterEggPermission() {
-        return Build.VERSION.SDK_INT >= 33
-                ? android.Manifest.permission.READ_MEDIA_IMAGES
-                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
-    }
-
-    private void requestEasterEggOrShow() {
-        String permission = easterEggPermission();
-        if (checkSelfPermission(permission)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{permission}, REQ_EASTER_EGG);
-            return;
-        }
-        showEasterEgg();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions,
-                                           int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != REQ_EASTER_EGG) {
-            return;
-        }
-        if (grantResults.length > 0 && grantResults[0]
-                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             showEasterEgg();
-        } else {
-            com.wechatglass.m3.M3EDialog.showMessage(this, "需要相册权限",
-                    "彩蛋要读取设备上的最新图片，请授予相册权限后重试。",
-                    "好", null, null, null, null, null, false);
-        }
-    }
-
-    /** 彩蛋图片：取设备相册里最新的一张图片。 */
-    private android.graphics.drawable.Drawable easterEggImage() {
-        String permission = easterEggPermission();
-        if (checkSelfPermission(permission)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return null;
-        }
-        Uri latest = null;
-        try (android.database.Cursor cursor = getContentResolver().query(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                new String[]{MediaStore.Images.Media._ID},
-                null, null, MediaStore.Images.Media.DATE_MODIFIED + " DESC")) {
-            if (cursor != null && cursor.moveToFirst()) {
-                long id = cursor.getLong(0);
-                latest = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        Long.toString(id));
-            }
-        } catch (Throwable ignored) {
-        }
-        if (latest == null) {
-            return null;
-        }
-        try {
-            Bitmap bitmap;
-            if (Build.VERSION.SDK_INT >= 29) {
-                bitmap = getContentResolver().loadThumbnail(latest,
-                        new android.util.Size(dp(560), dp(560)), null);
-            } else {
-                bitmap = decodeSampled(latest, dp(560));
-            }
-            return bitmap == null ? null
-                    : new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private Bitmap decodeSampled(Uri uri, int maxSize) throws Exception {
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-            BitmapFactory.decodeStream(in, null, bounds);
-        }
-        int sample = 1;
-        while (bounds.outWidth / sample > maxSize || bounds.outHeight / sample > maxSize) {
-            sample *= 2;
-        }
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = sample;
-        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-            return BitmapFactory.decodeStream(in, null, options);
         }
     }
 
     private void showEasterEgg() {
-        android.graphics.drawable.Drawable image = easterEggImage();
+        android.graphics.drawable.Drawable image =
+                getResources().getDrawable(R.drawable.easter_egg, getTheme());
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        if (image != null) {
-            ImageView imageView = new ImageView(this);
-            imageView.setAdjustViewBounds(true);
-            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            imageView.setMaxHeight(dp(420));
-            imageView.setImageDrawable(image);
-            box.addView(imageView, new LinearLayout.LayoutParams(-1, -2));
-        } else {
-            TextView placeholder = new TextView(this);
-            placeholder.setText("没有找到最新图片");
-            com.wechatglass.m3.M3Type.apply(placeholder,
-                    com.wechatglass.m3.M3Type.BODY_MEDIUM);
-            placeholder.setGravity(Gravity.CENTER);
-            box.addView(placeholder, new LinearLayout.LayoutParams(-1, -2));
-        }
+        ImageView imageView = new ImageView(this);
+        imageView.setAdjustViewBounds(true);
+        imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        imageView.setMaxHeight(dp(420));
+        imageView.setImageDrawable(image);
+        box.addView(imageView, new LinearLayout.LayoutParams(-1, -2));
         com.wechatglass.m3.M3EDialog.show(this, null, box, "好", null,
                 null, null, null, null, false);
     }

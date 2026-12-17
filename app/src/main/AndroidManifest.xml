@@ -4,11 +4,6 @@
     <!-- Update check against the LSPosed module repo (settings app only). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Easter egg: read the latest image from the gallery. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-
     <!-- Android 11+ package visibility: we only need to see the module we
          integrate (WeChat-LiquidGlass) and the LSPosed manager. -->
     <queries>
