@@ -1,3 +1,25 @@
+# 微信NewUI v1.3.11
+
+- versionCode：`19`
+- versionName：`1.3.11.release`
+- Release tag：`19-1.3.11.release`
+- APK：`wechat-glass-1.3.11.apk`
+- 源码：`wechat-glass-1.3.11-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.11 变更
+
+### 修复
+
+- **莫奈取色默认值不一致**：GUI 中「莫奈取色」默认关闭，但底层 `M3ColorScheme`
+  的默认值仍是开启，导致关闭状态下仍使用系统动态色。现在底层默认也改为关闭，
+  未设置时回落到微信绿主题色 `#07C160`。
+- **消息气泡玻璃染色色板位置与开关**：色板行移到「液态玻璃消息气泡玻璃染色」
+  正下方；染色关闭时色板变灰并禁止点击。
+- **弹窗改为 M3E**：余额警告、检查更新等弹窗不再使用系统 `AlertDialog`，
+  改为按 Material 3 Expressive 规范手绘的 28dp 圆角、`surfaceContainerHigh`
+  容器、6dp elevation、`headlineSmall`/`bodyMedium`/`labelLarge` 文本样式弹窗。
+
 # 微信NewUI v1.3.10
 
 - versionCode：`18`
