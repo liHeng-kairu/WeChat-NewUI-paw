@@ -1798,6 +1798,9 @@ final class HomeGlassHook {
         Object homeUi = fieldOfType(plus, "com.tencent.mm.ui.HomeUI");
         Object menu = homeUi == null ? null
                 : fieldOfType(homeUi, "com.tencent.mm.ui.fh");
+        Log.i(TAG, "bottom plus cls=" + plus.getClass().getName()
+                + " homeUi=" + (homeUi == null ? "null" : homeUi.getClass().getName())
+                + " menu=" + (menu == null ? "null" : menu.getClass().getName()));
         if (menu == null) {
             clickPlusWhenReady(hook, attempts);
             return;
@@ -1816,11 +1819,17 @@ final class HomeGlassHook {
                 } catch (Throwable ignored) {
                 }
             }
-            if (adapter != null && adapter.getCount() > 0
+            int count = adapter == null ? -1 : adapter.getCount();
+            Log.i(TAG, "bottom plus adapter=" + (adapter == null ? "null"
+                    : adapter.getClass().getName()) + " count=" + count);
+            if (adapter != null && count > 0
                     && HomePlusMenu.show(hook.activity, menu, adapter)) {
+                Log.i(TAG, "bottom plus sheet shown");
                 return;
             }
-        } catch (Throwable ignored) {
+            Log.i(TAG, "bottom plus sheet not shown");
+        } catch (Throwable t) {
+            Log.w(TAG, "bottom plus sheet failed", t);
         }
         clickPlusWhenReady(hook, attempts);
     }
