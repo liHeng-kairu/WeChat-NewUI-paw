@@ -154,6 +154,7 @@ public class SettingsActivity extends Activity {
                 "monospace", android.graphics.Typeface.NORMAL));
         versionLabel.setTextColor(onVar);
         versionLabel.setPadding(dp(2), 0, dp(2), dp(8));
+        versionLabel.setOnClickListener(v -> onVersionTap());
         root.addView(versionLabel, lp(-1, -2, 0, 0));
 
         TextView disclaimer = new TextView(this);
@@ -780,6 +781,57 @@ public class SettingsActivity extends Activity {
     }
 
     /** WeChat replies with its real state, so the switches never lie. */
+    private int versionTapCount;
+    private long versionTapLast;
+
+    private void onVersionTap() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - versionTapLast > 1200L) {
+            versionTapCount = 0;
+        }
+        versionTapLast = now;
+        versionTapCount++;
+        if (versionTapCount >= 7) {
+            versionTapCount = 0;
+            showEasterEgg();
+        }
+    }
+
+    /**
+     * 彩蛋图片。现在先返回 null，后续把 p 好的图接进来即可：
+     * 例如 getResources().getDrawable(R.drawable.easter_egg, getTheme())。
+     */
+    private android.graphics.drawable.Drawable easterEggImage() {
+        return null;
+    }
+
+    private void showEasterEgg() {
+        android.graphics.drawable.Drawable image = easterEggImage();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        int pad = dp(12);
+        box.setPadding(pad, pad, pad, pad);
+        if (image != null) {
+            ImageView imageView = new ImageView(this);
+            imageView.setAdjustViewBounds(true);
+            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            imageView.setMaxHeight(dp(420));
+            imageView.setImageDrawable(image);
+            box.addView(imageView, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            TextView placeholder = new TextView(this);
+            placeholder.setText("彩蛋图片待补充");
+            placeholder.setTextSize(14f);
+            placeholder.setGravity(Gravity.CENTER);
+            box.addView(placeholder, new LinearLayout.LayoutParams(-1, -2));
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setView(box)
+                .setPositiveButton("好", null)
+                .show();
+    }
+
     /** Reads the version from the package manager so no generated class is needed. */
     private String moduleVersion() {
         try {
