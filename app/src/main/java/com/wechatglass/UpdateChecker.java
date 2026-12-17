@@ -113,10 +113,8 @@ final class UpdateChecker {
         String message = "当前版本：" + ModuleVersion.NAME
                 + "\n最新版本：" + release.name
                 + (notes.isEmpty() ? "" : "\n\n" + notes);
-        new AlertDialog.Builder(activity)
-                .setTitle("发现新版本")
-                .setMessage(message)
-                .setPositiveButton("前往更新", (dialog, which) -> {
+        com.wechatglass.m3.M3EDialog.showMessage(activity, "发现新版本", message,
+                "前往更新", () -> {
                     try {
                         activity.startActivity(new Intent(Intent.ACTION_VIEW,
                                 Uri.parse(release.apkUrl != null
@@ -124,14 +122,13 @@ final class UpdateChecker {
                     } catch (Throwable ignored) {
                         toast(activity, "没有可用的浏览器");
                     }
-                })
-                .setNeutralButton("跳过此版本", (dialog, which) -> {
+                },
+                "跳过此版本", () -> {
                     activity.getSharedPreferences(PREFS, 0).edit()
                             .putInt(KEY_SKIP, release.code).apply();
                     toast(activity, "已跳过 " + release.name);
-                })
-                .setNegativeButton("稍后", null)
-                .show();
+                },
+                "稍后", null, false);
     }
 
     private static void toast(Context context, String text) {

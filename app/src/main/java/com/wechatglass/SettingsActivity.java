@@ -3,9 +3,12 @@ package com.wechatglass;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -76,6 +79,7 @@ public class SettingsActivity extends Activity {
     private M3Switch bubbleNoRimSwitch;
     private M3Switch stickerRoundSwitch;
     private LinearLayout tintSwatchRow;
+    private android.widget.HorizontalScrollView tintScroll;
     private M3Switch bubbleStyleSwitch;
     private LinearLayout bubbleColorRow;
     private M3Switch unifiedListSwitch;
@@ -542,10 +546,21 @@ public class SettingsActivity extends Activity {
             bubbleGlassTintSwitch.setChecked(on);
             getSharedPreferences(PREFS, 0).edit()
                     .putBoolean(KEY_BUBBLE_GLASS_TINT, on).commit();
+            updateTintSwatchEnabled();
             pushConfig();
         });
         bubbleGlassTintRow.addView(bubbleGlassTintSwitch);
         root.addView(bubbleGlassTintRow, lp(-1, -2, 0, dp(8)));
+
+        tintSwatchRow = new LinearLayout(this);
+        tintSwatchRow.setOrientation(LinearLayout.HORIZONTAL);
+        tintSwatchRow.setPadding(dp(2), dp(2), dp(2), dp(2));
+        tintScroll = new android.widget.HorizontalScrollView(this);
+        tintScroll.setHorizontalScrollBarEnabled(false);
+        tintScroll.addView(tintSwatchRow);
+        root.addView(tintScroll, lp(-1, dp(48), 0, dp(8)));
+        refreshGlassTintSwatches();
+        updateTintSwatchEnabled();
 
         LinearLayout bubbleNoRimRow = new LinearLayout(this);
         bubbleNoRimRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -569,16 +584,6 @@ public class SettingsActivity extends Activity {
         });
         bubbleNoRimRow.addView(bubbleNoRimSwitch);
         root.addView(bubbleNoRimRow, lp(-1, -2, 0, dp(8)));
-
-        tintSwatchRow = new LinearLayout(this);
-        tintSwatchRow.setOrientation(LinearLayout.HORIZONTAL);
-        tintSwatchRow.setPadding(dp(2), dp(2), dp(2), dp(2));
-        android.widget.HorizontalScrollView tintScroll =
-                new android.widget.HorizontalScrollView(this);
-        tintScroll.setHorizontalScrollBarEnabled(false);
-        tintScroll.addView(tintSwatchRow);
-        root.addView(tintScroll, lp(-1, dp(48), 0, dp(8)));
-        refreshGlassTintSwatches();
 
         TextView gatedHint = new TextView(this);
         gatedHint.setText("以上选项均可在原生微信列表下使用；仅「余额卡片」需要开启 Material Design。");
@@ -783,6 +788,7 @@ public class SettingsActivity extends Activity {
     /** WeChat replies with its real state, so the switches never lie. */
     private int versionTapCount;
     private long versionTapLast;
+    private static final int REQ_EASTER_EGG = 4107;
 
     private void onVersionTap() {
         long now = android.os.SystemClock.uptimeMillis();
@@ -793,16 +799,95 @@ public class SettingsActivity extends Activity {
         versionTapCount++;
         if (versionTapCount >= 7) {
             versionTapCount = 0;
-            showEasterEgg();
+            requestEasterEggOrShow();
         }
     }
 
-    /**
-     * 彩蛋图片。现在先返回 null，后续把 p 好的图接进来即可：
-     * 例如 getResources().getDrawable(R.drawable.easter_egg, getTheme())。
-     */
+    private String easterEggPermission() {
+        return Build.VERSION.SDK_INT >= 33
+                ? android.Manifest.permission.READ_MEDIA_IMAGES
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
+    private void requestEasterEggOrShow() {
+        String permission = easterEggPermission();
+        if (checkSelfPermission(permission)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{permission}, REQ_EASTER_EGG);
+            return;
+        }
+        showEasterEgg();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_EASTER_EGG) {
+            return;
+        }
+        if (grantResults.length > 0 && grantResults[0]
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            showEasterEgg();
+        } else {
+            com.wechatglass.m3.M3EDialog.showMessage(this, "需要相册权限",
+                    "彩蛋要读取设备上的最新图片，请授予相册权限后重试。",
+                    "好", null, null, null, null, null, false);
+        }
+    }
+
+    /** 彩蛋图片：取设备相册里最新的一张图片。 */
     private android.graphics.drawable.Drawable easterEggImage() {
-        return null;
+        String permission = easterEggPermission();
+        if (checkSelfPermission(permission)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
+        Uri latest = null;
+        try (android.database.Cursor cursor = getContentResolver().query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Images.Media._ID},
+                null, null, MediaStore.Images.Media.DATE_MODIFIED + " DESC")) {
+            if (cursor != null && cursor.moveToFirst()) {
+                long id = cursor.getLong(0);
+                latest = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        Long.toString(id));
+            }
+        } catch (Throwable ignored) {
+        }
+        if (latest == null) {
+            return null;
+        }
+        try {
+            Bitmap bitmap;
+            if (Build.VERSION.SDK_INT >= 29) {
+                bitmap = getContentResolver().loadThumbnail(latest,
+                        new android.util.Size(dp(560), dp(560)), null);
+            } else {
+                bitmap = decodeSampled(latest, dp(560));
+            }
+            return bitmap == null ? null
+                    : new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private Bitmap decodeSampled(Uri uri, int maxSize) throws Exception {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        int sample = 1;
+        while (bounds.outWidth / sample > maxSize || bounds.outHeight / sample > maxSize) {
+            sample *= 2;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            return BitmapFactory.decodeStream(in, null, options);
+        }
     }
 
     private void showEasterEgg() {
@@ -810,8 +895,6 @@ public class SettingsActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        int pad = dp(12);
-        box.setPadding(pad, pad, pad, pad);
         if (image != null) {
             ImageView imageView = new ImageView(this);
             imageView.setAdjustViewBounds(true);
@@ -821,15 +904,14 @@ public class SettingsActivity extends Activity {
             box.addView(imageView, new LinearLayout.LayoutParams(-1, -2));
         } else {
             TextView placeholder = new TextView(this);
-            placeholder.setText("彩蛋图片待补充");
-            placeholder.setTextSize(14f);
+            placeholder.setText("没有找到最新图片");
+            com.wechatglass.m3.M3Type.apply(placeholder,
+                    com.wechatglass.m3.M3Type.BODY_MEDIUM);
             placeholder.setGravity(Gravity.CENTER);
             box.addView(placeholder, new LinearLayout.LayoutParams(-1, -2));
         }
-        new android.app.AlertDialog.Builder(this)
-                .setView(box)
-                .setPositiveButton("好", null)
-                .show();
+        com.wechatglass.m3.M3EDialog.show(this, null, box, "好", null,
+                null, null, null, null, false);
     }
 
     /** Reads the version from the package manager so no generated class is needed. */
@@ -929,6 +1011,7 @@ public class SettingsActivity extends Activity {
                     if (bubbleGlassTintSwitch != null) {
                         bubbleGlassTintSwitch.setCheckedNoAnim(on);
                     }
+                    updateTintSwatchEnabled();
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_GLASS_TINT, on).apply();
                 }
@@ -1380,6 +1463,21 @@ public class SettingsActivity extends Activity {
 
     private void refreshGlassTintSwatches() {
         refreshColorSwatches(tintSwatchRow, KEY_BUBBLE_GLASS_TINT_COLOR, 0xFF07C160);
+        updateTintSwatchEnabled();
+    }
+
+    private void updateTintSwatchEnabled() {
+        boolean on = bubbleGlassTintSwitch == null || bubbleGlassTintSwitch.isChecked();
+        if (tintSwatchRow != null) {
+            tintSwatchRow.setAlpha(on ? 1f : 0.38f);
+            for (int i = 0; i < tintSwatchRow.getChildCount(); i++) {
+                tintSwatchRow.getChildAt(i).setEnabled(on);
+            }
+        }
+        if (tintScroll != null) {
+            tintScroll.setEnabled(on);
+            tintScroll.setAlpha(on ? 1f : 0.85f);
+        }
     }
 
     private void refreshBubbleColorSwatches() {
@@ -1452,25 +1550,15 @@ public class SettingsActivity extends Activity {
 
     /** Red warning shown before the balance card can be enabled. */
     private void showBalanceWarning() {
-        com.wechatglass.m3.M3ColorScheme scheme =
-                com.wechatglass.m3.M3Theme.colors(this);
-        TextView message = new TextView(this);
-        message.setText("开启后会大幅度提高封号风险，如果账号封禁，本模块的开发者概不负责");
-        message.setTextSize(16f);
-        message.setTextColor(scheme.error);
-        int pad = dp(20);
-        message.setPadding(pad, pad, pad, pad);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("警告")
-                .setView(message)
-                .setPositiveButton("仍然开启", (dialog, which) -> {
+        com.wechatglass.m3.M3EDialog.showMessage(this, "警告",
+                "开启后会大幅度提高封号风险，如果账号封禁，本模块的开发者概不负责",
+                "仍然开启", () -> {
                     balanceCardSwitch.setCheckedNoAnim(true);
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BALANCE_CARD, true).commit();
                     pushConfig();
-                })
-                .setNegativeButton("取消", null)
-                .show();
+                },
+                null, null, "取消", null, true);
     }
     /** Keeps the Material Design dependent switches in sync with the mode. */
     private void updateM3GatedSwitches() {
