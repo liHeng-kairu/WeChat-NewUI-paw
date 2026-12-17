@@ -1769,14 +1769,79 @@ final class HomeGlassHook {
                 try {
                     XposedHelpers.callMethod(tabView, "setTo", 0);
                     if (hook.decor != null) {
-                        hook.decor.postDelayed(() -> clickPlusWhenReady(hook, 4), 220L);
+                        hook.decor.postDelayed(() -> showBottomPlus(hook, 4), 220L);
                     }
                     return;
                 } catch (Throwable ignored) {
                 }
             }
         }
-        clickPlusWhenReady(hook, 4);
+        showBottomPlus(hook, 4);
+    }
+
+    /**
+     * Reuses WeChat's native plus menu rows and click actions, but shows them
+     * in a bottom sheet above the liquid tab bar instead of under the
+     * top-right native plus.
+     */
+    private static void showBottomPlus(final HomeGlassHook hook, final int attempts) {
+        if (hook == null) {
+            return;
+        }
+        View plus = hook.plusView;
+        if (plus == null || hook.activity == null) {
+            if (attempts > 0 && hook.decor != null) {
+                hook.decor.postDelayed(() -> showBottomPlus(hook, attempts - 1), 120L);
+            }
+            return;
+        }
+        Object homeUi = fieldOfType(plus, "com.tencent.mm.ui.HomeUI");
+        Object menu = homeUi == null ? null
+                : fieldOfType(homeUi, "com.tencent.mm.ui.fh");
+        if (menu == null) {
+            clickPlusWhenReady(hook, attempts);
+            return;
+        }
+        try {
+            android.widget.BaseAdapter adapter = null;
+            try {
+                adapter = (android.widget.BaseAdapter) XposedHelpers.callMethod(menu, "b");
+            } catch (Throwable ignored) {
+            }
+            if (adapter == null || adapter.getCount() <= 0) {
+                XposedHelpers.callMethod(homeUi, "s");
+                XposedHelpers.callMethod(menu, "a");
+                try {
+                    adapter = (android.widget.BaseAdapter) XposedHelpers.callMethod(menu, "b");
+                } catch (Throwable ignored) {
+                }
+            }
+            if (adapter != null && adapter.getCount() > 0
+                    && HomePlusMenu.show(hook.activity, menu, adapter)) {
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        clickPlusWhenReady(hook, attempts);
+    }
+
+    /** Finds the first field whose declared type matches the host class. */
+    private static Object fieldOfType(Object target, String typeName) {
+        try {
+            for (Class<?> c = target.getClass(); c != null && c != Object.class;
+                 c = c.getSuperclass()) {
+                java.lang.reflect.Field[] fields = c.getDeclaredFields();
+                for (java.lang.reflect.Field field : fields) {
+                    if (!typeName.equals(field.getType().getName())) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    return field.get(target);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static void clickPlusWhenReady(final HomeGlassHook hook, final int attempts) {
