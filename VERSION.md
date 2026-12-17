@@ -1,3 +1,23 @@
+# 微信NewUI v1.3.10
+
+- versionCode：`18`
+- versionName：`1.3.10.release`
+- Release tag：`18-1.3.10.release`
+- APK：`wechat-glass-1.3.10.apk`
+- 源码：`wechat-glass-1.3.10-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.10 变更
+
+### 修复
+
+- **微信 Tinker 热修复导致全部 Hook 失效**：微信应用热修复后会用新的
+  `DelegateLastClassLoader` 替换 `LoadedApk.mClassLoader`，之前装在旧
+  classloader 上的 `LauncherUI` / `ChattingUI` 等 Hook 全部命中失败。现在模块
+  启动后会监听 `LoadedApk.getClassLoader()`，发现 classloader 被替换后用新
+  classloader 重新安装全部 Hook。
+- 不新增任何 Hook 点，只重复安装现有 Hook；旧版 8.0.79 / 8.0.81 兼容逻辑不变。
+
 # 微信NewUI v1.3.9
 
 - versionCode：`17`
