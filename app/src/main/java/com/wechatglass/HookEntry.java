@@ -112,6 +112,8 @@ public class HookEntry implements IXposedHookLoadPackage {
                     @Override
                     protected void afterHookedMethod(MethodHookParam param) {
                         try {
+                            XposedBridge.log(TAG + " LAUNCHER onCreate hit "
+                                    + param.thisObject.getClass().getName());
                             if (param.thisObject instanceof Activity) {
                                 HomeGlassHook.logIntent(
                                         ((Activity) param.thisObject).getIntent(), "onCreate");
