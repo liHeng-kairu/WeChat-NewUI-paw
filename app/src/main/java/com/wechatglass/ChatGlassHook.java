@@ -1370,22 +1370,16 @@ final class ChatGlassHook {
                 }
             }
         }
-        if (bottomProgressiveBlur == null && scrollLayout instanceof ViewGroup
-                && footer != null) {
-            ViewGroup scrollGroup = (ViewGroup) scrollLayout;
-            ViewGroup backdrop = chatContentGroup != null ? chatContentGroup : (ViewGroup) bgParent;
-            if (backdrop != scrollGroup && backdrop != decor) {
-                View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
-                        activity, backdrop, night, 16f, true);
-                if (blur != null) {
-                    bottomProgressiveBlur = blur;
-                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 108f));
-                    lp.gravity = Gravity.BOTTOM;
-                    int footerIdx = scrollGroup.indexOfChild(footer);
-                    scrollGroup.addView(blur,
-                            footerIdx >= 0 ? footerIdx : 0, lp);
-                }
+        if (bottomProgressiveBlur == null && chatContentGroup != null
+                && bgView instanceof ViewGroup) {
+            View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                    activity, (ViewGroup) bgView, night, 16f, true);
+            if (blur != null) {
+                bottomProgressiveBlur = blur;
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 108f));
+                lp.gravity = Gravity.BOTTOM;
+                chatContentGroup.addView(blur, lp);
             }
         }
         for (View ch : chips) {

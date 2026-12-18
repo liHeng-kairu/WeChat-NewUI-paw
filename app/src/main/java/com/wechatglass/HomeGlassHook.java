@@ -3366,10 +3366,26 @@ final class HomeGlassHook {
 
     private void ensureHomeBottomProgressiveBlur(ViewGroup bg) {
         if (bottomProgressiveBlur != null || activity == null
-                || bg == null || !(decor instanceof ViewGroup)) {
+                || bg == null || decor == null) {
             return;
         }
-        ViewGroup host = (ViewGroup) decor;
+        // Place directly below LiquidGlassHostLayout so the bottom nav stays crisp.
+        View liquidHost = Ui.findByClassContains(decor, "LiquidGlassHostLayout");
+        ViewGroup host = null;
+        int insertIdx = -1;
+        if (liquidHost != null && liquidHost.getParent() instanceof ViewGroup) {
+            host = (ViewGroup) liquidHost.getParent();
+            insertIdx = host.indexOfChild(liquidHost);
+        } else {
+            View content = decor.findViewById(android.R.id.content);
+            if (content instanceof ViewGroup) {
+                host = (ViewGroup) content;
+                insertIdx = host.getChildCount();
+            }
+        }
+        if (host == null) {
+            return;
+        }
         View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
                 activity, bg, Ui.isNight(activity), 16f, true);
         if (blur == null) {
@@ -3379,17 +3395,7 @@ final class HomeGlassHook {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 116f));
         lp.gravity = Gravity.BOTTOM;
-        // Place above content but below any floating overlay / bottom liquid bar.
-        int insertIdx = host.getChildCount();
-        for (int i = 0; i < host.getChildCount(); i++) {
-            View child = host.getChildAt(i);
-            if (child == overlay
-                    || child.getClass().getName().contains("LiquidGlassHostLayout")) {
-                insertIdx = i;
-                break;
-            }
-        }
-        host.addView(blur, insertIdx, lp);
+        host.addView(blur, Math.max(0, insertIdx), lp);
     }
 
     private void applyChip(GlassChipView chip, int x, int y, int width, int height, float radius) {
