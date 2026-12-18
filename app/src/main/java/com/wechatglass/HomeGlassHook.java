@@ -3365,14 +3365,11 @@ final class HomeGlassHook {
     }
 
     private void ensureHomeBottomProgressiveBlur(ViewGroup bg) {
-        if (bottomProgressiveBlur != null || activity == null || bg == null) {
+        if (bottomProgressiveBlur != null || activity == null
+                || bg == null || !(decor instanceof ViewGroup)) {
             return;
         }
-        ViewParent parent = bg.getParent();
-        if (!(parent instanceof ViewGroup) || parent == decor) {
-            return;
-        }
-        ViewGroup host = (ViewGroup) parent;
+        ViewGroup host = (ViewGroup) decor;
         View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
                 activity, bg, Ui.isNight(activity), 16f, true);
         if (blur == null) {
@@ -3382,7 +3379,17 @@ final class HomeGlassHook {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 116f));
         lp.gravity = Gravity.BOTTOM;
-        host.addView(blur, lp);
+        // Place above content but below any floating overlay / bottom liquid bar.
+        int insertIdx = host.getChildCount();
+        for (int i = 0; i < host.getChildCount(); i++) {
+            View child = host.getChildAt(i);
+            if (child == overlay
+                    || child.getClass().getName().contains("LiquidGlassHostLayout")) {
+                insertIdx = i;
+                break;
+            }
+        }
+        host.addView(blur, insertIdx, lp);
     }
 
     private void applyChip(GlassChipView chip, int x, int y, int width, int height, float radius) {
