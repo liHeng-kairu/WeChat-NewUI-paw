@@ -3173,7 +3173,8 @@ final class HomeGlassHook {
         if (overlay != null) {
             int overlayHeight = Math.max(height,
                     top + chipHeight + Ui.dp(activity, 4f));
-            int blurHeight = overlayHeight + Ui.dp(activity, 24f);
+            int minBlurHeight = status + Ui.dp(activity, 76f);
+            int blurHeight = Math.max(overlayHeight + Ui.dp(activity, 24f), minBlurHeight);
             ViewGroup.LayoutParams op = overlay.getLayoutParams();
             if (op != null && op.height != blurHeight) {
                 op.height = blurHeight;
