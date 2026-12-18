@@ -1,3 +1,16 @@
+# 微信NewUI v1.3.12
+
+- versionCode：`20`
+- versionName：`1.3.12.release`
+- Release tag：`20-1.3.12.release`
+- APK：`wechat-glass-1.3.12.apk`
+- 源码：`wechat-glass-1.3.12-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.12 变更
+
+- 增加了渐进模糊和导航栏加号。
+
 # 微信NewUI v1.3.11
 
 - versionCode：`19`

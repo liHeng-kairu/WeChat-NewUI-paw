@@ -9,8 +9,8 @@ package com.wechatglass;
  */
 final class ModuleVersion {
 
-    static final String NAME = "1.3.11.release";
-    static final int CODE = 19;
+    static final String NAME = "1.3.12.release";
+    static final int CODE = 20;
 
     private ModuleVersion() {
     }
