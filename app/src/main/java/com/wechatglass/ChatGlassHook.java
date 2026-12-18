@@ -1355,10 +1355,16 @@ final class ChatGlassHook {
                         activity, backdrop, night, 16f);
                 if (blur != null) {
                     topProgressiveBlur = blur;
-                    int blurH = Ui.statusBarHeight(decor) + Ui.dp(activity, 80f);
+                    host.setClipChildren(false);
+                    host.setClipToPadding(false);
+                    int[] hl = new int[2];
+                    host.getLocationOnScreen(hl);
+                    int topOffset = Math.max(0, hl[1]);
+                    int blurH = topOffset + Ui.statusBarHeight(decor) + Ui.dp(activity, 80f);
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, blurH);
                     lp.gravity = Gravity.TOP;
+                    lp.topMargin = -topOffset;
                     host.addView(blur, 0, lp);
                 }
             }
