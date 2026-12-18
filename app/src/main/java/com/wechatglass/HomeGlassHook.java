@@ -266,6 +266,12 @@ final class HomeGlassHook {
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
             // and the native one hidden without running the full geometry pass.
             keepNativeBarHidden();
+            if (bottomProgressiveBlur == null) {
+                View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+                if (bg instanceof ViewGroup) {
+                    ensureHomeBottomProgressiveBlur((ViewGroup) bg);
+                }
+            }
             suppressTaskBarHeader();
             clearStatusBarScrim();
             if (tabMode == 0) {
@@ -3369,23 +3375,14 @@ final class HomeGlassHook {
                 || bg == null || decor == null) {
             return;
         }
-        // Place directly below LiquidGlassHostLayout so the bottom nav stays crisp.
+        // Wait until LiquidGlassHostLayout is mounted so we always insert
+        // strictly below it in the same parent container.
         View liquidHost = Ui.findByClassContains(decor, "LiquidGlassHostLayout");
-        ViewGroup host = null;
-        int insertIdx = -1;
-        if (liquidHost != null && liquidHost.getParent() instanceof ViewGroup) {
-            host = (ViewGroup) liquidHost.getParent();
-            insertIdx = host.indexOfChild(liquidHost);
-        } else {
-            View content = decor.findViewById(android.R.id.content);
-            if (content instanceof ViewGroup) {
-                host = (ViewGroup) content;
-                insertIdx = host.getChildCount();
-            }
-        }
-        if (host == null) {
+        if (liquidHost == null || !(liquidHost.getParent() instanceof ViewGroup)) {
             return;
         }
+        ViewGroup host = (ViewGroup) liquidHost.getParent();
+        int insertIdx = host.indexOfChild(liquidHost);
         View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
                 activity, bg, Ui.isNight(activity), 16f, true);
         if (blur == null) {
