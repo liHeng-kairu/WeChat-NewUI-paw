@@ -90,6 +90,7 @@ final class ChatGlassHook {
     private GlassChipView backChip;
     private GlassChipView titleChip;
     private GlassChipView menuChip;
+    private View topProgressiveBlur;
 
     private boolean attached;
     private boolean supportActionBar;
@@ -1345,6 +1346,23 @@ final class ChatGlassHook {
         View[] chips = {backChip, titleChip, menuChip};
         boolean night = Ui.isNight(activity);
         float density = activity.getResources().getDisplayMetrics().density;
+        if (topProgressiveBlur == null && backChip != null
+                && backChip.getParent() instanceof ViewGroup) {
+            ViewGroup host = (ViewGroup) backChip.getParent();
+            ViewGroup backdrop = chatContentGroup != null ? chatContentGroup : (ViewGroup) bgParent;
+            if (backdrop != host && backdrop != decor) {
+                View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                        activity, backdrop, night, 16f);
+                if (blur != null) {
+                    topProgressiveBlur = blur;
+                    int blurH = Ui.statusBarHeight(decor) + Ui.dp(activity, 80f);
+                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, blurH);
+                    lp.gravity = Gravity.TOP;
+                    host.addView(blur, 0, lp);
+                }
+            }
+        }
         for (View ch : chips) {
             if (ch == null || ch.getWidth() <= 0 || ch.getHeight() <= 0) continue;
             if (!(ch.getParent() instanceof ViewGroup)) continue;

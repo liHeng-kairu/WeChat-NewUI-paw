@@ -220,6 +220,7 @@ final class HomeGlassHook {
 
     private FrameLayout overlay;
     private GlassLayerView glassLayer;
+    private View progressiveBlur;
     private boolean homeWallLoop;
     private int homeWallTicks;
     private int scrollLogCount;
@@ -3161,11 +3162,13 @@ final class HomeGlassHook {
         if (overlay != null) {
             int overlayHeight = Math.max(height,
                     top + chipHeight + Ui.dp(activity, 4f));
+            int blurHeight = overlayHeight + Ui.dp(activity, 24f);
             ViewGroup.LayoutParams op = overlay.getLayoutParams();
-            if (op != null && op.height != overlayHeight) {
-                op.height = overlayHeight;
+            if (op != null && op.height != blurHeight) {
+                op.height = blurHeight;
                 overlay.setLayoutParams(op);
             }
+            ensureHomeProgressiveBlur(blurHeight);
             if (overlay.getTranslationY() != 0f) {
                 overlay.setTranslationY(0f);
             }
@@ -3325,6 +3328,34 @@ final class HomeGlassHook {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    private void ensureHomeProgressiveBlur(int height) {
+        if (overlay == null || activity == null) {
+            return;
+        }
+        if (progressiveBlur != null && progressiveBlur.getParent() == overlay) {
+            ViewGroup.LayoutParams lp = progressiveBlur.getLayoutParams();
+            if (lp != null && lp.height != height) {
+                lp.height = height;
+                progressiveBlur.setLayoutParams(lp);
+            }
+            return;
+        }
+        View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+        if (!(bg instanceof ViewGroup) || bg == decor || bg == overlay) {
+            return;
+        }
+        View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                activity, (ViewGroup) bg, Ui.isNight(activity), 16f);
+        if (blur == null) {
+            return;
+        }
+        progressiveBlur = blur;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height);
+        lp.gravity = Gravity.TOP;
+        overlay.addView(blur, 0, lp);
     }
 
     private void applyChip(GlassChipView chip, int x, int y, int width, int height, float radius) {

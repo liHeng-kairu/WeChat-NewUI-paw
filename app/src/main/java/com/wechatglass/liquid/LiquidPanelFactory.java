@@ -30,6 +30,20 @@ public final class LiquidPanelFactory {
         return v;
     }
 
+    /** Creates a top-down progressive blur view (API 31+). */
+    public static View createProgressiveBlur(Context ctx, ViewGroup backdrop,
+                                             boolean night, float blurDp) {
+        if (ctx == null || backdrop == null) {
+            return null;
+        }
+        try {
+            return new ProgressiveBlurView(ctx, backdrop, night, blurDp);
+        } catch (Throwable t) {
+            LiquidGlassModule.logErr("progressive blur create failed", t);
+            return null;
+        }
+    }
+
     /**
      * Updates an existing panel's corner radius (the input bar changes from a
      * capsule to a rounded rectangle when the text wraps).
