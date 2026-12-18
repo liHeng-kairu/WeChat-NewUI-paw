@@ -91,6 +91,7 @@ final class ChatGlassHook {
     private GlassChipView titleChip;
     private GlassChipView menuChip;
     private View topProgressiveBlur;
+    private View bottomProgressiveBlur;
 
     private boolean attached;
     private boolean supportActionBar;
@@ -1366,6 +1367,22 @@ final class ChatGlassHook {
                     lp.gravity = Gravity.TOP;
                     lp.topMargin = -topOffset;
                     host.addView(blur, 0, lp);
+                }
+            }
+        }
+        if (bottomProgressiveBlur == null && contentFrame != null && footer != null) {
+            ViewGroup backdrop = chatContentGroup != null ? chatContentGroup : (ViewGroup) bgParent;
+            if (backdrop != contentFrame && backdrop != decor) {
+                View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                        activity, backdrop, night, 16f, true);
+                if (blur != null) {
+                    bottomProgressiveBlur = blur;
+                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 108f));
+                    lp.gravity = Gravity.BOTTOM;
+                    int footerIdx = contentFrame.indexOfChild(footer);
+                    contentFrame.addView(blur,
+                            footerIdx >= 0 ? footerIdx : contentFrame.getChildCount(), lp);
                 }
             }
         }

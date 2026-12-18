@@ -33,11 +33,17 @@ public final class LiquidPanelFactory {
     /** Creates a top-down progressive blur view (API 31+). */
     public static View createProgressiveBlur(Context ctx, ViewGroup backdrop,
                                              boolean night, float blurDp) {
+        return createProgressiveBlur(ctx, backdrop, night, blurDp, false);
+    }
+
+    /** Creates a progressive blur view (API 31+); {@code bottomUp} fades from bottom to top. */
+    public static View createProgressiveBlur(Context ctx, ViewGroup backdrop,
+                                             boolean night, float blurDp, boolean bottomUp) {
         if (ctx == null || backdrop == null) {
             return null;
         }
         try {
-            return new ProgressiveBlurView(ctx, backdrop, night, blurDp);
+            return new ProgressiveBlurView(ctx, backdrop, night, blurDp, bottomUp);
         } catch (Throwable t) {
             LiquidGlassModule.logErr("progressive blur create failed", t);
             return null;

@@ -28,6 +28,7 @@ final class ProgressiveBlurView extends View {
 
     private final WeakReference<ViewGroup> mBackdropRef;
     private final float mBlurPx;
+    private final boolean mBottomUp;
     private boolean mNight;
 
     private final RenderNode mNode = new RenderNode("wxProgressiveBlur");
@@ -47,12 +48,14 @@ final class ProgressiveBlurView extends View {
         }
     };
 
-    ProgressiveBlurView(Context ctx, ViewGroup backdrop, boolean night, float blurDp) {
+    ProgressiveBlurView(Context ctx, ViewGroup backdrop, boolean night,
+                        float blurDp, boolean bottomUp) {
         super(ctx);
         mBackdropRef = new WeakReference<>(backdrop);
         float density = ctx.getResources().getDisplayMetrics().density;
         mBlurPx = Math.max(1f, (blurDp > 0f ? blurDp : DEFAULT_BLUR_DP) * density);
         mNight = night;
+        mBottomUp = bottomUp;
         mMaskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         setClickable(false);
         setFocusable(false);
@@ -131,11 +134,14 @@ final class ProgressiveBlurView extends View {
 
         if (mMaskH != h) {
             mMaskH = h;
+            int[] colors = mBottomUp
+                    ? new int[]{0x00FFFFFF, 0xCCFFFFFF, 0xFFFFFFFF}
+                    : new int[]{0xFFFFFFFF, 0xCCFFFFFF, 0x00FFFFFF};
+            float[] stops = mBottomUp
+                    ? new float[]{0f, 0.45f, 1f}
+                    : new float[]{0f, 0.55f, 1f};
             mMaskPaint.setShader(new LinearGradient(
-                    0f, 0f, 0f, h,
-                    new int[]{0xFFFFFFFF, 0xCCFFFFFF, 0x00FFFFFF},
-                    new float[]{0f, 0.55f, 1f},
-                    Shader.TileMode.CLAMP));
+                    0f, 0f, 0f, h, colors, stops, Shader.TileMode.CLAMP));
         }
 
         int save = canvas.saveLayer(0f, 0f, w, h, null);

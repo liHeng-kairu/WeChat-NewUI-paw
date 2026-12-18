@@ -221,6 +221,7 @@ final class HomeGlassHook {
     private FrameLayout overlay;
     private GlassLayerView glassLayer;
     private View progressiveBlur;
+    private View bottomProgressiveBlur;
     private boolean homeWallLoop;
     private int homeWallTicks;
     private int scrollLogCount;
@@ -2059,6 +2060,10 @@ final class HomeGlassHook {
         if (overlay != null) {
             overlay.setVisibility(full && !miniProgramShown ? View.VISIBLE : View.GONE);
         }
+        if (bottomProgressiveBlur != null) {
+            bottomProgressiveBlur.setVisibility(
+                    full && !miniProgramShown ? View.VISIBLE : View.GONE);
+        }
         if (!full) {
             setFrostEnabled(false, 0);
         }
@@ -3356,6 +3361,28 @@ final class HomeGlassHook {
                 ViewGroup.LayoutParams.MATCH_PARENT, height);
         lp.gravity = Gravity.TOP;
         overlay.addView(blur, 0, lp);
+        ensureHomeBottomProgressiveBlur((ViewGroup) bg);
+    }
+
+    private void ensureHomeBottomProgressiveBlur(ViewGroup bg) {
+        if (bottomProgressiveBlur != null || activity == null || bg == null) {
+            return;
+        }
+        ViewParent parent = bg.getParent();
+        if (!(parent instanceof ViewGroup) || parent == decor) {
+            return;
+        }
+        ViewGroup host = (ViewGroup) parent;
+        View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                activity, bg, Ui.isNight(activity), 16f, true);
+        if (blur == null) {
+            return;
+        }
+        bottomProgressiveBlur = blur;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 116f));
+        lp.gravity = Gravity.BOTTOM;
+        host.addView(blur, lp);
     }
 
     private void applyChip(GlassChipView chip, int x, int y, int width, int height, float radius) {

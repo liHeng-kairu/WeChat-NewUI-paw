@@ -53,6 +53,14 @@ class M3ContactsPage extends M3PageBase {
             // Insert right above the list and below the heading text.
             addView(blur, indexOfChild(list) + 1, blurLp);
         }
+        View bottomBlur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                context, list, scheme.dark, 16f, true);
+        if (bottomBlur != null) {
+            FrameLayout.LayoutParams bottomLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, M3Theme.dp(context, 116f));
+            bottomLp.gravity = Gravity.BOTTOM;
+            addView(bottomBlur, indexOfChild(list) + 1, bottomLp);
+        }
 
         list.setAdapter(adapter);
         indexBar = new LinearLayout(context);
