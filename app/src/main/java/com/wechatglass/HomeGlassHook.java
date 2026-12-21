@@ -2487,6 +2487,8 @@ final class HomeGlassHook {
     private String nativeDeviceText;
     private String nativeNoteText;
     private int nativeRowTries;
+    private long lastNativeRowScan;
+    private long lastNativeCandidateLog;
 
     /**
      * Reuses WeChat's own header rows: {@code xq4.q} is the logged-in-device
@@ -2494,14 +2496,23 @@ final class HomeGlassHook {
      * We only read their text and forward clicks, so behaviour stays native.
      */
     private void scanNativeRows() {
-        if (decor == null || nativeRowTries > 10) {
+        if (decor == null) {
             return;
         }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastNativeRowScan < 1000L) {
+            return;
+        }
+        lastNativeRowScan = now;
         nativeRowTries++;
         if (nativeRowTries == 1) {
             logXq4Rows(decor);
         }
-        View device = findXq4(decor, "xq4.q");        if (device != null) {
+        View taskBar = Ui.findByClassContains(decor, "TaskBarContainer");
+        View device = findXq4(decor, "xq4.q");
+        if (device == null && taskBar != null) {
+            device = findXq4(taskBar, "xq4.q");
+        }        if (device != null) {
             nativeDeviceRow = device;
             String text = firstText(device);
             if (text != null && text.length() > 0) {
@@ -2509,6 +2520,15 @@ final class HomeGlassHook {
             }
         }
         View note = findXq4Note(decor);
+        if (note == null && taskBar != null) {
+            note = findXq4Note(taskBar);
+        }
+        if (note == null && taskBar != null) {
+            note = findClickableByDesc(taskBar, "メモ", "ノート", "笔记");
+        }
+        if (note == null && taskBar != null) {
+            note = findClickableByText(taskBar, "笔记");
+        }
         if (note == null) {
             note = findClickableByDesc(decor, "メモ", "ノート", "笔记");
         }
@@ -2516,7 +2536,10 @@ final class HomeGlassHook {
             note = findClickableByText(decor, "置顶笔记");
         }
         if (note == null) {
-            logNoteCandidates(decor, 0);
+            if (now - lastNativeCandidateLog > 3000L) {
+                lastNativeCandidateLog = now;
+                logNoteCandidates(decor, 0);
+            }
         }
         if (note != null) {
             nativeNoteRow = note;
