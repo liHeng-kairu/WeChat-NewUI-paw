@@ -2622,7 +2622,7 @@ final class HomeGlassHook {
     }
 
     private void logNoteCandidates(View root, int depth) {
-        if (root == null || depth > 16 || root == categoryPage) {
+        if (root == null || depth > 40 || root == categoryPage) {
             return;
         }
         String cls = root.getClass().getName();
