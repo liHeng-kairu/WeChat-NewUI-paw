@@ -2543,6 +2543,9 @@ final class HomeGlassHook {
         }
         if (note != null) {
             nativeNoteRow = note;
+            Log.i("WeChatGlass", "HL note row cls=" + note.getClass().getName()
+                    + " click=" + note.isClickable() + " text=" + firstText(note)
+                    + " desc=" + note.getContentDescription());
             String text = firstText(note);
             if (text != null && text.length() > 0 && !"置顶笔记".equals(text)) {
                 nativeNoteText = text;
