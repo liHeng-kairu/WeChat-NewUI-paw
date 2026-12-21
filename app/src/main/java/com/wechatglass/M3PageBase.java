@@ -97,10 +97,6 @@ class M3PageBase extends FrameLayout {
             }
         }
         onStatusBarInsetChanged(topBar);
-        android.util.Log.i("WeChatGlassPages", "page inset=" + insetTop
-                + " topBar=" + topBar + " headingTop=" + (titleLp == null ? -1 : titleLp.topMargin)
-                + " listTop=" + (list.getLayoutParams() instanceof FrameLayout.LayoutParams
-                        ? ((FrameLayout.LayoutParams) list.getLayoutParams()).topMargin : -1));
     }
 
     protected void onStatusBarInsetChanged(int topBar) {
