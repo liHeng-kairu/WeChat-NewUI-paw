@@ -1,3 +1,22 @@
+# 微信NewUI v1.3.14
+
+- versionCode：`22`
+- versionName：`1.3.14.release`
+- Release tag：`22-1.3.14.release`
+- APK：`wechat-glass-1.3.14.apk`
+- 源码：`wechat-glass-1.3.14-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.14 变更
+
+- App 界面翻新为 Miuix 设计并作为默认风格，关于页可切换回 Material 3 Expressive。
+- 新增悬浮液态玻璃导航栏，包含设置 / 关于两个页面、选中指示动画和页面切换动画。
+- 新增关于页：应用信息、外观切换，以及主要维护者、开发贡献者、组件贡献者名单；贡献者头像为圆形，相关条目可点击跳转 GitHub。
+- 设置页按分组拆分为独立卡片，放大卡片留白；红字提示移至关于页。
+- 玻璃参数滑块、开关和导航图标跟随风格配色，导航选中图标改为黑色 / 深色。
+- 更换 App 图标为白色猫头黑底，并支持 Android 13+ 主题图标（Monochrome）。
+- 统一 Project README 中的 Material 3 Expressive 命名。
+
 # 微信NewUI v1.3.13
 
 - versionCode：`21`
