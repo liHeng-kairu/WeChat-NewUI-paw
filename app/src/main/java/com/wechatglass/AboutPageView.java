@@ -59,7 +59,7 @@ final class AboutPageView extends ScrollView {
         ver.setPadding(0, dp(4), 0, dp(10));
         intro.addView(ver);
         TextView desc = new TextView(activity);
-        desc.setText("给微信换上 Material 3 Expressive 界面与液态玻璃的 LSPosed 模块。\n仅用于学习交流，修改微信界面存在封号风险。");
+        desc.setText("给微信换上 Material 3 Express 界面与液态玻璃的 LSPosed 模块。\n仅用于学习交流，修改微信界面存在封号风险。");
         desc.setTextSize(14f);
         desc.setLineSpacing(0, 1.25f);
         desc.setTextColor(Miuix.secondary(activity));
@@ -91,7 +91,7 @@ final class AboutPageView extends ScrollView {
         styleTitle.setTextColor(Miuix.text(activity));
         styleTexts.addView(styleTitle);
         TextView styleSub = new TextView(activity);
-        styleSub.setText("关闭时使用 Material Design 3");
+        styleSub.setText("关闭时使用 Material 3 Express");
         styleSub.setTextSize(13f);
         styleSub.setTextColor(Miuix.secondary(activity));
         styleSub.setPadding(0, dp(2), 0, 0);
@@ -114,16 +114,22 @@ final class AboutPageView extends ScrollView {
         root.addView(section("主要维护者"));
         LinearLayout maintainers = card();
         addContributor(maintainers, "Paw", "@yingxingyswx-design",
-                R.drawable.avatar_paw, true);
+                R.drawable.avatar_paw, "https://github.com/yingxingyswx-design");
         root.addView(maintainers, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(section("开发贡献者"));
         LinearLayout contributors = card();
         addContributor(contributors, "滚木", "开发贡献者",
-                R.drawable.avatar_gunmu, false);
+                R.drawable.avatar_gunmu, null);
         addContributor(contributors, "滚服", "开发贡献者",
-                R.drawable.avatar_gunfu, false);
+                R.drawable.avatar_gunfu, null);
         root.addView(contributors, new LinearLayout.LayoutParams(-1, -2));
+
+        root.addView(section("组件贡献者"));
+        LinearLayout components = card();
+        addContributor(components, "baka", "@liuran001",
+                R.drawable.avatar_baka, "https://github.com/liuran001");
+        root.addView(components, new LinearLayout.LayoutParams(-1, -2));
 
         TextView foot = new TextView(activity);
         foot.setText("感谢所有为项目提供帮助的人");
@@ -156,15 +162,15 @@ final class AboutPageView extends ScrollView {
     }
 
     private void addContributor(LinearLayout card, String name, String handle,
-                                int avatarRes, boolean link) {
+                                int avatarRes, String url) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         int p = dp(12);
         row.setPadding(p, dp(10), p, dp(10));
-        if (link) {
+        if (url != null) {
             row.setClickable(true);
-            row.setOnClickListener(v -> openGitHub());
+            row.setOnClickListener(v -> openUrl(url));
         }
 
         ImageView avatar = new ImageView(activity);
@@ -192,7 +198,7 @@ final class AboutPageView extends ScrollView {
         texts.addView(handleView);
         row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        if (link) {
+        if (url != null) {
             TextView arrow = new TextView(activity);
             arrow.setText("›");
             arrow.setTextSize(28f);
@@ -203,10 +209,9 @@ final class AboutPageView extends ScrollView {
         card.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private void openGitHub() {
+    private void openUrl(String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/yingxingyswx-design"));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
         } catch (Throwable ignored) {
