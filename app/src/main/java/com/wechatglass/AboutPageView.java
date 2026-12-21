@@ -129,6 +129,8 @@ final class AboutPageView extends ScrollView {
         LinearLayout components = card();
         addContributor(components, "baka", "@liuran001",
                 R.drawable.avatar_baka, "https://github.com/liuran001");
+        addContributor(components, "MrSluffy", "@MrSluffy",
+                R.drawable.avatar_mrsluffy, "https://github.com/MrSluffy");
         root.addView(components, new LinearLayout.LayoutParams(-1, -2));
 
         TextView foot = new TextView(activity);
