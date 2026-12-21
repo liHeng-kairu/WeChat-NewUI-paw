@@ -66,6 +66,42 @@ final class AboutPageView extends ScrollView {
         intro.addView(desc);
         root.addView(intro, new LinearLayout.LayoutParams(-1, -2));
 
+        root.addView(section("外观"));
+        LinearLayout styleCard = card();
+        LinearLayout styleRow = new LinearLayout(activity);
+        styleRow.setOrientation(LinearLayout.HORIZONTAL);
+        styleRow.setGravity(Gravity.CENTER_VERTICAL);
+        int p = dp(12);
+        styleRow.setPadding(p, dp(10), p, dp(10));
+        LinearLayout styleTexts = new LinearLayout(activity);
+        styleTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView styleTitle = new TextView(activity);
+        styleTitle.setText("使用 Miuix 设计");
+        styleTitle.setTextSize(17f);
+        styleTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        styleTitle.setTextColor(Miuix.text(activity));
+        styleTexts.addView(styleTitle);
+        TextView styleSub = new TextView(activity);
+        styleSub.setText("关闭时使用 Material Design 3（默认）");
+        styleSub.setTextSize(13f);
+        styleSub.setTextColor(Miuix.secondary(activity));
+        styleSub.setPadding(0, dp(2), 0, 0);
+        styleTexts.addView(styleSub);
+        styleRow.addView(styleTexts, new LinearLayout.LayoutParams(0, -2, 1f));
+        final M3Switch styleSwitch = new M3Switch(activity);
+        styleSwitch.setCheckedNoAnim(Miuix.enabled(activity));
+        styleSwitch.setOnClickListener(v -> {
+            boolean on = !styleSwitch.isChecked();
+            styleSwitch.setChecked(on);
+            activity.getSharedPreferences("settings", 0).edit()
+                    .putBoolean(Miuix.KEY_STYLE, on).commit();
+            activity.getIntent().putExtra("show_about", true);
+            activity.recreate();
+        });
+        styleRow.addView(styleSwitch);
+        styleCard.addView(styleRow, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(styleCard, new LinearLayout.LayoutParams(-1, -2));
+
         root.addView(section("主要维护者"));
         LinearLayout maintainers = card();
         addContributor(maintainers, "Paw", "@yingxingyswx-design",

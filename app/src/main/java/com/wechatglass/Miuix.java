@@ -15,32 +15,60 @@ final class Miuix {
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    public static final String KEY_STYLE = "ui_miuix";
+
+    static boolean enabled(Context context) {
+        return context.getSharedPreferences("settings", 0)
+                .getBoolean(KEY_STYLE, false);
+    }
+
     static int background(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).surface;
+        }
         return dark(context) ? 0xFF0F0F10 : 0xFFF3F3F5;
     }
 
     static int card(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).surfaceContainerLow;
+        }
         return dark(context) ? 0xFF1C1C1E : 0xFFFFFFFF;
     }
 
     static int text(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).onSurface;
+        }
         return dark(context) ? 0xFFF2F2F7 : 0xFF1A1A1A;
     }
 
     static int secondary(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).onSurfaceVariant;
+        }
         return dark(context) ? 0xFF9A9AA3 : 0xFF7C7C84;
     }
 
     /** Muted lavender section labels used by Miuix lists. */
     static int section(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).primary;
+        }
         return dark(context) ? 0xFF9C97B2 : 0xFF85819A;
     }
 
     static int accent(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).primary;
+        }
         return dark(context) ? 0xFF6FA8FF : 0xFF3482FF;
     }
 
     static int line(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).outlineVariant;
+        }
         return dark(context) ? 0xFF2C2C2F : 0xFFE6E6E9;
     }
 

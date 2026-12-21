@@ -29,11 +29,21 @@ public class M3Switch extends View {
 
     public M3Switch(Context c) {
         super(c);
-        onTrack = Miuix.accent(c);
-        offTrack = Miuix.dark(c) ? 0xFF2C2C2F : 0xFFE4E4E8;
-        offStroke = Miuix.line(c);
-        onThumb = 0xFFFFFFFF;
-        offThumb = Miuix.secondary(c);
+        if (Miuix.enabled(c)) {
+            onTrack = Miuix.accent(c);
+            offTrack = Miuix.dark(c) ? 0xFF2C2C2F : 0xFFE4E4E8;
+            offStroke = Miuix.line(c);
+            onThumb = 0xFFFFFFFF;
+            offThumb = Miuix.secondary(c);
+        } else {
+            com.wechatglass.m3.M3ColorScheme scheme =
+                    com.wechatglass.m3.M3Theme.colors(c);
+            onTrack = scheme.primary;
+            offTrack = scheme.surfaceContainerHighest;
+            offStroke = scheme.outline;
+            onThumb = scheme.onPrimary;
+            offThumb = scheme.outline;
+        }
         setClickable(true);
         setFocusable(true);
         stroke.setStyle(Paint.Style.STROKE);

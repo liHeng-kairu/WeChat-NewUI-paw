@@ -123,11 +123,12 @@ public class SettingsActivity extends Activity {
         com.wechatglass.m3.M3ColorScheme scheme =
                 com.wechatglass.m3.M3ColorScheme.forContext(this);
         boolean night = Miuix.dark(this);
+        boolean miuix = Miuix.enabled(this);
         int bg = Miuix.background(this);
         int card = Miuix.card(this);
         int onBg = Miuix.text(this);
         int onVar = Miuix.secondary(this);
-        int barColor = bg;
+        int barColor = miuix ? bg : scheme.primary;
         // The window background shows through the transparent status bar; without
         // this the theme's light window background paints a white strip in dark
         // mode.
@@ -152,24 +153,36 @@ public class SettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(bg);
         scroll.setClipToPadding(false);
-        scroll.setPadding(dp(12), statusBarHeight() + dp(12), dp(12), 0);
+        if (miuix) {
+            scroll.setPadding(dp(12), statusBarHeight() + dp(12), dp(12), 0);
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(16);
-        root.setBackground(Miuix.round(this, card, 24f));
-        root.setPadding(pad, dp(18), pad, dp(122));
+        int pad = miuix ? dp(16) : dp(20);
+        if (miuix) {
+            root.setBackground(Miuix.round(this, card, 24f));
+            root.setPadding(pad, dp(18), pad, dp(122));
+        } else {
+            root.setPadding(pad, dp(28) + statusBarHeight(), pad, dp(122));
+        }
         scroll.addView(root);
         settingsScroll = scroll;
 
         FrameLayout shell = new FrameLayout(this);
         shell.setBackgroundColor(bg);
-        shell.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout contentHost = new FrameLayout(this);
+        contentHost.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         aboutPage = new AboutPageView(this, moduleVersion());
         aboutPage.setVisibility(View.GONE);
-        shell.addView(aboutPage, new FrameLayout.LayoutParams(-1, -1));
-        buildFloatingNav(shell);
+        contentHost.addView(aboutPage, new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(contentHost, new FrameLayout.LayoutParams(-1, -1));
+        buildFloatingNav(shell, contentHost);
         setContentView(shell);
+        if (getIntent().getBooleanExtra("show_about", false)) {
+            getIntent().removeExtra("show_about");
+            switchPage(1);
+        }
 
         TextView versionLabel = new TextView(this);
         versionLabel.setText("WeChat-NewUI  " + moduleVersion());
@@ -1111,11 +1124,23 @@ public class SettingsActivity extends Activity {
     }
 
     private void styleButton(Button button, boolean filled) {
+        button.setAllCaps(false);
+        button.setTextSize(15f);
+        if (!Miuix.enabled(this)) {
+            com.wechatglass.m3.M3ColorScheme scheme =
+                    com.wechatglass.m3.M3Theme.colors(this);
+            button.setTextColor(filled ? scheme.onPrimary : scheme.onPrimaryContainer);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(filled ? scheme.primary : scheme.primaryContainer);
+            bg.setCornerRadius(dp(20));
+            button.setBackground(bg);
+            button.setMinHeight(dp(72));
+            button.setPadding(dp(16), dp(10), dp(16), dp(10));
+            return;
+        }
         boolean night = Miuix.dark(this);
         int accent = Miuix.accent(this);
         int soft = night ? 0xFF23324A : 0xFFE8F0FF;
-        button.setAllCaps(false);
-        button.setTextSize(15f);
         button.setTextColor(filled ? Color.WHITE : accent);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(filled ? accent : soft);
@@ -1442,8 +1467,9 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private void buildFloatingNav(FrameLayout shell) {
+    private void buildFloatingNav(FrameLayout shell, ViewGroup backdrop) {
         boolean night = Miuix.dark(this);
+        FrameLayout navFrame = new FrameLayout(this);
         navPill = new LinearLayout(this);
         navPill.setOrientation(LinearLayout.HORIZONTAL);
         navPill.setGravity(Gravity.CENTER);
@@ -1451,18 +1477,31 @@ public class SettingsActivity extends Activity {
         GradientDrawable pill = Miuix.round(this,
                 night ? 0xF21C1C1E : 0xF2FFFFFF, 34f);
         pill.setStroke(dp(1), night ? 0x26FFFFFF : 0x14000000);
-        navPill.setBackground(pill);
-        navPill.setElevation(dp(8));
+
+        View glass = null;
+        try {
+            glass = com.wechatglass.liquid.LiquidPanelFactory.createRounded(
+                    this, backdrop, getResources().getDisplayMetrics().density,
+                    night, dp(34));
+        } catch (Throwable ignored) {
+        }
+        if (glass != null) {
+            navFrame.addView(glass, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            navPill.setBackground(pill);
+        }
+        navFrame.setElevation(dp(8));
 
         navSettingsTab = navTab("设置", R.drawable.ic_settings, 0);
         navAboutTab = navTab("关于", R.drawable.ic_info, 1);
         navPill.addView(navSettingsTab, new LinearLayout.LayoutParams(0, -1, 1f));
         navPill.addView(navAboutTab, new LinearLayout.LayoutParams(0, -1, 1f));
+        navFrame.addView(navPill, new FrameLayout.LayoutParams(-1, -1));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 dp(236), dp(68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = dp(16);
-        shell.addView(navPill, lp);
+        shell.addView(navFrame, lp);
         updateNavSelection();
     }
 
@@ -1536,12 +1575,22 @@ public class SettingsActivity extends Activity {
     private View section(String text, int color, int onBg, int onVar) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextSize(13f);
-        t.setTypeface(android.graphics.Typeface.create(
-                "sans-serif-medium", android.graphics.Typeface.BOLD));
-        t.setTextColor(Miuix.section(this));
-        t.setBackground(null);
-        t.setPadding(dp(8), dp(22), dp(8), dp(8));
+        if (Miuix.enabled(this)) {
+            t.setTextSize(13f);
+            t.setTypeface(android.graphics.Typeface.create(
+                    "sans-serif-medium", android.graphics.Typeface.BOLD));
+            t.setTextColor(Miuix.section(this));
+            t.setBackground(null);
+            t.setPadding(dp(8), dp(22), dp(8), dp(8));
+        } else {
+            t.setTextSize(20f);
+            t.setTextColor(onBg);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(color);
+            g.setCornerRadius(dp(28));
+            t.setBackground(g);
+            t.setPadding(dp(20), dp(18), dp(20), dp(18));
+        }
         return t;
     }
 
