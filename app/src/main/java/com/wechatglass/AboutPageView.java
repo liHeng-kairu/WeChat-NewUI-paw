@@ -59,7 +59,7 @@ final class AboutPageView extends ScrollView {
         ver.setPadding(0, dp(4), 0, dp(10));
         intro.addView(ver);
         TextView desc = new TextView(activity);
-        desc.setText("给微信换上 Material 3 Express 界面与液态玻璃的 LSPosed 模块。\n仅用于学习交流，修改微信界面存在封号风险。");
+        desc.setText("给微信换上 Material 3 Expressive 界面与液态玻璃的 LSPosed 模块。\n仅用于学习交流，修改微信界面存在封号风险。");
         desc.setTextSize(14f);
         desc.setLineSpacing(0, 1.25f);
         desc.setTextColor(Miuix.secondary(activity));
@@ -91,7 +91,7 @@ final class AboutPageView extends ScrollView {
         styleTitle.setTextColor(Miuix.text(activity));
         styleTexts.addView(styleTitle);
         TextView styleSub = new TextView(activity);
-        styleSub.setText("关闭时使用 Material 3 Express");
+        styleSub.setText("关闭时使用 Material 3 Expressive");
         styleSub.setTextSize(13f);
         styleSub.setTextColor(Miuix.secondary(activity));
         styleSub.setPadding(0, dp(2), 0, 0);
