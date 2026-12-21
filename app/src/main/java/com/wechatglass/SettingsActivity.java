@@ -196,25 +196,6 @@ public class SettingsActivity extends Activity {
         versionLabel.setOnClickListener(v -> onVersionTap());
         root.addView(versionLabel, lp(-1, -2, 0, 0));
 
-        TextView disclaimer = new TextView(this);
-        disclaimer.setText("本模块造成的任何后果，本模块开发者概不负责");
-        disclaimer.setTextSize(20f);
-        disclaimer.setTypeface(android.graphics.Typeface.create(
-                "sans-serif-medium", android.graphics.Typeface.BOLD));
-        disclaimer.setTextColor(scheme.error);
-        disclaimer.setPadding(dp(2), dp(2), dp(2), dp(6));
-        root.addView(disclaimer, lp(-1, -2, 0, 0));
-
-        TextView banner = new TextView(this);
-        banner.setText("非液态玻璃选项需要微信运行时动态注入！");
-        banner.setTextSize(17f);
-        banner.setTypeface(android.graphics.Typeface.create(
-                "sans-serif-medium", android.graphics.Typeface.NORMAL));
-        banner.setTextColor(scheme.error);
-        banner.setPadding(dp(2), dp(4), dp(2), dp(2));
-        root.addView(banner, lp(-1, -2, 0, 0));
-
-
         TextView title = new TextView(this);
         title.setText("液态玻璃");
         title.setTextSize(30f);
@@ -1475,7 +1456,7 @@ public class SettingsActivity extends Activity {
         navTabsHost = new FrameLayout(this);
         navIndicator = new View(this);
         navIndicator.setBackground(Miuix.round(this,
-                night ? 0x22FFFFFF : 0x14000000, 28f));
+                night ? 0x22FFFFFF : 0x14000000, 32f));
         navTabsHost.addView(navIndicator);
         navTabsHost.setClipChildren(false);
 
@@ -1484,14 +1465,14 @@ public class SettingsActivity extends Activity {
         navPill.setGravity(Gravity.CENTER);
         navPill.setPadding(dp(8), dp(6), dp(8), dp(6));
         GradientDrawable pill = Miuix.round(this,
-                night ? 0xF21C1C1E : 0xF2FFFFFF, 34f);
+                night ? 0xF21C1C1E : 0xF2FFFFFF, 38f);
         pill.setStroke(dp(1), night ? 0x26FFFFFF : 0x14000000);
 
         View glass = null;
         try {
             glass = com.wechatglass.liquid.LiquidPanelFactory.createRounded(
                     this, backdrop, getResources().getDisplayMetrics().density,
-                    night, dp(34));
+                    night, dp(38));
         } catch (Throwable ignored) {
         }
         if (glass != null) {
@@ -1511,7 +1492,7 @@ public class SettingsActivity extends Activity {
                 positionNavIndicator(false));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                dp(236), dp(68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                dp(280), dp(76), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = dp(16);
         shell.addView(navFrame, lp);
         updateNavSelection();
@@ -1527,14 +1508,14 @@ public class SettingsActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(24), dp(24));
         iconLp.gravity = Gravity.CENTER_HORIZONTAL;
         icon.setLayoutParams(iconLp);
         tab.addView(icon);
 
         TextView text = new TextView(this);
         text.setText(label);
-        text.setTextSize(11f);
+        text.setTextSize(12f);
         text.setTypeface(android.graphics.Typeface.create(
                 "sans-serif-medium", android.graphics.Typeface.BOLD));
         text.setGravity(Gravity.CENTER);

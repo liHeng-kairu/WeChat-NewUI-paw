@@ -19,17 +19,17 @@ final class Miuix {
 
     static boolean enabled(Context context) {
         return context.getSharedPreferences("settings", 0)
-                .getBoolean(KEY_STYLE, false);
+                .getBoolean(KEY_STYLE, true);
     }
 
-    /** The style is opt-in; make sure an older/test preference cannot turn it on silently. */
+    /** Miuix is the default; keep a one-time migration for installs from before this release. */
     static void migrate(Context context) {
         android.content.SharedPreferences prefs =
                 context.getSharedPreferences("settings", 0);
-        if (!prefs.getBoolean("ui_style_migrated", false)) {
+        if (!prefs.getBoolean("ui_style_miuix_default", false)) {
             prefs.edit()
-                    .putBoolean(KEY_STYLE, false)
-                    .putBoolean("ui_style_migrated", true)
+                    .putBoolean(KEY_STYLE, true)
+                    .putBoolean("ui_style_miuix_default", true)
                     .apply();
         }
     }
@@ -82,6 +82,13 @@ final class Miuix {
             return com.wechatglass.m3.M3ColorScheme.forContext(context).outlineVariant;
         }
         return dark(context) ? 0xFF2C2C2F : 0xFFE6E6E9;
+    }
+
+    static int danger(Context context) {
+        if (!enabled(context)) {
+            return com.wechatglass.m3.M3ColorScheme.forContext(context).error;
+        }
+        return dark(context) ? 0xFFFF6B6B : 0xFFE5484D;
     }
 
     static GradientDrawable round(Context context, int color, float radiusDp) {

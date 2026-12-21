@@ -64,6 +64,15 @@ final class AboutPageView extends ScrollView {
         desc.setLineSpacing(0, 1.25f);
         desc.setTextColor(Miuix.secondary(activity));
         intro.addView(desc);
+
+        TextView warning = new TextView(activity);
+        warning.setText("本模块造成的任何后果，本模块开发者概不负责。\n非液态玻璃选项需要微信运行时动态注入！");
+        warning.setTextSize(14f);
+        warning.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        warning.setLineSpacing(0, 1.2f);
+        warning.setTextColor(Miuix.danger(activity));
+        warning.setPadding(0, dp(12), 0, dp(2));
+        intro.addView(warning);
         root.addView(intro, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(section("外观"));
@@ -82,7 +91,7 @@ final class AboutPageView extends ScrollView {
         styleTitle.setTextColor(Miuix.text(activity));
         styleTexts.addView(styleTitle);
         TextView styleSub = new TextView(activity);
-        styleSub.setText("关闭时使用 Material Design 3（默认）");
+        styleSub.setText("关闭时使用 Material Design 3");
         styleSub.setTextSize(13f);
         styleSub.setTextColor(Miuix.secondary(activity));
         styleSub.setPadding(0, dp(2), 0, 0);
@@ -131,7 +140,7 @@ final class AboutPageView extends ScrollView {
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Miuix.round(activity, Miuix.card(activity), 20f));
-        int p = dp(8);
+        int p = dp(14);
         card.setPadding(p, p, p, p);
         return card;
     }

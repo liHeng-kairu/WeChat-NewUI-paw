@@ -49,12 +49,12 @@ final class MiuixSectionLayout extends LinearLayout {
             super.addView(child, index, params);
             LinearLayout card = new LinearLayout(getContext());
             card.setOrientation(VERTICAL);
-            card.setBackground(Miuix.round(getContext(), Miuix.card(getContext()), 20f));
-            int p = Math.round(8f * getResources().getDisplayMetrics().density);
+            card.setBackground(Miuix.round(getContext(), Miuix.card(getContext()), 24f));
+            int p = Math.round(14f * getResources().getDisplayMetrics().density);
             card.setPadding(p, p, p, p);
             LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cardLp.bottomMargin = Math.round(12f * getResources().getDisplayMetrics().density);
+            cardLp.bottomMargin = Math.round(14f * getResources().getDisplayMetrics().density);
             super.addView(card, cardLp);
             currentCard = card;
             return;
