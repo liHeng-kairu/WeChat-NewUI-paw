@@ -92,6 +92,8 @@ public class SettingsActivity extends Activity {
     private ImageView navAboutIcon;
     private TextView navSettingsLabel;
     private TextView navAboutLabel;
+    private FrameLayout navTabsHost;
+    private View navIndicator;
     private int currentPage;
 
     // New keys live in the module's own prefs and are mirrored to WeChat's prefs
@@ -157,11 +159,10 @@ public class SettingsActivity extends Activity {
             scroll.setPadding(dp(12), statusBarHeight() + dp(12), dp(12), 0);
         }
 
-        LinearLayout root = new LinearLayout(this);
+        LinearLayout root = miuix ? new MiuixSectionLayout(this) : new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = miuix ? dp(16) : dp(20);
         if (miuix) {
-            root.setBackground(Miuix.round(this, card, 24f));
             root.setPadding(pad, dp(18), pad, dp(122));
         } else {
             root.setPadding(pad, dp(28) + statusBarHeight(), pad, dp(122));
@@ -1470,6 +1471,13 @@ public class SettingsActivity extends Activity {
     private void buildFloatingNav(FrameLayout shell, ViewGroup backdrop) {
         boolean night = Miuix.dark(this);
         FrameLayout navFrame = new FrameLayout(this);
+        navTabsHost = new FrameLayout(this);
+        navIndicator = new View(this);
+        navIndicator.setBackground(Miuix.round(this,
+                night ? 0x22FFFFFF : 0x14000000, 28f));
+        navTabsHost.addView(navIndicator);
+        navTabsHost.setClipChildren(false);
+
         navPill = new LinearLayout(this);
         navPill.setOrientation(LinearLayout.HORIZONTAL);
         navPill.setGravity(Gravity.CENTER);
@@ -1488,7 +1496,7 @@ public class SettingsActivity extends Activity {
         if (glass != null) {
             navFrame.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         } else {
-            navPill.setBackground(pill);
+            navFrame.setBackground(pill);
         }
         navFrame.setElevation(dp(8));
 
@@ -1496,13 +1504,17 @@ public class SettingsActivity extends Activity {
         navAboutTab = navTab("关于", R.drawable.ic_info, 1);
         navPill.addView(navSettingsTab, new LinearLayout.LayoutParams(0, -1, 1f));
         navPill.addView(navAboutTab, new LinearLayout.LayoutParams(0, -1, 1f));
-        navFrame.addView(navPill, new FrameLayout.LayoutParams(-1, -1));
+        navTabsHost.addView(navPill, new FrameLayout.LayoutParams(-1, -1));
+        navFrame.addView(navTabsHost, new FrameLayout.LayoutParams(-1, -1));
+        navTabsHost.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                positionNavIndicator(false));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 dp(236), dp(68), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = dp(16);
         shell.addView(navFrame, lp);
         updateNavSelection();
+        navTabsHost.post(() -> positionNavIndicator(false));
     }
 
     private LinearLayout navTab(String label, int iconRes, final int page) {
@@ -1544,43 +1556,100 @@ public class SettingsActivity extends Activity {
         if (page == currentPage) {
             return;
         }
+        final int oldPage = currentPage;
+        View old = oldPage == 0 ? settingsScroll : aboutPage;
+        View next = page == 0 ? settingsScroll : aboutPage;
         currentPage = page;
-        if (settingsScroll != null) {
-            settingsScroll.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        if (next != null) {
+            next.animate().cancel();
+            next.setVisibility(View.VISIBLE);
+            next.setAlpha(0f);
+            next.setTranslationY(dp(18));
+            next.animate().alpha(1f).translationY(0f)
+                    .setDuration(240)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
         }
-        if (aboutPage != null) {
-            aboutPage.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
+        if (old != null && old != next) {
+            old.animate().cancel();
+            old.animate().alpha(0f).translationY(-dp(10))
+                    .setDuration(150)
+                    .withEndAction(() -> {
+                        if (currentPage != oldPage) {
+                            old.setVisibility(View.GONE);
+                        }
+                    })
+                    .start();
         }
         updateNavSelection();
+        positionNavIndicator(true);
     }
 
     private void updateNavSelection() {
-        int active = Miuix.accent(this);
+        int active = Miuix.text(this);
         int inactive = Miuix.secondary(this);
-        boolean night = Miuix.dark(this);
-        int selectedBg = night ? 0xFF26364F : 0xFFE8F0FF;
         if (navSettingsIcon != null) {
             navSettingsIcon.setColorFilter(currentPage == 0 ? active : inactive);
             navSettingsLabel.setTextColor(currentPage == 0 ? active : inactive);
+            animateTabIcon(navSettingsIcon, currentPage == 0);
         }
         if (navAboutIcon != null) {
             navAboutIcon.setColorFilter(currentPage == 1 ? active : inactive);
             navAboutLabel.setTextColor(currentPage == 1 ? active : inactive);
+            animateTabIcon(navAboutIcon, currentPage == 1);
         }
-        if (navSettingsTab != null) {
-            navSettingsTab.setBackground(currentPage == 0
-                    ? Miuix.round(this, selectedBg, 25f) : null);
+    }
+
+    private void animateTabIcon(ImageView icon, boolean selected) {
+        icon.animate().cancel();
+        if (!selected) {
+            icon.setScaleX(1f);
+            icon.setScaleY(1f);
+            return;
         }
-        if (navAboutTab != null) {
-            navAboutTab.setBackground(currentPage == 1
-                    ? Miuix.round(this, selectedBg, 25f) : null);
+        icon.animate().scaleX(1.14f).scaleY(1.14f).setDuration(110)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> icon.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(150)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f))
+                        .start())
+                .start();
+    }
+
+    private void positionNavIndicator(boolean animate) {
+        if (navTabsHost == null || navIndicator == null) {
+            return;
+        }
+        int width = navTabsHost.getWidth();
+        int height = navTabsHost.getHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int padding = dp(8);
+        int indicatorWidth = (width - padding * 2) / 2;
+        int indicatorHeight = height - dp(12);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                indicatorWidth, indicatorHeight);
+        lp.leftMargin = padding;
+        lp.topMargin = dp(6);
+        navIndicator.setLayoutParams(lp);
+        float target = currentPage * indicatorWidth;
+        if (animate) {
+            navIndicator.animate().translationX(target)
+                    .setDuration(260)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
+                    .start();
+        } else {
+            navIndicator.animate().cancel();
+            navIndicator.setTranslationX(target);
         }
     }
 
     private View section(String text, int color, int onBg, int onVar) {
-        TextView t = new TextView(this);
-        t.setText(text);
+        TextView t;
         if (Miuix.enabled(this)) {
+            t = new MiuixSectionLayout.SectionHeader(this);
+            t.setText(text);
             t.setTextSize(13f);
             t.setTypeface(android.graphics.Typeface.create(
                     "sans-serif-medium", android.graphics.Typeface.BOLD));
@@ -1588,6 +1657,8 @@ public class SettingsActivity extends Activity {
             t.setBackground(null);
             t.setPadding(dp(8), dp(22), dp(8), dp(8));
         } else {
+            t = new TextView(this);
+            t.setText(text);
             t.setTextSize(20f);
             t.setTextColor(onBg);
             GradientDrawable g = new GradientDrawable();

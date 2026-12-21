@@ -78,23 +78,26 @@ final class M3Slider extends View {
         }
         float t = (value - min) / (float) (max - min);
         float handleX = left + (right - left) * t;
+        boolean miuix = Miuix.enabled(getContext());
 
         // Inactive track.
         rect.set(left, cy - trackHeight / 2f, right, cy + trackHeight / 2f);
-        paint.setColor(scheme.surfaceContainerHighest);
+        paint.setColor(miuix
+                ? (Miuix.dark(getContext()) ? 0xFF2C2C2F : 0xFFE4E4E8)
+                : scheme.surfaceContainerHighest);
         canvas.drawRoundRect(rect, trackHeight / 2f, trackHeight / 2f, paint);
 
         // Active track.
         if (handleX > left) {
             rect.set(left, cy - trackHeight / 2f, handleX, cy + trackHeight / 2f);
-            paint.setColor(scheme.primary);
+            paint.setColor(miuix ? Miuix.accent(getContext()) : scheme.primary);
             canvas.drawRoundRect(rect, trackHeight / 2f, trackHeight / 2f, paint);
         }
 
         // Handle: a thin vertical pill.
         rect.set(handleX - handleWidth / 2f, cy - handleHeight / 2f,
                 handleX + handleWidth / 2f, cy + handleHeight / 2f);
-        paint.setColor(scheme.onSurface);
+        paint.setColor(miuix ? Miuix.text(getContext()) : scheme.onSurface);
         canvas.drawRoundRect(rect, handleWidth / 2f, handleWidth / 2f, paint);
     }
 
