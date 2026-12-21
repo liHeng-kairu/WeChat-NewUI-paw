@@ -1333,8 +1333,7 @@ public final class LiquidGlassInstaller {
         box.addView(icon, iconLp);
         icon.bringToFront();
         icon.setElevation(1f);
-        icon.setImageResource(
-                io.github.yingxingyswx_design.wechatglass.R.drawable.ic_wallet);
+        icon.setImageDrawable(new WalletIconDrawable());
         icon.setColorFilter(night ? android.graphics.Color.WHITE : 0xFF1A1A1A);
         sPlusIconNative = true;
         sPlusIconNight = night ? 1 : 0;
@@ -1421,8 +1420,7 @@ public final class LiquidGlassInstaller {
         if (sPlusIconNight == night) {
             return;
         }
-        icon.setImageResource(
-                io.github.yingxingyswx_design.wechatglass.R.drawable.ic_wallet);
+        icon.setImageDrawable(new WalletIconDrawable());
         icon.setColorFilter(night == 1
                 ? android.graphics.Color.WHITE : 0xFF1A1A1A);
         sPlusIconNight = night;
