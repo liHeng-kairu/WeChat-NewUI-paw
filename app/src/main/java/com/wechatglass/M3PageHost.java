@@ -206,4 +206,45 @@ final class M3PageHost {
             pages[i] = null;
         }
     }
+
+    /**
+     * Opens WeChat's 服务 page by clicking its native row in the 我 page list,
+     * the same path M3GridPage uses for its 服务 card.
+     */
+    boolean openMeService() {
+        View root = pageRoot(3);
+        if (root == null) {
+            return false;
+        }
+        View listView = findList(root);
+        if (!(listView instanceof android.widget.AbsListView)) {
+            return false;
+        }
+        android.widget.AbsListView list = (android.widget.AbsListView) listView;
+        android.widget.ListAdapter adapter = list.getAdapter();
+        if (adapter == null) {
+            return false;
+        }
+        for (int pos = 0; pos < adapter.getCount(); pos++) {
+            Object item = adapter.getItem(pos);
+            String title = M3GridPage.titleOf(item);
+            String lower = title == null ? "" : title.toLowerCase(java.util.Locale.ROOT);
+            if (!lower.contains("服务")
+                    && !lower.contains("服務")
+                    && !lower.contains("service")
+                    && !lower.contains("サービス")) {
+                continue;
+            }
+            int first = list.getFirstVisiblePosition();
+            View row = list.getChildAt(pos - first);
+            try {
+                return list.performItemClick(row != null ? row : list, pos,
+                        adapter.getItemId(pos));
+            } catch (Throwable throwable) {
+                android.util.Log.w("WeChatGlassPages", "open service click failed", throwable);
+                return false;
+            }
+        }
+        return false;
+    }
 }

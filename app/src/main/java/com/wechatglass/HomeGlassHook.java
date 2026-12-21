@@ -1762,119 +1762,49 @@ final class HomeGlassHook {
     }
 
     /**
-     * The liquid bottom bar's plus button uses the same native action as the
-     * home top-right plus. If another tab is showing, switch to WeChat first so
-     * the native plus panel is opened in its normal state.
+     * The liquid bottom bar's plus button opens WeChat's 服务 page via the
+     * native 我-page list (the same path M3GridPage uses for its 服务 card).
+     * The top-right native plus keeps its original popup menu.
      */
     static void performHomePlus(final Activity activity) {
         final HomeGlassHook hook = INSTANCES.get(activity);
         if (hook == null) {
             return;
         }
-        if (bottomTab > 0) {
+        if (bottomTab != 3) {
             Object tabView = bottomTabView == null ? null : bottomTabView.get();
             if (tabView != null) {
                 try {
-                    XposedHelpers.callMethod(tabView, "setTo", 0);
+                    XposedHelpers.callMethod(tabView, "setTo", 3);
                     if (hook.decor != null) {
-                        hook.decor.postDelayed(() -> showBottomPlus(hook, 4), 220L);
+                        hook.decor.postDelayed(() -> openMeService(hook, 8), 220L);
                     }
                     return;
                 } catch (Throwable ignored) {
                 }
             }
         }
-        showBottomPlus(hook, 4);
+        openMeService(hook, 8);
     }
 
-    /**
-     * Reuses WeChat's native plus menu rows and click actions, but shows them
-     * in a bottom sheet above the liquid tab bar instead of under the
-     * top-right native plus.
-     */
-    private static void showBottomPlus(final HomeGlassHook hook, final int attempts) {
-        if (hook == null) {
+    private static void openMeService(final HomeGlassHook hook, final int attempts) {
+        if (hook == null || hook.activity == null) {
             return;
         }
-        View plus = hook.plusView;
-        if (plus == null || hook.activity == null) {
-            if (attempts > 0 && hook.decor != null) {
-                hook.decor.postDelayed(() -> showBottomPlus(hook, attempts - 1), 120L);
-            }
+        if (hook.pages != null && hook.pages.openMeService()) {
             return;
-        }
-        Object homeUi = fieldOfType(plus, "com.tencent.mm.ui.HomeUI");
-        Object menu = homeUi == null ? null
-                : fieldOfType(homeUi, "com.tencent.mm.ui.fh");
-        Log.i(TAG, "bottom plus cls=" + plus.getClass().getName()
-                + " homeUi=" + (homeUi == null ? "null" : homeUi.getClass().getName())
-                + " menu=" + (menu == null ? "null" : menu.getClass().getName()));
-        if (menu == null) {
-            clickPlusWhenReady(hook, attempts);
-            return;
-        }
-        try {
-            android.widget.BaseAdapter adapter = null;
-            try {
-                adapter = (android.widget.BaseAdapter) XposedHelpers.callMethod(menu, "b");
-            } catch (Throwable ignored) {
-            }
-            if (adapter == null || adapter.getCount() <= 0) {
-                XposedHelpers.callMethod(homeUi, "s");
-                XposedHelpers.callMethod(menu, "a");
-                try {
-                    adapter = (android.widget.BaseAdapter) XposedHelpers.callMethod(menu, "b");
-                } catch (Throwable ignored) {
-                }
-            }
-            int count = adapter == null ? -1 : adapter.getCount();
-            Log.i(TAG, "bottom plus adapter=" + (adapter == null ? "null"
-                    : adapter.getClass().getName()) + " count=" + count);
-            if (adapter != null && count > 0
-                    && HomePlusMenu.show(hook.activity, menu, adapter)) {
-                Log.i(TAG, "bottom plus sheet shown");
-                return;
-            }
-            Log.i(TAG, "bottom plus sheet not shown");
-        } catch (Throwable t) {
-            Log.w(TAG, "bottom plus sheet failed", t);
-        }
-        clickPlusWhenReady(hook, attempts);
-    }
-
-    /** Finds the first field whose declared type matches the host class. */
-    private static Object fieldOfType(Object target, String typeName) {
-        try {
-            for (Class<?> c = target.getClass(); c != null && c != Object.class;
-                 c = c.getSuperclass()) {
-                java.lang.reflect.Field[] fields = c.getDeclaredFields();
-                for (java.lang.reflect.Field field : fields) {
-                    if (!typeName.equals(field.getType().getName())) {
-                        continue;
-                    }
-                    field.setAccessible(true);
-                    return field.get(target);
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
-    }
-
-    private static void clickPlusWhenReady(final HomeGlassHook hook, final int attempts) {
-        if (hook == null) {
-            return;
-        }
-        View plus = hook.plusView;
-        if (plus != null) {
-            try {
-                plus.performClick();
-                return;
-            } catch (Throwable ignored) {
-            }
         }
         if (attempts > 0 && hook.decor != null) {
-            hook.decor.postDelayed(() -> clickPlusWhenReady(hook, attempts - 1), 120L);
+            hook.decor.postDelayed(() -> openMeService(hook, attempts - 1), 120L);
+            return;
+        }
+        // Fallback if the native 我 list is not ready yet.
+        try {
+            android.content.Intent intent = new android.content.Intent();
+            intent.setClassName(hook.activity,
+                    "com.tencent.mm.plugin.mall.ui.MallIndexUIv2");
+            hook.activity.startActivity(intent);
+        } catch (Throwable ignored) {
         }
     }
 

@@ -671,6 +671,10 @@ class M3GridPage extends M3PageBase {
         return null;
     }
 
+    static String titleOf(Object item) {
+        return asString(readField(item, "h"));
+    }
+
     private static Object readField(Object target, String name) {
         if (target == null) {
             return null;
