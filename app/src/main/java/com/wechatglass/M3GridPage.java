@@ -268,7 +268,10 @@ class M3GridPage extends M3PageBase {
         view.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                clickNative(target.position);
+                boolean opened = clickNative(target.position);
+                if (opened && mode == ME && isServiceTitle(target.title)) {
+                    HomeGlassHook.onServiceOpening(3);
+                }
             }
         });
         return view;
@@ -673,6 +676,14 @@ class M3GridPage extends M3PageBase {
 
     static String titleOf(Object item) {
         return asString(readField(item, "h"));
+    }
+
+    static boolean isServiceTitle(String title) {
+        String lower = title == null ? "" : title.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("服务")
+                || lower.contains("服務")
+                || lower.contains("service")
+                || lower.contains("サービス");
     }
 
     private static Object readField(Object target, String name) {

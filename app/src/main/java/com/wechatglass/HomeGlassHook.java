@@ -159,6 +159,68 @@ final class HomeGlassHook {
 
     /** Last tab the user actually selected, kept across a LauncherUI rebuild. */
     private static int lastTab = -1;
+    /** Tab to return to after closing the 服务 page. */
+    private static volatile int serviceReturnTab = -1;
+    private static volatile long serviceReturnAt;
+
+    static void onServiceOpening(int originTab) {
+        if (originTab < 0 || originTab > 3) {
+            return;
+        }
+        serviceReturnTab = originTab;
+        serviceReturnAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    private static void restoreServiceTabAfterResume(final Activity activity) {
+        final int target = serviceReturnTab;
+        final long at = serviceReturnAt;
+        if (target < 0 || android.os.SystemClock.uptimeMillis() - at > 15000L) {
+            return;
+        }
+        serviceReturnTab = -1;
+        android.view.View decor = activity.getWindow() == null ? null
+                : activity.getWindow().getDecorView();
+        if (decor == null) {
+            return;
+        }
+        decor.postDelayed(() -> switchHomeTab(activity, target), 180L);
+        decor.postDelayed(() -> switchHomeTab(activity, target), 420L);
+    }
+
+    private static void switchHomeTab(Activity activity, int tab) {
+        HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null) {
+            return;
+        }
+        try {
+            int current = bottomTab;
+            if (hook.pagerView != null) {
+                Object value = XposedHelpers.callMethod(hook.pagerView, "getCurrentItem");
+                if (value instanceof Integer) {
+                    current = (Integer) value;
+                }
+            }
+            if (current == tab) {
+                return;
+            }
+            // Only undo the tab WeChat's return path or our own 我-tab detour
+            // introduced; a tab the user tapped in the meantime wins.
+            if (tab == 3) {
+                if (current != 0) return;
+            } else if (tab == 0) {
+                if (current != 3) return;
+            } else if (current != 0 && current != 3) {
+                return;
+            }
+            Object tabView = bottomTabView == null ? null : bottomTabView.get();
+            if (tabView != null) {
+                XposedHelpers.callMethod(tabView, "setTo", tab);
+            } else if (hook.pagerView != null) {
+                XposedHelpers.callMethod(hook.pagerView, "setCurrentItem", tab, false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
 
     /** Uptime when LauncherUI last paused; 0 when it is in the foreground. */
     private static volatile long leftLauncherAt;
@@ -473,6 +535,7 @@ final class HomeGlassHook {
 
     static void reapplyStatusBar(Activity activity) {
         onLauncherResume();
+        restoreServiceTabAfterResume(activity);
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
             // Transparency is a home-tab-only behaviour; leave WeChat's own
@@ -1771,35 +1834,50 @@ final class HomeGlassHook {
         if (hook == null) {
             return;
         }
+        int origin = bottomTab;
+        if (origin < 0 && hook.pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(hook.pagerView, "getCurrentItem");
+                origin = current instanceof Integer ? (Integer) current : 0;
+            } catch (Throwable ignored) {
+                origin = 0;
+            }
+        }
+        if (origin < 0) {
+            origin = 0;
+        }
+        final int returnTab = origin;
         if (bottomTab != 3) {
             Object tabView = bottomTabView == null ? null : bottomTabView.get();
             if (tabView != null) {
                 try {
                     XposedHelpers.callMethod(tabView, "setTo", 3);
                     if (hook.decor != null) {
-                        hook.decor.postDelayed(() -> openMeService(hook, 8), 220L);
+                        hook.decor.postDelayed(() -> openMeService(hook, 8, returnTab), 220L);
                     }
                     return;
                 } catch (Throwable ignored) {
                 }
             }
         }
-        openMeService(hook, 8);
+        openMeService(hook, 8, returnTab);
     }
 
-    private static void openMeService(final HomeGlassHook hook, final int attempts) {
+    private static void openMeService(final HomeGlassHook hook, final int attempts,
+                                      final int returnTab) {
         if (hook == null || hook.activity == null) {
             return;
         }
-        if (hook.pages != null && hook.pages.openMeService()) {
+        if (hook.pages != null && hook.pages.openMeService(returnTab)) {
             return;
         }
         if (attempts > 0 && hook.decor != null) {
-            hook.decor.postDelayed(() -> openMeService(hook, attempts - 1), 120L);
+            hook.decor.postDelayed(() -> openMeService(hook, attempts - 1, returnTab), 120L);
             return;
         }
         // Fallback if the native 我 list is not ready yet.
         try {
+            onServiceOpening(returnTab);
             android.content.Intent intent = new android.content.Intent();
             intent.setClassName(hook.activity,
                     "com.tencent.mm.plugin.mall.ui.MallIndexUIv2");
