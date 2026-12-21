@@ -1331,6 +1331,8 @@ public final class LiquidGlassInstaller {
         FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(
                 iconSize, iconSize, android.view.Gravity.CENTER);
         box.addView(icon, iconLp);
+        icon.bringToFront();
+        icon.setElevation(1f);
         icon.setImageResource(
                 io.github.yingxingyswx_design.wechatglass.R.drawable.ic_wallet);
         icon.setColorFilter(night ? android.graphics.Color.WHITE : 0xFF1A1A1A);
