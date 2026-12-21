@@ -2523,7 +2523,6 @@ final class HomeGlassHook {
     private String nativeNoteText;
     private int nativeRowTries;
     private long lastNativeRowScan;
-    private long lastNativeCandidateLog;
 
     /**
      * Reuses WeChat's own header rows: {@code xq4.q} is the logged-in-device
@@ -2570,17 +2569,8 @@ final class HomeGlassHook {
         if (note == null) {
             note = findClickableByText(decor, "置顶笔记");
         }
-        if (note == null) {
-            if (now - lastNativeCandidateLog > 3000L) {
-                lastNativeCandidateLog = now;
-                logNoteCandidates(decor, 0);
-            }
-        }
         if (note != null) {
             nativeNoteRow = note;
-            Log.i("WeChatGlass", "HL note row cls=" + note.getClass().getName()
-                    + " click=" + note.isClickable() + " text=" + firstText(note)
-                    + " desc=" + note.getContentDescription());
             String text = firstText(note);
             if (text != null && text.length() > 0 && !"置顶笔记".equals(text)) {
                 nativeNoteText = text;
@@ -2657,30 +2647,6 @@ final class HomeGlassHook {
             }
         }
         return null;
-    }
-
-    private void logNoteCandidates(View root, int depth) {
-        if (root == null || depth > 40 || root == categoryPage) {
-            return;
-        }
-        String cls = root.getClass().getName();
-        String text = root instanceof android.widget.TextView
-                ? String.valueOf(((android.widget.TextView) root).getText()) : "";
-        CharSequence desc = root.getContentDescription();
-        String d = desc == null ? "" : desc.toString();
-        boolean hit = cls.contains("TaskBar") || cls.startsWith("xq4.")
-                || text.contains("笔记") || text.contains("设备")
-                || d.contains("笔记") || d.contains("メモ") || d.contains("设备");
-        if (hit) {
-            android.util.Log.i("WeChatGlass", "HL cand cls=" + cls + " text=" + text
-                    + " desc=" + d + " click=" + root.isClickable());
-        }
-        if (root instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) root;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                logNoteCandidates(group.getChildAt(i), depth + 1);
-            }
-        }
     }
 
     private View findXq4Note(View root) {

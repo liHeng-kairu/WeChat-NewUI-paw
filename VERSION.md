@@ -1,3 +1,20 @@
+# 微信NewUI v1.3.13
+
+- versionCode：`21`
+- versionName：`1.3.13.release`
+- Release tag：`21-1.3.13.release`
+- APK：`wechat-glass-1.3.13.apk`
+- 源码：`wechat-glass-1.3.13-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.3.13 变更
+
+- 底栏服务入口改为 Material 钱包图标，点击直接打开微信「服务」页；顶部右上角原生加号保持不变。
+- 打开服务页前记录来源 tab，返回后恢复原 tab，不再强制停留在「我」页。
+- 「我」页个人资料卡和余额卡增加左右 16dp 边距。
+- MD 通讯录页使用真实状态栏 inset，列表内容位于标题下方。
+- 修复 8.0.81 置顶笔记入口：TaskBar 行改为按需扫描，点击时先触发原生下拉再打开置顶笔记。
+
 # 微信NewUI v1.3.12
 
 - versionCode：`20`
