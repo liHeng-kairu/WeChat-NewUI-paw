@@ -2447,19 +2447,54 @@ final class HomeGlassHook {
                 + " status=" + status + " bottom=" + bottom);
     }
 
+    private void clickNativeNoteRow() {
+        if (nativeNoteRow == null) {
+            return;
+        }
+        Log.i(TAG, "HL note click row=" + nativeNoteRow.getClass().getName()
+                + " clickable=" + nativeNoteRow.isClickable());
+        boolean handled = nativeNoteRow.callOnClick();
+        if (!handled) {
+            nativeNoteRow.performClick();
+        }
+    }
+
+    private void retryOpenNote(final int attempts) {
+        if (nativeNoteRow != null) {
+            clickNativeNoteRow();
+            return;
+        }
+        if (attempts <= 0 || decor == null) {
+            Log.i(TAG, "HL note row not resolved after native pull-down");
+            return;
+        }
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                lastNativeRowScan = 0L;
+                scanNativeRows();
+                retryOpenNote(attempts - 1);
+            }
+        }, 160L);
+    }
+
     /** Opens the WeChat page behind one of the top entry rows. */
     private void openEntry(String action) {
         if ("note".equals(action)) {
             if (nativeNoteRow != null) {
-                Log.i(TAG, "HL note click row=" + nativeNoteRow.getClass().getName()
-                        + " clickable=" + nativeNoteRow.isClickable());
-                boolean handled = nativeNoteRow.callOnClick();
-                if (!handled) {
-                    nativeNoteRow.performClick();
-                }
-            } else {
-                Log.i(TAG, "HL note row not resolved; native note entry unavailable");
+                clickNativeNoteRow();
+                return;
             }
+            // 8.0.81's TaskBar rows are created lazily only while its panel is
+            // open. Pull it down, then click the native pinned-note row.
+            lastNativeRowScan = 0L;
+            scanNativeRows();
+            if (nativeNoteRow != null) {
+                clickNativeNoteRow();
+                return;
+            }
+            triggerNativePullDown();
+            retryOpenNote(8);
             return;
         }
         String className;
@@ -2847,7 +2882,8 @@ final class HomeGlassHook {
     private long lastPullDownAt;
 
     private void triggerNativePullDown() {
-        if (homeListView == null || decor == null) {
+        View list = homeListView != null ? homeListView : homeListAnchor;
+        if (list == null || decor == null) {
             return;
         }
         long now = android.os.SystemClock.uptimeMillis();
@@ -2855,8 +2891,8 @@ final class HomeGlassHook {
             return;
         }
         lastPullDownAt = now;
-        final View target = homeListView.getParent() instanceof View
-                ? (View) homeListView.getParent() : homeListView;
+        final View target = list.getParent() instanceof View
+                ? (View) list.getParent() : list;
         // Post instead of dispatching inside our own touch callback: WeChat's
         // pull-down runs a layout/animation pass, and doing that re-entrantly
         // froze the UI for a moment.
