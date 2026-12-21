@@ -121,6 +121,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Miuix.migrate(this);
 
         com.wechatglass.m3.M3ColorScheme scheme =
                 com.wechatglass.m3.M3ColorScheme.forContext(this);

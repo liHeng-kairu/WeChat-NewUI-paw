@@ -22,6 +22,18 @@ final class Miuix {
                 .getBoolean(KEY_STYLE, false);
     }
 
+    /** The style is opt-in; make sure an older/test preference cannot turn it on silently. */
+    static void migrate(Context context) {
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences("settings", 0);
+        if (!prefs.getBoolean("ui_style_migrated", false)) {
+            prefs.edit()
+                    .putBoolean(KEY_STYLE, false)
+                    .putBoolean("ui_style_migrated", true)
+                    .apply();
+        }
+    }
+
     static int background(Context context) {
         if (!enabled(context)) {
             return com.wechatglass.m3.M3ColorScheme.forContext(context).surface;
