@@ -1514,7 +1514,9 @@ public class SettingsActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(22), dp(22)));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        iconLp.gravity = Gravity.CENTER_HORIZONTAL;
+        icon.setLayoutParams(iconLp);
         tab.addView(icon);
 
         TextView text = new TextView(this);
@@ -1522,8 +1524,11 @@ public class SettingsActivity extends Activity {
         text.setTextSize(11f);
         text.setTypeface(android.graphics.Typeface.create(
                 "sans-serif-medium", android.graphics.Typeface.BOLD));
+        text.setGravity(Gravity.CENTER);
         text.setPadding(0, dp(2), 0, 0);
-        tab.addView(text);
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(-2, -2);
+        textLp.gravity = Gravity.CENTER_HORIZONTAL;
+        tab.addView(text, textLp);
 
         if (page == 0) {
             navSettingsIcon = icon;
