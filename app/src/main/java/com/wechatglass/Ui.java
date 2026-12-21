@@ -47,6 +47,20 @@ final class Ui {
     }
 
     static int statusBarHeight(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.view.WindowManager wm = (android.view.WindowManager)
+                        context.getSystemService(Context.WINDOW_SERVICE);
+                if (wm != null) {
+                    int inset = wm.getCurrentWindowMetrics().getWindowInsets()
+                            .getInsets(android.view.WindowInsets.Type.statusBars()).top;
+                    if (inset > 0) {
+                        return inset;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         int id = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) {
             int value = context.getResources().getDimensionPixelSize(id);

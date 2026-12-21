@@ -1331,16 +1331,10 @@ public final class LiquidGlassInstaller {
         FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(
                 iconSize, iconSize, android.view.Gravity.CENTER);
         box.addView(icon, iconLp);
-        android.graphics.drawable.Drawable nativeIcon =
-                activity == null ? null : com.wechatglass.HomePlusBridge.plusIcon(activity);
-        if (nativeIcon != null) {
-            icon.setImageDrawable(nativeIcon);
-            sPlusIconNative = true;
-        } else {
-            icon.setImageResource(
-                    io.github.yingxingyswx_design.wechatglass.R.drawable.ic_plus);
-            icon.setColorFilter(night ? android.graphics.Color.WHITE : 0xFF1A1A1A);
-        }
+        icon.setImageResource(
+                io.github.yingxingyswx_design.wechatglass.R.drawable.ic_wallet);
+        icon.setColorFilter(night ? android.graphics.Color.WHITE : 0xFF1A1A1A);
+        sPlusIconNative = true;
         sPlusIconNight = night ? 1 : 0;
         sPlusIconTryAt = 0L;
         sPlusIconRef = new WeakReference<>(icon);
@@ -1422,30 +1416,14 @@ public final class LiquidGlassInstaller {
         int night = (activity.getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 1 : 0;
-        if (sPlusIconNative && sPlusIconNight == night) {
+        if (sPlusIconNight == night) {
             return;
         }
-        long now = android.os.SystemClock.uptimeMillis();
-        if (!sPlusIconNative && now - sPlusIconTryAt < 500L) {
-            return;
-        }
-        sPlusIconTryAt = now;
-        android.graphics.drawable.Drawable d =
-                com.wechatglass.HomePlusBridge.plusIcon(activity);
-        if (d != null) {
-            icon.setImageDrawable(d);
-            icon.clearColorFilter();
-            sPlusIconNative = true;
-            sPlusIconNight = night;
-            return;
-        }
-        if (sPlusIconNight != night) {
-            icon.setImageResource(
-                    io.github.yingxingyswx_design.wechatglass.R.drawable.ic_plus);
-            icon.setColorFilter(night == 1
-                    ? android.graphics.Color.WHITE : 0xFF1A1A1A);
-            sPlusIconNight = night;
-        }
+        icon.setImageResource(
+                io.github.yingxingyswx_design.wechatglass.R.drawable.ic_wallet);
+        icon.setColorFilter(night == 1
+                ? android.graphics.Color.WHITE : 0xFF1A1A1A);
+        sPlusIconNight = night;
     }
 
     private static void removePlus() {
