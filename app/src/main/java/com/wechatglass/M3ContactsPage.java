@@ -34,25 +34,10 @@ class M3ContactsPage extends M3PageBase {
 
     M3ContactsPage(Context context, String title) {
         super(context, title);
-        // Let rows scroll behind the large top bar so the progressive blur
-        // catches them smoothly.
-        FrameLayout.LayoutParams listLp = (FrameLayout.LayoutParams) list.getLayoutParams();
-        if (listLp != null) {
-            listLp.topMargin = 0;
-            list.setLayoutParams(listLp);
-        }
-        list.setPadding(0, topBar, 0, M3Theme.dp(context, 96f));
+        // Content starts below the large app bar; it must not run under the
+        // status bar or the title.
+        list.setPadding(0, 0, 0, M3Theme.dp(context, 96f));
 
-        View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
-                context, list, scheme.dark, 16f);
-        if (blur != null) {
-            int blurHeight = topBar + M3Theme.dp(context, 24f);
-            FrameLayout.LayoutParams blurLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, blurHeight);
-            blurLp.gravity = Gravity.TOP;
-            // Insert right above the list and below the heading text.
-            addView(blur, indexOfChild(list) + 1, blurLp);
-        }
         View bottomBlur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
                 context, list, scheme.dark, 16f, true);
         if (bottomBlur != null) {
@@ -85,6 +70,16 @@ class M3ContactsPage extends M3PageBase {
                 return true;
             }
         });
+    }
+
+    @Override
+    protected void onStatusBarInsetChanged(int topBar) {
+        if (indexBar != null && indexBar.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp =
+                    (FrameLayout.LayoutParams) indexBar.getLayoutParams();
+            lp.topMargin = topBar;
+            indexBar.setLayoutParams(lp);
+        }
     }
 
     /** Rebuilds rows from the index; the native page supplies the entry rows. */
