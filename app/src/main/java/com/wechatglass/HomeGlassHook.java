@@ -2501,8 +2501,7 @@ final class HomeGlassHook {
         if (nativeRowTries == 1) {
             logXq4Rows(decor);
         }
-        View device = findXq4(decor, "xq4.q");
-        if (device != null) {
+        View device = findXq4(decor, "xq4.q");        if (device != null) {
             nativeDeviceRow = device;
             String text = firstText(device);
             if (text != null && text.length() > 0) {
@@ -2515,6 +2514,9 @@ final class HomeGlassHook {
         }
         if (note == null) {
             note = findClickableByText(decor, "置顶笔记");
+        }
+        if (note == null) {
+            logNoteCandidates(decor, 0);
         }
         if (note != null) {
             nativeNoteRow = note;
@@ -2594,6 +2596,30 @@ final class HomeGlassHook {
             }
         }
         return null;
+    }
+
+    private void logNoteCandidates(View root, int depth) {
+        if (root == null || depth > 16 || root == categoryPage) {
+            return;
+        }
+        String cls = root.getClass().getName();
+        String text = root instanceof android.widget.TextView
+                ? String.valueOf(((android.widget.TextView) root).getText()) : "";
+        CharSequence desc = root.getContentDescription();
+        String d = desc == null ? "" : desc.toString();
+        boolean hit = cls.contains("TaskBar") || cls.startsWith("xq4.")
+                || text.contains("笔记") || text.contains("设备")
+                || d.contains("笔记") || d.contains("メモ") || d.contains("设备");
+        if (hit) {
+            android.util.Log.i("WeChatGlass", "HL cand cls=" + cls + " text=" + text
+                    + " desc=" + d + " click=" + root.isClickable());
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                logNoteCandidates(group.getChildAt(i), depth + 1);
+            }
+        }
     }
 
     private View findXq4Note(View root) {
