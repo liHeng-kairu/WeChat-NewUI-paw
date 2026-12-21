@@ -169,6 +169,7 @@ final class HomeGlassHook {
         }
         serviceReturnTab = originTab;
         serviceReturnAt = android.os.SystemClock.uptimeMillis();
+        Log.i(TAG, "service opening from tab " + originTab);
     }
 
     private static void restoreServiceTabAfterResume(final Activity activity) {
@@ -178,6 +179,7 @@ final class HomeGlassHook {
             return;
         }
         serviceReturnTab = -1;
+        Log.i(TAG, "restore service target tab " + target);
         android.view.View decor = activity.getWindow() == null ? null
                 : activity.getWindow().getDecorView();
         if (decor == null) {
@@ -203,6 +205,7 @@ final class HomeGlassHook {
             if (current == tab) {
                 return;
             }
+            Log.i(TAG, "switch home tab target=" + tab + " current=" + current);
             // Only undo the tab WeChat's return path or our own 我-tab detour
             // introduced; a tab the user tapped in the meantime wins.
             if (tab == 3) {
