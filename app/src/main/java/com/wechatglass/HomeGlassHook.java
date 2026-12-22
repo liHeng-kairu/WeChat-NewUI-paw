@@ -867,10 +867,10 @@ final class HomeGlassHook {
         renderer.setGlassEnabled(HookConfig.glassEnabled(activity));
 
         actionBarHeight = actionBar.getHeight() > 0 ? actionBar.getHeight()
-                : Ui.dp(activity, 56f) + Ui.statusBarHeight(decor);
+                : Ui.dp(activity, 56f) + statusBarInset();
         legacyTopInset = actionBar.getTop() + actionBar.getHeight();
         if (legacyTopInset < actionBarHeight) {
-            legacyTopInset = Ui.statusBarHeight(decor) + actionBarHeight;
+            legacyTopInset = statusBarInset() + actionBarHeight;
         }
         if (legacyTopInset <= 0) {
             legacyTopInset = Ui.dp(activity, 80f);
@@ -1713,7 +1713,7 @@ final class HomeGlassHook {
         // on Japanese/English builds.
         View discover = Ui.findByClassContains(contentRoot, "PullDownListView");
         if (discover != null && discover.isShown()) {
-            int top = Ui.statusBarHeight(decor) + Ui.dp(activity, 8f);
+            int top = statusBarInset() + Ui.dp(activity, 8f);
             if (discover.getPaddingTop() != top) {
                 discover.setPadding(discover.getPaddingLeft(), top,
                         discover.getPaddingRight(), discover.getPaddingBottom());
@@ -1946,6 +1946,14 @@ final class HomeGlassHook {
                 flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             window.getDecorView().setSystemUiVisibility(scheme.dark ? 0 : flags);
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    // Keep the status bar hidden on the M3 home pages too;
+                    // only the light/dark glyph appearance differs.
+                    controller.hide(WindowInsets.Type.statusBars());
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -2220,17 +2228,21 @@ final class HomeGlassHook {
         }
     }
 
+    private int statusBarInset() {
+        return Build.VERSION.SDK_INT >= 30 ? 0 : Ui.statusBarHeight(decor);
+    }
+
     private int listTopInset() {
         if (tabMode == 1) {
-            return Ui.statusBarHeight(decor) + actionBarHeight;
+            return statusBarInset() + actionBarHeight;
         }
         if (tabMode != 0) {
             return 0;
         }
         if (legacyTopInset > 0) {
-            return Ui.statusBarHeight(decor) + Ui.dp(activity, 8f);
+            return statusBarInset() + Ui.dp(activity, 8f);
         }
-        int status = Ui.statusBarHeight(decor);
+        int status = statusBarInset();
         int bar = actionBar == null ? 0 : actionBar.getHeight();
         if (bar <= 0) {
             bar = actionBarHeight;
@@ -2414,7 +2426,7 @@ final class HomeGlassHook {
         // Same top as the search / plus chips so the capsule is exactly level
         // with them even before the first layout pass.
         params.topMargin = Math.max(Ui.dp(activity, 4f),
-                Ui.statusBarHeight(decor) + Ui.dp(activity, 4f));
+                statusBarInset() + Ui.dp(activity, 4f));
         overlay.addView(categoryBar, params);
         android.util.Log.i("WeChatGlass", "HL category bar installed");
         HomeConversationFilter.refresh();
@@ -2439,7 +2451,7 @@ final class HomeGlassHook {
         }
         ViewGroup parent = (ViewGroup) anchor.getParent();
         int index = parent.indexOfChild(anchor);
-        int status = Math.max(Ui.statusBarHeight(decor), Ui.statusBarHeight(activity));
+        int status = statusBarInset();
         // Blank strip at the top of the custom list, sized for the floating
         // top bar (status bar + 40dp bar + 8dp breathing room).
         int top = status + Ui.dp(activity, 52f);
@@ -3243,9 +3255,11 @@ final class HomeGlassHook {
         int[] childLoc = new int[2];
         actionBar.getLocationOnScreen(abLoc);
         configureNativeFrost(abLoc[1] + height);
-        // Status insets are intentionally consumed globally, so query the
-        // physical status bar height and keep the islands below it.
-        int status = Math.max(Ui.statusBarHeight(decor), Ui.dp(activity, 24f));
+        // The status bar is requested hidden in applyStatusBar(). Its old height
+        // is still reported by WindowManager until the hide transition settles,
+        // so do not reserve a blank band for a bar that is no longer drawn.
+        int status = Build.VERSION.SDK_INT >= 30 ? 0
+                : Math.max(Ui.statusBarHeight(decor), Ui.dp(activity, 24f));
         // The overlay now lives at the decor top (translation 0), so the
         // islands only have to clear the status bar. The old formula subtracted
         // the ActionBar's screen y — that view is GONE and WeChat can lay it
