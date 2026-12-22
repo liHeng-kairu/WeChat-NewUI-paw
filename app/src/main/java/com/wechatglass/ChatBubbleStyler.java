@@ -355,7 +355,10 @@ final class ChatBubbleStyler {
                     return;
                 }
                 try {
-                    boolean enabled = !HookConfig.nativeList(activity);
+                    // Chat styling is a chat-page concern, not a home-list switch:
+                    // WeChat 8.0.81 opens chats inside LauncherUI even when the
+                    // home list stays native.
+                    boolean enabled = true;
                     session.enabled = enabled;
                     bubbleTail = HookConfig.bubbleTail(activity);
                     forceWhiteText = HookConfig.chatTextWhite(activity);

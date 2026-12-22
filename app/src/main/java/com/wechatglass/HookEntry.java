@@ -554,7 +554,8 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                         return;
                     }
                     View view = (View) param.thisObject;
-                    if (isLauncherContext(view.getContext())) {
+                    if (isLauncherContext(view.getContext())
+                            && !HomeGlassHook.isEmbeddedChatActive(view.getContext())) {
                         logBarRevive();
                         param.args[0] = View.GONE;
                     }
@@ -574,7 +575,9 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                             try {
                                 if (((Float) param.args[0]) > 0f
                                         && param.thisObject instanceof View
-                                        && isLauncherContext(((View) param.thisObject).getContext())) {
+                                        && isLauncherContext(((View) param.thisObject).getContext())
+                                        && !HomeGlassHook.isEmbeddedChatActive(
+                                                ((View) param.thisObject).getContext())) {
                                     param.args[0] = 0f;
                                 }
                             } catch (Throwable ignored) {

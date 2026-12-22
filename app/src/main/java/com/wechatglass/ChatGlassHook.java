@@ -431,6 +431,12 @@ final class ChatGlassHook {
                 supportActionBar = true;
             }
         }
+        if (ab != null) {
+            // The embedded chat path shares LauncherUI with the home hook, which
+            // may have hidden this bar; the chat's own bar must be visible.
+            ab.setVisibility(View.VISIBLE);
+            ab.setAlpha(1f);
+        }
         actionBar = ab;
         Log.i(TAG, "actionBar=" + (ab == null ? "null" : ab.getClass().getName())
                 + " parent=" + (ab == null || ab.getParent() == null ? "null"

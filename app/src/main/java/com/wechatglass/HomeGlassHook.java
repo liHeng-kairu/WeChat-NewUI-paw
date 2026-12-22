@@ -317,12 +317,26 @@ final class HomeGlassHook {
     private boolean installed;
     private int attempts;
     private boolean overlaySet;
+    /** True while WeChat shows an embedded chat over the launcher's tab container. */
+    private boolean embeddedChatActive;
     private long lastGeometrySignature = Long.MIN_VALUE;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!installed) {
+                return;
+            }
+            boolean embeddedVisible = isEmbeddedChatVisible();
+            if (embeddedChatActive) {
+                if (embeddedVisible) {
+                    handler.postDelayed(this, 600L);
+                    return;
+                }
+                setEmbeddedChatActive(false);
+            } else if (embeddedVisible && activity != null && activity.hasWindowFocus()) {
+                setEmbeddedChatActive(true);
+                handler.postDelayed(this, 600L);
                 return;
             }
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
@@ -410,6 +424,74 @@ final class HomeGlassHook {
     };
 
     /**
+     * WeChat 8.0.81 opens a chat inside LauncherUI by hiding the tab container
+     * that owns our pager. We already hold the real pager object, so its
+     * ancestor's visibility is the signal; no class or text match is involved.
+     */
+    private boolean isEmbeddedChatVisible() {
+        return pagerView != null
+                && pagerView.getWidth() > 0 && pagerView.getHeight() > 0
+                && !pagerView.isShown();
+    }
+
+    private void setEmbeddedChatActive(boolean active) {
+        if (embeddedChatActive == active) {
+            return;
+        }
+        embeddedChatActive = active;
+        Log.i(TAG, "embedded chat " + (active ? "active" : "inactive")
+                + " pagerShown=" + (pagerView != null && pagerView.isShown()));
+        if (active) {
+            if (overlay != null) {
+                overlay.setVisibility(View.GONE);
+            }
+            if (categoryBar != null) {
+                categoryBar.setVisibility(View.GONE);
+            }
+            if (categoryPage != null) {
+                categoryPage.setVisibility(View.GONE);
+            }
+            if (progressiveBlur != null) {
+                progressiveBlur.setVisibility(View.GONE);
+            }
+            if (bottomProgressiveBlur != null) {
+                bottomProgressiveBlur.setVisibility(View.GONE);
+            }
+            setChipVisible(leftChip, false);
+            setChipVisible(titleChip, false);
+            setChipVisible(searchChip, false);
+            setChipVisible(plusChip, false);
+            setChipVisible(scanChip, false);
+            com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(false);
+            ChatGlassHook.attach(activity);
+            ChatBubbleStyler.attach(activity);
+        } else {
+            ChatGlassHook.detach(activity);
+            ChatBubbleStyler.detach(activity);
+            com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(true);
+            updateTabState();
+            applySystemBars();
+            if (renderer != null) {
+                renderer.requestUpdate();
+            }
+        }
+    }
+
+    static boolean isEmbeddedChatActive(android.content.Context context) {
+        while (context instanceof android.content.ContextWrapper) {
+            if (context instanceof Activity) {
+                break;
+            }
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        if (!(context instanceof Activity)) {
+            return false;
+        }
+        HomeGlassHook hook = INSTANCES.get(context);
+        return hook != null && hook.embeddedChatActive;
+    }
+
+    /**
      * The home page paints its own status-bar strip: a full-width child of the
      * page root, exactly status-bar height, with WeChat's #EDEDED fill. The
      * window colour is already transparent, so this view is what showed as a
@@ -467,6 +549,9 @@ final class HomeGlassHook {
      * with it; put it back on the new instance instead of staying native.
      */
     private void keepNativeBarHidden() {
+        if (embeddedChatActive) {
+            return;
+        }
         suppressNativeBars(decor);
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             overlay.bringToFront();
@@ -538,6 +623,9 @@ final class HomeGlassHook {
         restoreServiceTabAfterResume(activity);
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
+            if (hook.embeddedChatActive) {
+                return;
+            }
             // Transparency is a home-tab-only behaviour; leave WeChat's own
             // status bar colour untouched on the other tabs.
             if (bottomTab <= 0) {
@@ -672,6 +760,9 @@ final class HomeGlassHook {
         @Override
         public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+            if (embeddedChatActive) {
+                return;
+            }
             if (v.getVisibility() != View.GONE) {
                 v.setVisibility(View.GONE);
             }
@@ -682,6 +773,9 @@ final class HomeGlassHook {
     };
 
     private void refreshNativeBars() {
+        if (embeddedChatActive) {
+            return;
+        }
         try {
             suppressNativeBars(decor);
         } catch (Throwable ignored) {
@@ -694,6 +788,9 @@ final class HomeGlassHook {
      * re-shown ActionBarContainer/Toolbar instances on 通讯录/发现.
      */
     private void suppressNativeBars(View view) {
+        if (embeddedChatActive) {
+            return;
+        }
         if (view == null) {
             return;
         }
@@ -767,6 +864,9 @@ final class HomeGlassHook {
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (embeddedChatActive) {
+                    return;
+                }
                 if (actionBar != null && actionBar.getVisibility() != View.GONE) {
                     actionBar.setAlpha(0f);
                     actionBar.setVisibility(View.GONE);
@@ -1961,6 +2061,9 @@ final class HomeGlassHook {
     }
 
     private void updateTabState() {
+        if (embeddedChatActive) {
+            return;
+        }
         int tab = bottomTab;
         if (pagerView != null) {
             try {
