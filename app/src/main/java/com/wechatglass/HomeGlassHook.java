@@ -383,6 +383,14 @@ final class HomeGlassHook {
                 handler.postDelayed(this, 600L);
                 return;
             }
+            if (isEmbeddedChatVisible()) {
+                setEmbeddedChatActive(true);
+                com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(false);
+                ChatGlassHook.attach(activity);
+                ChatBubbleStyler.attach(activity);
+                handler.postDelayed(this, 600L);
+                return;
+            }
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
             // and the native one hidden without running the full geometry pass.
             keepNativeBarHidden();

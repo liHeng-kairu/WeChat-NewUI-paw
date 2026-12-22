@@ -21,8 +21,6 @@ public class HookEntry implements IXposedHookLoadPackage {
 
     private static final String WECHAT = "com.tencent.mm";
     private static final String CHATTING_UI = "com.tencent.mm.ui.chatting.ChattingUI";
-    private static final String CHAT_FRAGMENT =
-            "com.tencent.mm.ui.chatting.BaseChattingUIFragment";
     private static final String LAUNCHER_UI = "com.tencent.mm.ui.LauncherUI";
     private static final String TAG = "WeChatGlass";
 
@@ -50,7 +48,6 @@ public class HookEntry implements IXposedHookLoadPackage {
         com.wechatglass.WalletBalanceCache.install(cl);
         hookChatLifecycle(cl);
         hookHomeLifecycle(cl);
-        hookEmbeddedChatFragment(cl);
         hookResume(CHATTING_UI, cl, true);
         hookResume(LAUNCHER_UI, cl, false);
         hookHomeAdapterSetter(cl);
@@ -268,71 +265,6 @@ public class HookEntry implements IXposedHookLoadPackage {
                         }
                     }
                 });
-    }
-
-    /**
-     * 8.0.81 opens native chats as a BaseChattingUIFragment inside LauncherUI
-     * instead of as a standalone ChattingUI activity. Hook the fragment's
-     * lifecycle so the existing chat view hook still attaches; home/contacts/
-     * discover/me are left untouched.
-     */
-    private static void hookEmbeddedChatFragment(ClassLoader cl) {
-        try {
-            XposedHelpers.findAndHookMethod(CHAT_FRAGMENT, cl, "onResume",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            try {
-                                Activity activity = activityOf(param.thisObject);
-                                if (activity == null) {
-                                    return;
-                                }
-                                HomeGlassHook.setEmbeddedChatActive(activity, true);
-                                com.wechatglass.liquidtab.LiquidGlassInstaller
-                                        .setHomeBarVisible(false);
-                                ChatGlassHook.attach(activity);
-                                ChatBubbleStyler.attach(activity);
-                                XposedBridge.log(TAG + " embedded chat fragment attached");
-                            } catch (Throwable throwable) {
-                                XposedBridge.log(TAG + " embedded chat attach failed: "
-                                        + throwable);
-                            }
-                        }
-                    });
-            XposedHelpers.findAndHookMethod(CHAT_FRAGMENT, cl, "onPause",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            try {
-                                Activity activity = activityOf(param.thisObject);
-                                if (activity == null) {
-                                    return;
-                                }
-                                ChatGlassHook.detach(activity);
-                                ChatBubbleStyler.detach(activity);
-                                HomeGlassHook.setEmbeddedChatActive(activity, false);
-                                com.wechatglass.liquidtab.LiquidGlassInstaller
-                                        .setHomeBarVisible(true);
-                                HomeGlassHook.reapplyStatusBar(activity);
-                            } catch (Throwable throwable) {
-                                XposedBridge.log(TAG + " embedded chat detach failed: "
-                                        + throwable);
-                            }
-                        }
-                    });
-            XposedBridge.log(TAG + " embedded chat fragment hooked");
-        } catch (Throwable throwable) {
-            XposedBridge.log(TAG + " embedded chat fragment hook skipped: " + throwable);
-        }
-    }
-
-    private static Activity activityOf(Object fragment) {
-        try {
-            Object activity = fragment.getClass().getMethod("getActivity").invoke(fragment);
-            return activity instanceof Activity ? (Activity) activity : null;
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private static void hookResume(String className, ClassLoader cl,
