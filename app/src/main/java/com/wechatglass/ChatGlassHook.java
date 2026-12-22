@@ -803,8 +803,17 @@ final class ChatGlassHook {
             }
             ((ViewGroup) parent).removeView(actionBar);
         }
+        // Keep the bar at its natural height. Reparenting with WRAP_CONTENT let
+        // the top progressive blur (which extends above/below the bar) inflate
+        // the whole container, pushing the chips and the native Toolbar apart
+        // into two visual rows. The Toolbar's own height is the natural size;
+        // the ActionBarContainer may already be inflated by a previous hook.
+        int barHeight = toolbar != null && toolbar != actionBar
+                && toolbar.getHeight() > 0
+                ? toolbar.getHeight() : actionBar.getHeight();
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                barHeight > 0 ? barHeight : ViewGroup.LayoutParams.WRAP_CONTENT);
         params.gravity = Gravity.TOP;
         contentFrame.addView(actionBar, params);
     }
@@ -2885,6 +2894,15 @@ final class ChatGlassHook {
             ((ViewGroup) statusScrim.getParent()).removeView(statusScrim);
         }
         statusScrim = null;
+        removeFromParent(topProgressiveBlur);
+        topProgressiveBlur = null;
+        removeFromParent(bottomProgressiveBlur);
+        bottomProgressiveBlur = null;
+        removeFromParent(topGlassLayer);
+        topGlassLayer = null;
+        removeFromParent(footerLiquid);
+        footerLiquid = null;
+        footerLiquidBackdrop = null;
         if (list != null && listBaseSaved) {
             list.setPadding(listBaseLeft, listBaseTop, listBaseRight, listBaseBottom);
         }
@@ -2894,6 +2912,16 @@ final class ChatGlassHook {
         }
         if (actionBar instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) actionBar;
+            // Liquid pills are tagged with their chip object; sweep them and
+            // any other glass child so a reused ActionBar never keeps a
+            // previous chat's glass layer (the "double top bar" on re-entry).
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                View child = group.getChildAt(i);
+                if (child.getTag() instanceof GlassChipView
+                        || child.getClass().getName().startsWith("com.wechatglass.liquid")) {
+                    group.removeViewAt(i);
+                }
+            }
             if (backChip != null) {
                 group.removeView(backChip);
             }
@@ -2905,6 +2933,12 @@ final class ChatGlassHook {
             }
         }
         restoreActionBarParent();
+    }
+
+    private static void removeFromParent(View view) {
+        if (view != null && view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
     }
 
     /** Put the chat ActionBar back where WeChat had it before we reparented it. */

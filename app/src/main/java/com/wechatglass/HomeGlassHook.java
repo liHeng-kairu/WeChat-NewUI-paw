@@ -350,6 +350,9 @@ final class HomeGlassHook {
                     return;
                 }
             } else if (embeddedVisible) {
+                // LauncherUI's status-bar frame otherwise paints an opaque
+                // strip over the embedded chat's top progressive blur.
+                clearStatusBarScrim();
                 handler.postDelayed(this, 600L);
                 return;
             }
@@ -561,6 +564,7 @@ final class HomeGlassHook {
         Log.i(TAG, "embedded chat " + (active ? "active" : "inactive")
                 + " pagerShown=" + (pagerView != null && pagerView.isShown()));
         if (active) {
+            clearStatusBarScrim();
             if (overlay != null) {
                 overlay.setVisibility(View.GONE);
             }
