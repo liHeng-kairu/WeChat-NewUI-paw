@@ -79,6 +79,7 @@ final class ChatBubbleStyler {
                 }
             };
     private static volatile boolean active;
+    private static volatile boolean forceNativeChatStyling;
     /** Whether the bubble draws a tail; refreshed with the 600ms poller. */
     private static volatile boolean bubbleTail;
     /** Force message text white; off leaves WeChat's native colour untouched. */
@@ -336,6 +337,14 @@ final class ChatBubbleStyler {
         return active;
     }
 
+    /**
+     * The embedded LauncherUI chat path should still get MD bubble styling even
+     * while the native home/contacts/discover/me pages are selected.
+     */
+    static void setForceNativeChatStyling(boolean enabled) {
+        forceNativeChatStyling = enabled;
+    }
+
     /** Called by {@link BubbleDrawable} while drawing a glass bubble. */
     static boolean bubbleNoRim() {
         return bubbleNoRim;
@@ -355,7 +364,8 @@ final class ChatBubbleStyler {
                     return;
                 }
                 try {
-                    boolean enabled = !HookConfig.nativeList(activity);
+                    boolean enabled = forceNativeChatStyling
+                            || !HookConfig.nativeList(activity);
                     session.enabled = enabled;
                     bubbleTail = HookConfig.bubbleTail(activity);
                     forceWhiteText = HookConfig.chatTextWhite(activity);

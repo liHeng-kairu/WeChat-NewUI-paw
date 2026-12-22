@@ -378,6 +378,7 @@ final class HomeGlassHook {
                 }
                 ChatGlassHook.detach(activity);
                 ChatBubbleStyler.detach(activity);
+                ChatBubbleStyler.setForceNativeChatStyling(false);
                 com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(true);
                 setEmbeddedChatActive(false);
                 handler.postDelayed(this, 600L);
@@ -386,6 +387,7 @@ final class HomeGlassHook {
             if (isEmbeddedChatVisible()) {
                 setEmbeddedChatActive(true);
                 com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(false);
+                ChatBubbleStyler.setForceNativeChatStyling(true);
                 ChatGlassHook.attach(activity);
                 ChatBubbleStyler.attach(activity);
                 handler.postDelayed(this, 600L);
