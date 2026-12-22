@@ -314,7 +314,7 @@ final class ChatGlassHook {
         int[] loc = new int[2];
         actionBar.getLocationOnScreen(loc);
         int layoutTop = loc[1] - Math.round(actionBar.getTranslationY());
-        float desired = Math.max(0f, status - layoutTop);
+        float desired = status - layoutTop;
         if (Math.abs(actionBar.getTranslationY() - desired) > 0.5f) {
             actionBar.setTranslationY(desired);
         }
@@ -430,6 +430,12 @@ final class ChatGlassHook {
             if (ab != null) {
                 supportActionBar = true;
             }
+        }
+        // The embedded chat path reuses LauncherUI's ActionBar, which the home
+        // hook may have hidden. Bring only the chat bar back.
+        if (ab != null) {
+            ab.setVisibility(View.VISIBLE);
+            ab.setAlpha(1f);
         }
         actionBar = ab;
         Log.i(TAG, "actionBar=" + (ab == null ? "null" : ab.getClass().getName())
