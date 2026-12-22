@@ -78,10 +78,10 @@ final class Ui {
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsets insets = view.getRootWindowInsets();
             if (insets != null) {
-                int top = insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
-                if (top > 0) {
-                    return top;
-                }
+                // A hidden status bar reports a real inset of 0. Do not fall
+                // back to the physical status-bar height here: doing so keeps
+                // a status-bar-sized blank placeholder in immersive pages.
+                return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
             }
         }
         return statusBarHeight(view.getContext());
