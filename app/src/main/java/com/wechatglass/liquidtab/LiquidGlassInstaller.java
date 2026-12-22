@@ -160,6 +160,17 @@ public final class LiquidGlassInstaller {
                 });
     }
 
+    public static void setHomeBarVisible(boolean visible) {
+        LiquidGlassHostLayout host = sHostRef.get();
+        if (host != null) {
+            host.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        View plus = sPlusRef.get();
+        if (plus != null) {
+            plus.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+    }
+
     public static void scheduleInstall(Activity activity) {
         // Kept for extendUnderNavBar: WeChat's views hand out a context that does
         // not wrap the Activity, so the window is not reachable from them.

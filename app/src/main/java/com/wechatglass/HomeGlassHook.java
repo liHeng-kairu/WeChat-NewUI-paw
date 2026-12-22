@@ -232,6 +232,43 @@ final class HomeGlassHook {
         leftLauncherAt = android.os.SystemClock.uptimeMillis();
     }
 
+    /** Hide the home-only overlays while an embedded chat fragment owns LauncherUI. */
+    static void setEmbeddedChatActive(Activity activity, boolean active) {
+        HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook != null) {
+            hook.setEmbeddedChatActive(active);
+        }
+    }
+
+    private void setEmbeddedChatActive(boolean active) {
+        if (embeddedChatActive == active) {
+            return;
+        }
+        embeddedChatActive = active;
+        if (active) {
+            if (overlay != null) {
+                overlay.setVisibility(View.GONE);
+            }
+            if (categoryBar != null) {
+                categoryBar.setVisibility(View.GONE);
+            }
+            if (categoryPage != null) {
+                categoryPage.setVisibility(View.GONE);
+            }
+            if (bottomProgressiveBlur != null) {
+                bottomProgressiveBlur.setVisibility(View.GONE);
+            }
+            setChipVisible(leftChip, false);
+            setChipVisible(titleChip, false);
+            setChipVisible(searchChip, false);
+            setChipVisible(plusChip, false);
+            setChipVisible(scanChip, false);
+        } else {
+            updateTabState();
+            applySystemBars();
+        }
+    }
+
     private static void onLauncherResume() {
         leftLauncherAt = 0L;
         // WeChat applies the return-to-home switch slightly after onResume;
@@ -317,12 +354,17 @@ final class HomeGlassHook {
     private boolean installed;
     private int attempts;
     private boolean overlaySet;
+    private boolean embeddedChatActive;
     private long lastGeometrySignature = Long.MIN_VALUE;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!installed) {
+                return;
+            }
+            if (embeddedChatActive) {
+                handler.postDelayed(this, 600L);
                 return;
             }
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
