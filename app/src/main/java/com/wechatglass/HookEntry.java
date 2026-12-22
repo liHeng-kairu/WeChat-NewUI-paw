@@ -21,7 +21,6 @@ public class HookEntry implements IXposedHookLoadPackage {
 
     private static final String WECHAT = "com.tencent.mm";
     private static final String CHATTING_UI = "com.tencent.mm.ui.chatting.ChattingUI";
-    private static final String CHAT_FRAGMENT = "com.tencent.mm.ui.chatting.BaseChattingUIFragment";
     private static final String LAUNCHER_UI = "com.tencent.mm.ui.LauncherUI";
     private static final String TAG = "WeChatGlass";
 
@@ -49,7 +48,6 @@ public class HookEntry implements IXposedHookLoadPackage {
         com.wechatglass.WalletBalanceCache.install(cl);
         hookChatLifecycle(cl);
         hookHomeLifecycle(cl);
-        hookEmbeddedChatFragment(cl);
         hookResume(CHATTING_UI, cl, true);
         hookResume(LAUNCHER_UI, cl, false);
         hookHomeAdapterSetter(cl);
@@ -267,36 +265,6 @@ public class HookEntry implements IXposedHookLoadPackage {
                         }
                     }
                 });
-    }
-
-    /**
-     * WeChat 8.0.81 opens chats as a {@link com.tencent.mm.ui.chatting.BaseChattingUIFragment}
-     * hosted by LauncherUI rather than as a standalone ChattingUI activity. Attach the
-     * same view-level hook when that fragment resumes so the glass treatment still runs.
-     */
-    private static void hookEmbeddedChatFragment(ClassLoader cl) {
-        try {
-            XposedHelpers.findAndHookMethod(CHAT_FRAGMENT, cl, "onResume",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            try {
-                                Object fragment = param.thisObject;
-                                Object activity = fragment.getClass()
-                                        .getMethod("getActivity").invoke(fragment);
-                                if (activity instanceof Activity) {
-                                    ChatGlassHook.attach((Activity) activity);
-                                    ChatBubbleStyler.attach((Activity) activity);
-                                    XposedBridge.log(TAG + " embedded chat fragment attached");
-                                }
-                            } catch (Throwable throwable) {
-                                XposedBridge.log(TAG + " embedded chat attach failed: " + throwable);
-                            }
-                        }
-                    });
-        } catch (Throwable throwable) {
-            XposedBridge.log(TAG + " embedded chat fragment hook skipped: " + throwable);
-        }
     }
 
     private static void hookResume(String className, ClassLoader cl,
