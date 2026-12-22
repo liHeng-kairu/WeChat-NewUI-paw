@@ -591,10 +591,34 @@ final class ChatGlassHook {
 
     private void applyStatusBar() {
         try {
-            // Status bar is transparent; WeChat's own edge-to-edge owns insets.
+            // Status bar is transparent and hidden on the chat page. WeChat's
+            // own edge-to-edge layout still owns the remaining insets.
             activity.getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsetsController controller =
+                        activity.getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.hide(android.view.WindowInsets.Type.statusBars());
+                }
+            } else if (decor != null) {
+                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN);
+            }
         } catch (Throwable throwable) {
             Log.w(TAG, "status bar color failed", throwable);
+        }
+    }
+
+    private void restoreStatusBar() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30 && activity != null) {
+                android.view.WindowInsetsController controller =
+                        activity.getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.show(android.view.WindowInsets.Type.statusBars());
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -2825,6 +2849,7 @@ final class ChatGlassHook {
 
     private void destroy() {
         attached = false;
+        restoreStatusBar();
         handler.removeCallbacksAndMessages(null);
         if (globalLayoutListener != null && decor != null) {
             decor.getViewTreeObserver().removeOnGlobalLayoutListener(globalLayoutListener);
