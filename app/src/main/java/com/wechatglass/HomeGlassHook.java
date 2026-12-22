@@ -232,51 +232,6 @@ final class HomeGlassHook {
         leftLauncherAt = android.os.SystemClock.uptimeMillis();
     }
 
-    /** Hide the home-only overlays while an embedded chat fragment owns LauncherUI. */
-    static void setEmbeddedChatActive(Activity activity, boolean active) {
-        HomeGlassHook hook = INSTANCES.get(activity);
-        if (hook != null) {
-            hook.setEmbeddedChatActive(active);
-        }
-    }
-
-    private boolean isEmbeddedChatVisible() {
-        if (decor == null) {
-            return false;
-        }
-        View chat = Ui.findByClassContains(decor, "ChattingScrollLayout");
-        return chat != null && chat.isShown();
-    }
-
-    private void setEmbeddedChatActive(boolean active) {
-        if (embeddedChatActive == active) {
-            return;
-        }
-        embeddedChatActive = active;
-        if (active) {
-            if (overlay != null) {
-                overlay.setVisibility(View.GONE);
-            }
-            if (categoryBar != null) {
-                categoryBar.setVisibility(View.GONE);
-            }
-            if (categoryPage != null) {
-                categoryPage.setVisibility(View.GONE);
-            }
-            if (bottomProgressiveBlur != null) {
-                bottomProgressiveBlur.setVisibility(View.GONE);
-            }
-            setChipVisible(leftChip, false);
-            setChipVisible(titleChip, false);
-            setChipVisible(searchChip, false);
-            setChipVisible(plusChip, false);
-            setChipVisible(scanChip, false);
-        } else {
-            updateTabState();
-            applySystemBars();
-        }
-    }
-
     private static void onLauncherResume() {
         leftLauncherAt = 0L;
         // WeChat applies the return-to-home switch slightly after onResume;
@@ -362,35 +317,12 @@ final class HomeGlassHook {
     private boolean installed;
     private int attempts;
     private boolean overlaySet;
-    private boolean embeddedChatActive;
     private long lastGeometrySignature = Long.MIN_VALUE;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!installed) {
-                return;
-            }
-            if (embeddedChatActive) {
-                if (isEmbeddedChatVisible()) {
-                    handler.postDelayed(this, 600L);
-                    return;
-                }
-                ChatGlassHook.detach(activity);
-                ChatBubbleStyler.detach(activity);
-                ChatBubbleStyler.setForceNativeChatStyling(false);
-                com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(true);
-                setEmbeddedChatActive(false);
-                handler.postDelayed(this, 600L);
-                return;
-            }
-            if (isEmbeddedChatVisible()) {
-                setEmbeddedChatActive(true);
-                com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(false);
-                ChatBubbleStyler.setForceNativeChatStyling(true);
-                ChatGlassHook.attach(activity);
-                ChatBubbleStyler.attach(activity);
-                handler.postDelayed(this, 600L);
                 return;
             }
             // WeChat re-shows its ActionBar on tab switches; keep ours on top
@@ -740,9 +672,6 @@ final class HomeGlassHook {
         @Override
         public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
-            if (embeddedChatActive) {
-                return;
-            }
             if (v.getVisibility() != View.GONE) {
                 v.setVisibility(View.GONE);
             }
@@ -753,9 +682,6 @@ final class HomeGlassHook {
     };
 
     private void refreshNativeBars() {
-        if (embeddedChatActive) {
-            return;
-        }
         try {
             suppressNativeBars(decor);
         } catch (Throwable ignored) {

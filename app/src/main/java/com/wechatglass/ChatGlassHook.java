@@ -303,7 +303,7 @@ final class ChatGlassHook {
         if (actionBar == null || decor == null) {
             return;
         }
-        int status = 0; // the chat page hides the status bar
+        int status = Ui.statusBarHeight(decor);
         if (!actionBar.isAttachedToWindow()) {
             return;
         }
@@ -314,7 +314,7 @@ final class ChatGlassHook {
         int[] loc = new int[2];
         actionBar.getLocationOnScreen(loc);
         int layoutTop = loc[1] - Math.round(actionBar.getTranslationY());
-        float desired = status - layoutTop;
+        float desired = Math.max(0f, status - layoutTop);
         if (Math.abs(actionBar.getTranslationY() - desired) > 0.5f) {
             actionBar.setTranslationY(desired);
         }
@@ -430,12 +430,6 @@ final class ChatGlassHook {
             if (ab != null) {
                 supportActionBar = true;
             }
-        }
-        // The embedded chat path reuses LauncherUI's ActionBar, which the home
-        // hook may have hidden. Bring only the chat bar back.
-        if (ab != null) {
-            ab.setVisibility(View.VISIBLE);
-            ab.setAlpha(1f);
         }
         actionBar = ab;
         Log.i(TAG, "actionBar=" + (ab == null ? "null" : ab.getClass().getName())
@@ -597,34 +591,10 @@ final class ChatGlassHook {
 
     private void applyStatusBar() {
         try {
-            // Status bar is transparent and hidden on the chat page. WeChat's
-            // own edge-to-edge layout still owns the remaining insets.
+            // Status bar is transparent; WeChat's own edge-to-edge owns insets.
             activity.getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.view.WindowInsetsController controller =
-                        activity.getWindow().getInsetsController();
-                if (controller != null) {
-                    controller.hide(android.view.WindowInsets.Type.statusBars());
-                }
-            } else if (decor != null) {
-                decor.setSystemUiVisibility(decor.getSystemUiVisibility()
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN);
-            }
         } catch (Throwable throwable) {
             Log.w(TAG, "status bar color failed", throwable);
-        }
-    }
-
-    private void restoreStatusBar() {
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 30 && activity != null) {
-                android.view.WindowInsetsController controller =
-                        activity.getWindow().getInsetsController();
-                if (controller != null) {
-                    controller.show(android.view.WindowInsets.Type.statusBars());
-                }
-            }
-        } catch (Throwable ignored) {
         }
     }
 
@@ -2725,7 +2695,8 @@ final class ChatGlassHook {
         }
         // If the window is already drawing behind the status bar, keep the
         // islands below it; if WeChat already insets the ActionBar, this is 0.
-        int minTopForStatus = Math.max(0, Ui.dp(activity, 4f) - abLoc[1]);
+        int minTopForStatus = Math.max(0, Ui.statusBarHeight(decor)
+                + Ui.dp(activity, 4f) - abLoc[1]);
         int top = Math.max(contentTop, minTopForStatus);
         // Do not clamp the floating bar back into the status bar when the
         // ActionBar itself is shorter than status + chip.        
@@ -2854,7 +2825,6 @@ final class ChatGlassHook {
 
     private void destroy() {
         attached = false;
-        restoreStatusBar();
         handler.removeCallbacksAndMessages(null);
         if (globalLayoutListener != null && decor != null) {
             decor.getViewTreeObserver().removeOnGlobalLayoutListener(globalLayoutListener);
