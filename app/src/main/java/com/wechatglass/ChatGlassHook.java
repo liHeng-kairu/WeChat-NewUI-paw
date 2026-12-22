@@ -49,6 +49,13 @@ final class ChatGlassHook {
     private static final int ID_FOOTER_PANEL = 0x7f0a0f08;
 
     private static final Map<Activity, ChatGlassHook> INSTANCES = new WeakHashMap<>();
+    /** Original footer bottom padding, tracked across hook re-attachments. */
+    private static final Map<View, FooterPadding> FOOTER_PADDING = new WeakHashMap<>();
+
+    private static final class FooterPadding {
+        int base;
+        int applied;
+    }
 
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -1552,8 +1559,22 @@ final class ChatGlassHook {
                 : footerPanel.getClass().getName()));
 
         int bottomInset = Ui.dp(activity, 8f);
-        footer.setPadding(footer.getPaddingLeft(), footer.getPaddingTop(),
-                footer.getPaddingRight(), footer.getPaddingBottom() + bottomInset);
+        int currentBottom = footer.getPaddingBottom();
+        FooterPadding pad = FOOTER_PADDING.get(footer);
+        if (pad == null) {
+            pad = new FooterPadding();
+            pad.base = currentBottom;
+            FOOTER_PADDING.put(footer, pad);
+        } else if (currentBottom != pad.applied) {
+            // WeChat re-applied its own inset; that is the new baseline.
+            pad.base = currentBottom;
+        }
+        int targetBottom = pad.base + bottomInset;
+        pad.applied = targetBottom;
+        if (currentBottom != targetBottom) {
+            footer.setPadding(footer.getPaddingLeft(), footer.getPaddingTop(),
+                    footer.getPaddingRight(), targetBottom);
+        }
         footer.setBackground(new GlassBarDrawable(renderer, footer,
                 Ui.dp(activity, 26f), tint, border, bottomInset));
 
