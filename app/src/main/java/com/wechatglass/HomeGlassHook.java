@@ -240,6 +240,14 @@ final class HomeGlassHook {
         }
     }
 
+    private boolean isEmbeddedChatVisible() {
+        if (decor == null) {
+            return false;
+        }
+        View chat = Ui.findByClassContains(decor, "ChattingScrollLayout");
+        return chat != null && chat.isShown();
+    }
+
     private void setEmbeddedChatActive(boolean active) {
         if (embeddedChatActive == active) {
             return;
@@ -364,6 +372,14 @@ final class HomeGlassHook {
                 return;
             }
             if (embeddedChatActive) {
+                if (isEmbeddedChatVisible()) {
+                    handler.postDelayed(this, 600L);
+                    return;
+                }
+                ChatGlassHook.detach(activity);
+                ChatBubbleStyler.detach(activity);
+                com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(true);
+                setEmbeddedChatActive(false);
                 handler.postDelayed(this, 600L);
                 return;
             }
