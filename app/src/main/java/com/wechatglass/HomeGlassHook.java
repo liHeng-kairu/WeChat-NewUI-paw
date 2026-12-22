@@ -483,6 +483,15 @@ final class HomeGlassHook {
             if (!(value instanceof java.util.List)) {
                 return false;
             }
+            Class<?> recyclerViewType = null;
+            try {
+                // Load with WeChat's own class loader. This module's class
+                // loader cannot link against WeChat's androidx classes directly.
+                recyclerViewType = Class.forName(
+                        "androidx.recyclerview.widget.RecyclerView", false,
+                        activity.getClassLoader());
+            } catch (Throwable ignored) {
+            }
             for (Object fragment : (java.util.List<?>) value) {
                 if (fragment == null) {
                     continue;
@@ -499,9 +508,9 @@ final class HomeGlassHook {
                 if (isInside(view, pagerView) || isInside(pagerView, view)) {
                     continue;
                 }
-                if (containsInstance(view, android.widget.EditText.class, 0)
-                        && containsInstance(view,
-                        androidx.recyclerview.widget.RecyclerView.class, 0)) {
+                if (recyclerViewType != null
+                        && containsInstance(view, android.widget.EditText.class, 0)
+                        && containsInstance(view, recyclerViewType, 0)) {
                     return true;
                 }
             }

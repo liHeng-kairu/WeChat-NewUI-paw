@@ -453,10 +453,18 @@ final class ChatGlassHook {
                 + " support=" + supportActionBar
                 + " h=" + (ab == null ? -1 : ab.getHeight()));
         toolbar = ab == null ? null : Ui.findByClass(ab, "androidx.appcompat.widget.Toolbar");
-        dumpTopBars(decor, 0);
         if (toolbar == null) {
             toolbar = ab;
         }
+        if (toolbar != null) {
+            // HomeGlassHook suppresses native Toolbars while the launcher is on
+            // a home tab. The embedded chat reuses such a Toolbar; restore it
+            // so its native title/back/menu views have real layout geometry
+            // before the glass chips copy theirs.
+            toolbar.setVisibility(View.VISIBLE);
+            toolbar.setAlpha(1f);
+        }
+        dumpTopBars(decor, 0);
 
         HookConfig.installReceiver(activity);
         renderer = new GlassRenderer(decor);
@@ -578,6 +586,15 @@ final class ChatGlassHook {
                 wrapper.setPadding(wrapper.getPaddingLeft(), 0,
                         wrapper.getPaddingRight(), 0);
             }
+        }
+        // The embedded chat root keeps a status-bar-height top padding from
+        // LauncherUI's window insets. That strip is what pushes the whole chat
+        // down instead of letting the chat background reach the status bar.
+        // The top bar is translated down to the status edge separately, and
+        // applyListPadding() compensates the list content.
+        if (chatRoot != null && chatRoot.getPaddingTop() != 0) {
+            chatRoot.setPadding(chatRoot.getPaddingLeft(), 0,
+                    chatRoot.getPaddingRight(), chatRoot.getPaddingBottom());
         }
         if (chatRoot != null && chatRoot.getLayoutParams() != null) {
             ViewGroup.LayoutParams lp = chatRoot.getLayoutParams();
@@ -1611,7 +1628,17 @@ final class ChatGlassHook {
     }
 
     private void setupList() {
-        list = Ui.findByClassContains(decor, "RecyclerView");
+        // LauncherUI still contains the home conversation list behind the
+        // embedded chat. Resolve the message list from the chat's own scroll
+        // container first, never from the first RecyclerView in the decor.
+        list = scrollLayout instanceof ViewGroup
+                ? Ui.findByClassContains(scrollLayout, "RecyclerView") : null;
+        if (list == null && contentFrame != null) {
+            list = Ui.findByClassContains(contentFrame, "RecyclerView");
+        }
+        if (list == null) {
+            list = Ui.findByClassContains(decor, "RecyclerView");
+        }
         if (list == null) {
             return;
         }
@@ -2663,7 +2690,12 @@ final class ChatGlassHook {
             return;
         }
         int actionBarHeight = actionBar == null ? 0 : actionBar.getHeight();
-        int topPad = actionBarHeight + Ui.dp(activity, 6f);
+        // With the chat root reaching the status bar, the list needs the status
+        // inset itself. Subtract whatever padding the root still carries so the
+        // compensated position is the same during the hand-off frame.
+        int rootPadTop = chatRoot == null ? 0 : chatRoot.getPaddingTop();
+        int statusTop = Math.max(0, Ui.statusBarHeight(decor) - rootPadTop);
+        int topPad = actionBarHeight + Ui.dp(activity, 6f) + statusTop;
         int navInset = chatRootReachesBottom() ? navigationBarInset() : 0;
         int bottomPad = Math.max(0, footerHeight) + navInset
                 + Ui.dp(activity, 14f);
