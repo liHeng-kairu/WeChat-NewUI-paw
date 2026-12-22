@@ -303,7 +303,7 @@ final class ChatGlassHook {
         if (actionBar == null || decor == null) {
             return;
         }
-        int status = Ui.statusBarHeight(decor);
+        int status = 0; // the chat page hides the status bar
         if (!actionBar.isAttachedToWindow()) {
             return;
         }
@@ -2725,8 +2725,7 @@ final class ChatGlassHook {
         }
         // If the window is already drawing behind the status bar, keep the
         // islands below it; if WeChat already insets the ActionBar, this is 0.
-        int minTopForStatus = Math.max(0, Ui.statusBarHeight(decor)
-                + Ui.dp(activity, 4f) - abLoc[1]);
+        int minTopForStatus = Math.max(0, Ui.dp(activity, 4f) - abLoc[1]);
         int top = Math.max(contentTop, minTopForStatus);
         // Do not clamp the floating bar back into the status bar when the
         // ActionBar itself is shorter than status + chip.        

@@ -740,6 +740,9 @@ final class HomeGlassHook {
         @Override
         public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+            if (embeddedChatActive) {
+                return;
+            }
             if (v.getVisibility() != View.GONE) {
                 v.setVisibility(View.GONE);
             }
@@ -750,6 +753,9 @@ final class HomeGlassHook {
     };
 
     private void refreshNativeBars() {
+        if (embeddedChatActive) {
+            return;
+        }
         try {
             suppressNativeBars(decor);
         } catch (Throwable ignored) {
