@@ -234,7 +234,7 @@ public class HookEntry implements IXposedHookLoadPackage {
                         // Read-only lifecycle marker: the launcher went to a
                         // full-screen page, so a later programmatic setTo(0) is
                         // a return, not a tab tap.
-                        HomeGlassHook.onLauncherPause();
+                        HomeGlassHook.onLauncherPause((Activity) param.thisObject);
                     }
                 });
 

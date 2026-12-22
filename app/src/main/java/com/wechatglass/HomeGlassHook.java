@@ -229,7 +229,18 @@ final class HomeGlassHook {
 
     /** Called from the LauncherUI.onPause hook (read-only lifecycle). */
     static void onLauncherPause() {
+        onLauncherPause(null);
+    }
+
+    /** Also records the per-activity lifecycle signal for the state arbiter. */
+    static void onLauncherPause(Activity activity) {
         leftLauncherAt = android.os.SystemClock.uptimeMillis();
+        if (activity != null) {
+            HomeGlassHook hook = INSTANCES.get(activity);
+            if (hook != null) {
+                hook.launcherResumed = false;
+            }
+        }
     }
 
     private static void onLauncherResume() {
@@ -319,6 +330,8 @@ final class HomeGlassHook {
     private boolean overlaySet;
     /** True while WeChat shows an embedded chat over the launcher's tab container. */
     private boolean embeddedChatActive;
+    private boolean launcherResumed;
+    private final UiStateArbiter uiState = new UiStateArbiter();
     private long lastGeometrySignature = Long.MIN_VALUE;
 
     private final Runnable tick = new Runnable() {
@@ -327,15 +340,16 @@ final class HomeGlassHook {
             if (!installed) {
                 return;
             }
-            boolean embeddedVisible = isEmbeddedChatVisible();
-            if (embeddedChatActive) {
+            UiStateSnapshot snapshot = captureUiSnapshot();
+            UiState state = uiState.update(snapshot);
+            boolean embeddedVisible = state == UiState.EMBEDDED_CHAT;
+            if (embeddedVisible != embeddedChatActive) {
+                setEmbeddedChatActive(embeddedVisible);
                 if (embeddedVisible) {
                     handler.postDelayed(this, 600L);
                     return;
                 }
-                setEmbeddedChatActive(false);
-            } else if (embeddedVisible && activity != null && activity.hasWindowFocus()) {
-                setEmbeddedChatActive(true);
+            } else if (embeddedVisible) {
                 handler.postDelayed(this, 600L);
                 return;
             }
@@ -423,15 +437,111 @@ final class HomeGlassHook {
         }
     };
 
+    /** Captures the raw signals used by the per-activity state arbiter. */
+    private UiStateSnapshot captureUiSnapshot() {
+        boolean focused = activity != null && activity.hasWindowFocus();
+        boolean pagerPresent = pagerView != null;
+        boolean pagerShown = pagerPresent && pagerView.isShown();
+        int tabIndex = currentTabIndex();
+        boolean chatFragment = hasVisibleChatFragment();
+        boolean chatHook = ChatGlassHook.isAttached(activity);
+        boolean decorShown = decor != null && decor.isShown();
+        boolean homeChrome = overlay != null && overlay.isShown();
+        return new UiStateSnapshot(android.os.SystemClock.uptimeMillis(),
+                focused, launcherResumed, pagerPresent, pagerShown, tabIndex,
+                chatFragment, chatHook, decorShown, homeChrome);
+    }
+
+    private int currentTabIndex() {
+        if (pagerView == null) {
+            return -1;
+        }
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            return current instanceof Integer ? (Integer) current : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
     /**
-     * WeChat 8.0.81 opens a chat inside LauncherUI by hiding the tab container
-     * that owns our pager. We already hold the real pager object, so its
-     * ancestor's visibility is the signal; no class or text match is involved.
+     * Finds a visible Fragment whose view is outside the tab pager and owns
+     * both an input box and a message list. The embedded chat fragment added to
+     * LauncherUI satisfies this; the tab fragments live inside the pager.
      */
-    private boolean isEmbeddedChatVisible() {
-        return pagerView != null
-                && pagerView.getWidth() > 0 && pagerView.getHeight() > 0
-                && !pagerView.isShown();
+    private boolean hasVisibleChatFragment() {
+        if (activity == null || pagerView == null) {
+            return false;
+        }
+        try {
+            Object manager = activity.getClass()
+                    .getMethod("getSupportFragmentManager").invoke(activity);
+            if (manager == null) {
+                return false;
+            }
+            Object value = manager.getClass().getMethod("getFragments").invoke(manager);
+            if (!(value instanceof java.util.List)) {
+                return false;
+            }
+            for (Object fragment : (java.util.List<?>) value) {
+                if (fragment == null) {
+                    continue;
+                }
+                Object viewValue = fragment.getClass()
+                        .getMethod("getView").invoke(fragment);
+                if (!(viewValue instanceof View)) {
+                    continue;
+                }
+                View view = (View) viewValue;
+                if (!view.isShown()) {
+                    continue;
+                }
+                if (isInside(view, pagerView) || isInside(pagerView, view)) {
+                    continue;
+                }
+                if (containsInstance(view, android.widget.EditText.class, 0)
+                        && containsInstance(view,
+                        androidx.recyclerview.widget.RecyclerView.class, 0)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean isInside(View candidate, View ancestor) {
+        if (candidate == null || ancestor == null) {
+            return false;
+        }
+        View current = candidate;
+        int guard = 0;
+        while (current != null && guard++ < 64) {
+            if (current == ancestor) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    private static boolean containsInstance(View view, Class<?> type, int depth) {
+        if (view == null || depth > 20) {
+            return false;
+        }
+        if (type.isInstance(view)) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsInstance(group.getChildAt(i), type, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void setEmbeddedChatActive(boolean active) {
@@ -623,6 +733,7 @@ final class HomeGlassHook {
         restoreServiceTabAfterResume(activity);
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
+            hook.launcherResumed = true;
             if (hook.embeddedChatActive) {
                 return;
             }

@@ -214,6 +214,15 @@ final class ChatGlassHook {
         }
     }
 
+    /** Whether a chat hook has completed installation on this Activity. */
+    static boolean isAttached(Activity activity) {
+        if (activity == null) {
+            return false;
+        }
+        ChatGlassHook hook = INSTANCES.get(activity);
+        return hook != null && hook.attached;
+    }
+
     private void install() {
         decor = activity.getWindow() == null ? null : activity.getWindow().getDecorView();
         if (decor == null) {
