@@ -15,6 +15,7 @@ import android.view.ViewTreeObserver;
 
 import de.robv.android.xposed.XposedHelpers;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -1428,6 +1429,10 @@ final class HomeGlassHook {
                     int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
                     controller.setSystemBarsAppearance(
                             Ui.isNight(activity) ? 0 : mask, mask);
+                    // Match the Material 3 page: the status bar is an inset
+                    // edge, not an opaque strip. WeChat's own controller
+                    // re-shows it on resume, so this is re-asserted here.
+                    controller.hide(WindowInsets.Type.statusBars());
                 }
             } else {
                 decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -1961,6 +1966,34 @@ final class HomeGlassHook {
     }
 
     private void updateTabState() {
+        // On 8.0.81 a chat is a fragment inside LauncherUI. The native chat
+        // view is no longer a standalone activity, so the home controller
+        // must step out of the way as soon as the chat fragment exists.
+        if (Activity.class.isInstance(activity)) {
+            try {
+                if (Ui.findByClassContains(decor, "ChattingScrollLayout") != null) {
+                    if (overlay != null) {
+                        overlay.setVisibility(View.GONE);
+                    }
+                    if (categoryBar != null) {
+                        categoryBar.setVisibility(View.GONE);
+                    }
+                    if (categoryPage != null) {
+                        categoryPage.setVisibility(View.GONE);
+                    }
+                    if (bottomProgressiveBlur != null) {
+                        bottomProgressiveBlur.setVisibility(View.GONE);
+                    }
+                    setChipVisible(searchChip, false);
+                    setChipVisible(plusChip, false);
+                    setChipVisible(scanChip, false);
+                    setChipVisible(titleChip, false);
+                    setChipVisible(leftChip, false);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         int tab = bottomTab;
         if (pagerView != null) {
             try {
