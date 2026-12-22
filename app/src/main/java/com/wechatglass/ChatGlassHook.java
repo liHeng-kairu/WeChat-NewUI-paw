@@ -1397,8 +1397,6 @@ final class ChatGlassHook {
                         activity, backdrop, night, 16f);
                 if (blur != null) {
                     topProgressiveBlur = blur;
-                    host.setClipChildren(false);
-                    host.setClipToPadding(false);
                     int[] hl = new int[2];
                     host.getLocationOnScreen(hl);
                     int topOffset = Math.max(0, hl[1]);
@@ -1406,8 +1404,23 @@ final class ChatGlassHook {
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, blurH);
                     lp.gravity = Gravity.TOP;
-                    lp.topMargin = -topOffset;
-                    host.addView(blur, 0, lp);
+                    ViewGroup blurParent = host.getParent() instanceof FrameLayout
+                            ? (ViewGroup) host.getParent() : null;
+                    if (blurParent != null && blurParent != decor) {
+                        // Put the blur below the floating ActionBar container but
+                        // above the chat content. Keeping it inside the ActionBar
+                        // made it draw over the bar layer itself.
+                        int[] pl = new int[2];
+                        blurParent.getLocationOnScreen(pl);
+                        lp.topMargin = -pl[1];
+                        blurParent.addView(blur,
+                                Math.max(0, blurParent.indexOfChild(host)), lp);
+                    } else {
+                        host.setClipChildren(false);
+                        host.setClipToPadding(false);
+                        lp.topMargin = -topOffset;
+                        host.addView(blur, 0, lp);
+                    }
                 }
             }
         }
