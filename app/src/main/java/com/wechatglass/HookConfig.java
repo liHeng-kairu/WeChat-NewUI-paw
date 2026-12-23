@@ -208,13 +208,9 @@ public final class HookConfig {
     }
 
     static boolean glassEnabled(Context context) {
-        if (context == null) {
-            return false;
-        }
-        boolean enabled = context.getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_GLASS, true);
-        android.util.Log.i("WeChatGlass", "config glass=" + enabled);
-        return enabled;
+        // Liquid glass is no longer optional. Keep the old pref for compatibility,
+        // but never let a previously disabled install fall back to a flat colour.
+        return true;
     }
 
     static boolean messageTimeEnabled(Context context) {

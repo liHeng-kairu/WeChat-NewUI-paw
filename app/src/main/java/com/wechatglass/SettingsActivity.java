@@ -32,7 +32,6 @@ import io.github.yingxingyswx_design.wechatglass.R;
 public class SettingsActivity extends ComponentActivity {
 
     private static final String PREFS = "settings";
-    private static final String KEY_GLASS = "glass_enabled";
     private static final String KEY_NATIVE = "native_list";
     private static final String KEY_AUTO_CONFLICT = "auto_disable_original";
     private static final String KEY_MONET = "color_monet";
@@ -61,7 +60,6 @@ public class SettingsActivity extends ComponentActivity {
             "液态玻璃导航栏模块（" + ConflictGuard.ORIGINAL + "）";
 
     private TextView wallpaperHint;
-    private M3Switch glassSwitch;
     private M3Switch nativeSwitchField;
     private TextView conflictStatus;
     private M3Switch autoConflictSwitch;
@@ -258,33 +256,8 @@ public class SettingsActivity extends ComponentActivity {
         unifiedHint.setTextColor(onVar);
         root.addView(unifiedHint, lp(-1, -2, 0, dp(4)));
 
-        // 3. 液态玻璃总开关
+        // 3. 液态玻璃参数（实时生效，默认值 = 当前观感）
         root.addView(section("液态玻璃", card, onBg, onVar));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = new TextView(this);
-        label.setText("开启液态玻璃");
-        label.setTextSize(16f);
-        label.setTextColor(onBg);
-        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        row.addView(label, labelLp);
-        M3Switch glass = new M3Switch(this);
-        glassSwitch = glass;
-        glass.setCheckedNoAnim(getSharedPreferences(PREFS, 0).getBoolean(KEY_GLASS, true));
-        glass.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !glass.isChecked();
-            glass.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_GLASS, on).apply();
-            pushConfig();
-        });
-        row.addView(glass);
-        root.addView(row, lp(-1, -2, 0, dp(8)));
-
-        // 液态玻璃参数（实时生效，默认值 = 当前观感）
         TextView glassHint = new TextView(this);
         glassHint.setText("全局参数：顶栏、底部导航、输入栏与面板同时生效");
         glassHint.setTextSize(13f);
@@ -1006,9 +979,6 @@ public class SettingsActivity extends ComponentActivity {
                 }
                 boolean glass = intent.getBooleanExtra("glass", true);
                 boolean nativeList = intent.getBooleanExtra("native_list", true);
-                if (glassSwitch != null) {
-                    glassSwitch.setCheckedNoAnim(glass);
-                }
                 if (nativeSwitchField != null) {
                     nativeSwitchField.setCheckedNoAnim(!nativeList);
                 }
@@ -1174,7 +1144,7 @@ public class SettingsActivity extends ComponentActivity {
         try {
             Intent intent = new Intent(ACTION);
             intent.setPackage("com.tencent.mm");
-            intent.putExtra("glass", glassSwitch == null || glassSwitch.isChecked());
+            intent.putExtra("glass", true);
             intent.putExtra("native_list",
                     !(nativeSwitchField != null && nativeSwitchField.isChecked()));
             intent.putExtra("color_monet",

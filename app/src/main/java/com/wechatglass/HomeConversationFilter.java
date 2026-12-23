@@ -43,6 +43,8 @@ final class HomeConversationFilter {
     private static volatile boolean nativeRefreshScheduled;
     private static volatile boolean nativeFilterLogged;
     private static volatile boolean nativeSourceClassLogged;
+    private static volatile boolean nativeAttachLogged;
+    private static volatile boolean nativeHookLogged;
     private static volatile int nativeFilteredMode = -1;
 
     private HomeConversationFilter() {
@@ -83,6 +85,12 @@ final class HomeConversationFilter {
      * is filtered down to one category, so the query is widened before it runs.
      */
     static void beforeNativeLoad(Object dataSource, Object request) {
+        if (!nativeHookLogged) {
+            nativeHookLogged = true;
+            android.util.Log.i("WeChatGlass", "HL native hook g ds="
+                    + (dataSource == null ? "null" : dataSource.getClass().getName())
+                    + " req=" + (request == null ? "null" : request.getClass().getName()));
+        }
         if (!isNativeDataSource(dataSource) || request == null) {
             return;
         }
@@ -152,6 +160,15 @@ final class HomeConversationFilter {
         try {
             Object adapter = de.robv.android.xposed.XposedHelpers
                     .callMethod(list, "getAdapter");
+            if (!nativeAttachLogged) {
+                nativeAttachLogged = true;
+                Object ds = adapter == null ? null
+                        : readField(adapter, NATIVE_DATA_SOURCE_FIELD);
+                android.util.Log.i("WeChatGlass", "HL native attach list="
+                        + list.getClass().getName() + " adapter="
+                        + (adapter == null ? "null" : adapter.getClass().getName())
+                        + " ds=" + (ds == null ? "null" : ds.getClass().getName()));
+            }
             if (adapter == null) {
                 return;
             }
