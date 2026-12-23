@@ -101,6 +101,7 @@ final class ChatGlassHook {
     private View bottomProgressiveBlur;
 
     private boolean attached;
+    private boolean destroyed;
     private boolean supportActionBar;
     private int attempts;
     private int lastFooterHeight = -1;
@@ -238,6 +239,9 @@ final class ChatGlassHook {
         decor.post(new Runnable() {
             @Override
             public void run() {
+                if (destroyed) {
+                    return;
+                }
                 if (!tryInstall()) {
                     attempts++;
                     if (attempts < 20) {
@@ -521,7 +525,12 @@ final class ChatGlassHook {
         scrollLayout.getViewTreeObserver().addOnScrollChangedListener(scrollListener);
         attached = true;
         decor.postDelayed(new Runnable() {
-            @Override public void run() { ensureFooterGlass(); }
+            @Override public void run() {
+                if (destroyed) {
+                    return;
+                }
+                ensureFooterGlass();
+            }
         }, 1000L);
         updateTopGeometry();
         lastGeometrySignature = geometrySignature();
@@ -1296,6 +1305,9 @@ final class ChatGlassHook {
         pillLoopStarted = true;
         decor.postDelayed(new Runnable() {
             @Override public void run() {
+                if (destroyed) {
+                    return;
+                }
                 assertWallScope();
                 // Only re-assert the window flags when the window size changed.
                 // Calling setDecorFitsSystemWindows()/requestApplyInsets() every
@@ -1310,7 +1322,7 @@ final class ChatGlassHook {
                 ensureFooterLiquid();
                 ensureWallpaperLayer();
                 installTopBarPreDraw();
-                if (decor != null) decor.postDelayed(this, 250);
+                if (!destroyed && decor != null) decor.postDelayed(this, 250);
             }
         }, 250);
         android.util.Log.i("WeChatGlass", "CB pill loop started");
@@ -1469,6 +1481,9 @@ final class ChatGlassHook {
     }
 
     private void ensureFooterGlass() {
+        if (destroyed || renderer == null) {
+            return;
+        }
         ViewGroup root = scrollLayout instanceof ViewGroup
                 ? (ViewGroup) scrollLayout
                 : (decor instanceof ViewGroup ? (ViewGroup) decor : null);
@@ -2915,6 +2930,7 @@ final class ChatGlassHook {
 
     private void destroy() {
         attached = false;
+        destroyed = true;
         handler.removeCallbacksAndMessages(null);
         if (globalLayoutListener != null && decor != null) {
             decor.getViewTreeObserver().removeOnGlobalLayoutListener(globalLayoutListener);
