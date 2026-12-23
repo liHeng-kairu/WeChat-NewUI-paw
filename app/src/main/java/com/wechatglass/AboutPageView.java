@@ -148,9 +148,12 @@ final class AboutPageView extends ScrollView {
 
         root.addView(section("组件贡献者"));
         LinearLayout components = card();
-        addContributor(components, "YuKongA", "MIUIX",
+        addContributor(components, "miuix", "",
                 R.drawable.avatar_miuix,
                 "https://github.com/compose-miuix-ui/miuix?utm_source");
+        addContributor(components, "material-components", "",
+                R.drawable.avatar_material_components,
+                "https://github.com/material-components/material-components-android?utm_source");
         addContributor(components, "baka", "WeChat-LiquidGlass",
                 R.drawable.avatar_baka,
                 "https://github.com/liuran001/WeChat-LiquidGlass");
@@ -222,12 +225,14 @@ final class AboutPageView extends ScrollView {
         nameView.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         nameView.setTextColor(Miuix.text(activity));
         texts.addView(nameView);
-        TextView handleView = new TextView(activity);
-        handleView.setText(handle);
-        handleView.setTextSize(13f);
-        handleView.setTextColor(Miuix.secondary(activity));
-        handleView.setPadding(0, dp(2), 0, 0);
-        texts.addView(handleView);
+        if (handle != null && !handle.isEmpty()) {
+            TextView handleView = new TextView(activity);
+            handleView.setText(handle);
+            handleView.setTextSize(13f);
+            handleView.setTextColor(Miuix.secondary(activity));
+            handleView.setPadding(0, dp(2), 0, 0);
+            texts.addView(handleView);
+        }
         row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
 
         if (url != null) {
