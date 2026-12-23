@@ -348,6 +348,12 @@ final class HomeConversationFilter {
         return current != null;
     }
 
+    /** Whether the native 8.0.81 RecyclerView adapter is attached/filterable. */
+    static boolean nativeActive() {
+        WeakReference<Object> ref = nativeAdapter;
+        return ref != null && ref.get() != null;
+    }
+
     /**
      * Wraps the home ListView's conversation adapter once. Returns whether the
      * list is (now) filtered; if WeChat uses a different adapter shape this

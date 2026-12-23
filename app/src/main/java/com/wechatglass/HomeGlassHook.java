@@ -2263,11 +2263,10 @@ final class HomeGlassHook {
         boolean full = mode == 0;
         boolean unified = HookConfig.unifiedList(activity);
         boolean nativeList = HookConfig.nativeList(activity);
-        // On 8.0.81+ the native home list is a RecyclerView, so the ListView
-        // filter wrapper cannot be installed. The custom M3 page still groups
-        // by mode, so keep the 好友/群聊/微信 switcher visible whenever the
-        // custom page (or the old ListView filter) is active.
+        // Native 8.0.81 uses a RecyclerView adapter with its own filtered data
+        // source; keep the switcher visible when that adapter is attached.
         boolean groupingAvailable = HomeConversationFilter.active()
+                || HomeConversationFilter.nativeActive()
                 || (!nativeList && categoryPage != null);
         if (categoryBar != null) {
             categoryBar.setVisibility(
