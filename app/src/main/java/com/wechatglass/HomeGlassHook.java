@@ -2433,6 +2433,12 @@ final class HomeGlassHook {
         if (tabMode != 0) {
             return 0;
         }
+        // In native 8.0.81 design the RecyclerView already starts below the
+        // native header; adding status+8dp here made the whole conversation
+        // list drop by one top-bar height when the floating switcher appeared.
+        if (HookConfig.nativeList(activity) && homeListAnchor != null) {
+            return 0;
+        }
         if (legacyTopInset > 0) {
             return Ui.statusBarHeight(decor) + Ui.dp(activity, 8f);
         }

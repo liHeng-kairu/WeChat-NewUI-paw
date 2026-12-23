@@ -21,7 +21,7 @@ final class AboutPageView extends ScrollView {
 
     private static final String ISSUES_URL =
             "https://github.com/yingxingyswx-design/WeChat-NewUI-paw/issues";
-    private static final String TELEGRAM_URL = "https://t.me/+fRqDT5h0rb80ZmUx";
+    private static final String TELEGRAM_URL = "https://t.me/+FFsi7Ust7Oc4MWQx";
     private static final String QQ_GROUP = "2154041285";
 
     private final Activity activity;
