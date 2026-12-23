@@ -338,6 +338,8 @@ public class SettingsActivity extends ComponentActivity {
             bubbleStyleSwitch.setChecked(on);
             getSharedPreferences(PREFS, 0).edit()
                     .putBoolean(KEY_BUBBLE_STYLE, on).commit();
+            updateM3GatedSwitches();
+            updateTintSwatchEnabled();
             pushConfig();
         });
         bubbleStyleRow.addView(bubbleStyleSwitch);
@@ -352,56 +354,6 @@ public class SettingsActivity extends ComponentActivity {
         bubbleColorScroll.addView(bubbleColorRow);
         root.addView(bubbleColorScroll, lp(-1, dp(48), 0, dp(8)));
         refreshBubbleColorSwatches();
-
-        // 小功能：表情包、气泡、玻璃与时间等
-        root.addView(section("小功能", card, onBg, onVar));
-
-        LinearLayout stickerRoundRow = new LinearLayout(this);
-        stickerRoundRow.setOrientation(LinearLayout.HORIZONTAL);
-        stickerRoundRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView stickerRoundLabel = new TextView(this);
-        stickerRoundLabel.setText("表情包圆角");
-        stickerRoundLabel.setTextSize(16f);
-        stickerRoundLabel.setTextColor(onBg);
-        stickerRoundRow.addView(stickerRoundLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        stickerRoundSwitch = new M3Switch(this);
-        stickerRoundSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_STICKER_ROUND, false));
-        stickerRoundSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !stickerRoundSwitch.isChecked();
-            stickerRoundSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_STICKER_ROUND, on).commit();
-            pushConfig();
-        });
-        stickerRoundRow.addView(stickerRoundSwitch);
-        root.addView(stickerRoundRow, lp(-1, -2, 0, dp(8)));
-
-        // 6. 开启圆形头像
-        LinearLayout roundAvatarRow = new LinearLayout(this);
-        roundAvatarRow.setOrientation(LinearLayout.HORIZONTAL);
-        roundAvatarRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView roundAvatarLabel = new TextView(this);
-        roundAvatarLabel.setText("开启圆形头像");
-        roundAvatarLabel.setTextSize(16f);
-        roundAvatarLabel.setTextColor(onBg);
-        roundAvatarRow.addView(roundAvatarLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        roundAvatarSwitch = new M3Switch(this);
-        roundAvatarSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_ROUND_AVATAR, false));
-        roundAvatarSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !roundAvatarSwitch.isChecked();
-            roundAvatarSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_ROUND_AVATAR, on).commit();
-            pushConfig();
-        });
-        roundAvatarRow.addView(roundAvatarSwitch);
-        root.addView(roundAvatarRow, lp(-1, -2, 0, dp(8)));
 
         // 7. 媒体和表情包使用消息气泡
         LinearLayout mediaBubbleRow = new LinearLayout(this);
@@ -450,30 +402,6 @@ public class SettingsActivity extends ComponentActivity {
         });
         bubbleTailRow.addView(bubbleTailSwitch);
         root.addView(bubbleTailRow, lp(-1, -2, 0, dp(8)));
-
-        // 7.6 红包图标使用主题图标（默认微信原生）
-        LinearLayout redPacketRow = new LinearLayout(this);
-        redPacketRow.setOrientation(LinearLayout.HORIZONTAL);
-        redPacketRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView redPacketLabel = new TextView(this);
-        redPacketLabel.setText("红包图标使用MD图标");
-        redPacketLabel.setTextSize(16f);
-        redPacketLabel.setTextColor(onBg);
-        redPacketRow.addView(redPacketLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        redPacketIconSwitch = new M3Switch(this);
-        redPacketIconSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_RED_PACKET_ICON, false));
-        redPacketIconSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !redPacketIconSwitch.isChecked();
-            redPacketIconSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_RED_PACKET_ICON, on).commit();
-            pushConfig();
-        });
-        redPacketRow.addView(redPacketIconSwitch);
-        root.addView(redPacketRow, lp(-1, -2, 0, dp(8)));
 
         // 7.7 液态玻璃消息气泡（实验，默认关闭）
         LinearLayout bubbleGlassRow = new LinearLayout(this);
@@ -593,6 +521,78 @@ public class SettingsActivity extends ComponentActivity {
         messageTimeHint.setTextSize(13f);
         messageTimeHint.setTextColor(onVar);
         root.addView(messageTimeHint, lp(-1, -2, 0, dp(16)));
+
+        // 小功能：表情包与头像等
+        root.addView(section("小功能", card, onBg, onVar));
+
+        LinearLayout stickerRoundRow = new LinearLayout(this);
+        stickerRoundRow.setOrientation(LinearLayout.HORIZONTAL);
+        stickerRoundRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView stickerRoundLabel = new TextView(this);
+        stickerRoundLabel.setText("表情包圆角");
+        stickerRoundLabel.setTextSize(16f);
+        stickerRoundLabel.setTextColor(onBg);
+        stickerRoundRow.addView(stickerRoundLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stickerRoundSwitch = new M3Switch(this);
+        stickerRoundSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_STICKER_ROUND, false));
+        stickerRoundSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !stickerRoundSwitch.isChecked();
+            stickerRoundSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_STICKER_ROUND, on).commit();
+            pushConfig();
+        });
+        stickerRoundRow.addView(stickerRoundSwitch);
+        root.addView(stickerRoundRow, lp(-1, -2, 0, dp(8)));
+
+        LinearLayout roundAvatarRow = new LinearLayout(this);
+        roundAvatarRow.setOrientation(LinearLayout.HORIZONTAL);
+        roundAvatarRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView roundAvatarLabel = new TextView(this);
+        roundAvatarLabel.setText("开启圆形头像");
+        roundAvatarLabel.setTextSize(16f);
+        roundAvatarLabel.setTextColor(onBg);
+        roundAvatarRow.addView(roundAvatarLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        roundAvatarSwitch = new M3Switch(this);
+        roundAvatarSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_ROUND_AVATAR, false));
+        roundAvatarSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !roundAvatarSwitch.isChecked();
+            roundAvatarSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_ROUND_AVATAR, on).commit();
+            pushConfig();
+        });
+        roundAvatarRow.addView(roundAvatarSwitch);
+        root.addView(roundAvatarRow, lp(-1, -2, 0, dp(8)));
+
+        LinearLayout redPacketRow = new LinearLayout(this);
+        redPacketRow.setOrientation(LinearLayout.HORIZONTAL);
+        redPacketRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView redPacketLabel = new TextView(this);
+        redPacketLabel.setText("红包图标使用MD图标");
+        redPacketLabel.setTextSize(16f);
+        redPacketLabel.setTextColor(onBg);
+        redPacketRow.addView(redPacketLabel, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        redPacketIconSwitch = new M3Switch(this);
+        redPacketIconSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
+                .getBoolean(KEY_RED_PACKET_ICON, false));
+        redPacketIconSwitch.setOnClickListener(v -> {
+            userToggled = true;
+            boolean on = !redPacketIconSwitch.isChecked();
+            redPacketIconSwitch.setChecked(on);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_RED_PACKET_ICON, on).commit();
+            pushConfig();
+        });
+        redPacketRow.addView(redPacketIconSwitch);
+        root.addView(redPacketRow, lp(-1, -2, 0, dp(8)));
 
         // 开启余额卡片显示（被动采样，默认关闭，开启前二次确认）
         // Material Design 总开关（只影响余额卡片等 MD 页面功能）
@@ -1066,6 +1066,8 @@ public class SettingsActivity extends ComponentActivity {
                     }
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_STYLE, on).apply();
+                    updateM3GatedSwitches();
+                    updateTintSwatchEnabled();
                 }
                 if (intent.hasExtra("bubble_color")) {
                     int color = intent.getIntExtra("bubble_color", 0xFF07C160);
@@ -1516,7 +1518,9 @@ public class SettingsActivity extends ComponentActivity {
     }
 
     private void updateTintSwatchEnabled() {
-        boolean glassOn = bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
+        boolean bubbleOn = bubbleStyleSwitch != null && bubbleStyleSwitch.isChecked();
+        boolean glassOn = bubbleOn
+                && bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
         boolean on = glassOn
                 && (bubbleGlassTintSwitch == null || bubbleGlassTintSwitch.isChecked());
         if (tintSwatchRow != null) {
@@ -1662,17 +1666,20 @@ public class SettingsActivity extends ComponentActivity {
     /** Keeps the Material Design dependent switches in sync with the mode. */
     private void updateM3GatedSwitches() {
         boolean m3 = nativeSwitchField != null && nativeSwitchField.isChecked();
-        boolean bubbleGlassOn = bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
-        // These all work on the native WeChat list now; only the balance card is
-        // part of the Material Design 「我」 page.
+        boolean bubbleOn = bubbleStyleSwitch != null && bubbleStyleSwitch.isChecked();
+        boolean bubbleGlassOn = bubbleOn
+                && bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
+        // The bubble switches belong to the "消息气泡" group and are unusable
+        // until its master switch is on. Glass tint additionally requires the
+        // glass bubble switch.
         applyGated(roundAvatarSwitch, true);
-        applyGated(mediaBubbleSwitch, true);
-        applyGated(bubbleTailSwitch, true);
-        applyGated(messageTimeSwitch, true);
+        applyGated(mediaBubbleSwitch, bubbleOn);
+        applyGated(bubbleTailSwitch, bubbleOn);
+        applyGated(messageTimeSwitch, bubbleOn);
         applyGated(redPacketIconSwitch, true);
-        applyGated(bubbleGlassSwitch, true);
+        applyGated(bubbleGlassSwitch, bubbleOn);
         applyGated(bubbleGlassTintSwitch, bubbleGlassOn);
-        applyGated(bubbleNoRimSwitch, true);
+        applyGated(bubbleNoRimSwitch, bubbleOn);
         applyGated(balanceCardSwitch, m3);
         updateTintSwatchEnabled();
     }
