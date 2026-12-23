@@ -335,39 +335,44 @@ public class HookEntry implements IXposedHookLoadPackage {
      * 好友 / 群聊 / 微信 grouping works in native design too.
      */
     private static void hookNativeHomeFilter(ClassLoader cl) {
-        try {
-            Class<?> dataSource = XposedHelpers.findClass("iq5.e", cl);
-            // Do not resolve the obfuscated request class eagerly: it may live in
-            // a dex that is not loaded at hook-install time (iq5.n0 is one such
-            // class). Hook every overload named g and check the arg count instead.
-            XposedBridge.hookAllMethods(dataSource, "g", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) {
-                    try {
-                        if (param.args == null || param.args.length != 1) {
-                            return;
+        // Different 8.0.81 builds ship different obfuscated base classes:
+        // zt5.e (device build) and iq5.e (the other build we support).
+        for (String base : new String[]{"zt5.e", "iq5.e"}) {
+            try {
+                Class<?> dataSource = XposedHelpers.findClass(base, cl);
+                // Do not resolve the obfuscated request class eagerly: it may live
+                // in a dex that is not loaded at hook-install time. Hook every
+                // overload named g and check the arg count instead.
+                XposedBridge.hookAllMethods(dataSource, "g", new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            if (param.args == null || param.args.length != 1) {
+                                return;
+                            }
+                            HomeConversationFilter.beforeNativeLoad(
+                                    param.thisObject, param.args[0]);
+                        } catch (Throwable ignored) {
                         }
-                        HomeConversationFilter.beforeNativeLoad(
-                                param.thisObject, param.args[0]);
-                    } catch (Throwable ignored) {
                     }
-                }
 
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        if (param.args == null || param.args.length != 1) {
-                            return;
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            if (param.args == null || param.args.length != 1) {
+                                return;
+                            }
+                            HomeConversationFilter.filterNativeResult(
+                                    param.thisObject, param.getResult());
+                        } catch (Throwable ignored) {
                         }
-                        HomeConversationFilter.filterNativeResult(
-                                param.thisObject, param.getResult());
-                    } catch (Throwable ignored) {
                     }
-                }
-            });
-            XposedBridge.log(TAG + " native home filter hooked: iq5.e.g");
-        } catch (Throwable throwable) {
-            XposedBridge.log(TAG + " native home filter skipped: " + throwable);
+                });
+                XposedBridge.log(TAG + " native home filter hooked: " + base + ".g");
+            } catch (Throwable throwable) {
+                XposedBridge.log(TAG + " native home filter skipped " + base + ": "
+                        + throwable);
+            }
         }
     }
 

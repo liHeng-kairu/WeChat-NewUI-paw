@@ -35,7 +35,6 @@ final class HomeConversationFilter {
     private static volatile boolean initialSelectionDone;
 
     // 8.0.81 native home: ConversationRecyclerView -> oq5.v adapter -> oq5.l data source.
-    private static final String NATIVE_DATA_SOURCE_CLASS = "oq5.l";
     private static final String NATIVE_DATA_SOURCE_FIELD = "M";
     private static final int NATIVE_PAGE_SIZE = 80;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -95,11 +94,15 @@ final class HomeConversationFilter {
             return;
         }
         try {
+            String field = pageSizeField(dataSource);
+            if (field == null) {
+                return;
+            }
             int size = de.robv.android.xposed.XposedHelpers
-                    .getIntField(request, "f338596d");
+                    .getIntField(request, field);
             if (size < NATIVE_PAGE_SIZE) {
                 de.robv.android.xposed.XposedHelpers
-                        .setIntField(request, "f338596d", NATIVE_PAGE_SIZE);
+                        .setIntField(request, field, NATIVE_PAGE_SIZE);
             }
         } catch (Throwable ignored) {
         }
@@ -123,7 +126,12 @@ final class HomeConversationFilter {
             return;
         }
         try {
-            Object value = readField(result, "f338601b");
+            Field field = findListField(result.getClass());
+            if (field == null) {
+                return;
+            }
+            field.setAccessible(true);
+            Object value = field.get(result);
             if (!(value instanceof List)) {
                 return;
             }
@@ -135,11 +143,6 @@ final class HomeConversationFilter {
                     kept.add(item);
                 }
             }
-            Field field = findField(result.getClass(), "f338601b");
-            if (field == null) {
-                return;
-            }
-            field.setAccessible(true);
             field.set(result, kept);
             nativeFilteredMode = mode;
             if (!nativeFilterLogged) {
@@ -192,8 +195,39 @@ final class HomeConversationFilter {
     }
 
     private static boolean isNativeDataSource(Object dataSource) {
-        return dataSource != null
-                && NATIVE_DATA_SOURCE_CLASS.equals(dataSource.getClass().getName());
+        if (dataSource == null) {
+            return false;
+        }
+        String name = dataSource.getClass().getName();
+        return "oq5.l".equals(name) || "eu5.m".equals(name);
+    }
+
+    private static String pageSizeField(Object dataSource) {
+        if (dataSource == null) {
+            return null;
+        }
+        String name = dataSource.getClass().getName();
+        if ("eu5.m".equals(name)) {
+            return "f567602d";
+        }
+        if ("oq5.l".equals(name)) {
+            return "f338596d";
+        }
+        return null;
+    }
+
+    private static Field findListField(Class<?> type) {
+        Class<?> current = type;
+        while (current != null) {
+            for (Field field : current.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())
+                        && List.class.isAssignableFrom(field.getType())) {
+                    return field;
+                }
+            }
+            current = current.getSuperclass();
+        }
+        return null;
     }
 
     private static String nativeTalker(Object item) {
@@ -209,12 +243,20 @@ final class HomeConversationFilter {
         } catch (Throwable ignored) {
         }
         try {
-            Object conv = readField(item, "f338494d");
+            Object conv = null;
+            for (String field : new String[]{"f338494d", "f567500d"}) {
+                conv = readField(item, field);
+                if (conv != null) {
+                    break;
+                }
+            }
             if (conv != null) {
-                Object talker = de.robv.android.xposed.XposedHelpers
-                        .callMethod(conv, "f1");
-                if (talker instanceof String) {
-                    return (String) talker;
+                for (String method : new String[]{"f1", "e1"}) {
+                    Object talker = de.robv.android.xposed.XposedHelpers
+                            .callMethod(conv, method);
+                    if (talker instanceof String) {
+                        return (String) talker;
+                    }
                 }
             }
         } catch (Throwable ignored) {
