@@ -42,6 +42,7 @@ final class HomeConversationFilter {
     private static volatile WeakReference<Object> nativeAdapter;
     private static volatile boolean nativeRefreshScheduled;
     private static volatile boolean nativeFilterLogged;
+    private static volatile boolean nativeSourceClassLogged;
     private static volatile int nativeFilteredMode = -1;
 
     private HomeConversationFilter() {
@@ -102,7 +103,15 @@ final class HomeConversationFilter {
      * built them.
      */
     static void filterNativeResult(Object dataSource, Object result) {
-        if (!isNativeDataSource(dataSource) || result == null) {
+        if (!isNativeDataSource(dataSource)) {
+            if (!nativeSourceClassLogged) {
+                nativeSourceClassLogged = true;
+                android.util.Log.i("WeChatGlass", "HL native ds class="
+                        + (dataSource == null ? "null" : dataSource.getClass().getName()));
+            }
+            return;
+        }
+        if (result == null) {
             return;
         }
         try {
