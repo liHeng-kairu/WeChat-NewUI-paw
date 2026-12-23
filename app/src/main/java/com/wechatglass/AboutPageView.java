@@ -148,12 +148,18 @@ final class AboutPageView extends ScrollView {
 
         root.addView(section("组件贡献者"));
         LinearLayout components = card();
-        addContributor(components, "baka", "@liuran001",
-                R.drawable.avatar_baka, "https://github.com/liuran001");
-        addContributor(components, "MrSluffy", "@MrSluffy",
-                R.drawable.avatar_mrsluffy, "https://github.com/MrSluffy");
-        addContributor(components, "Kyant", "@Kyant0",
-                R.drawable.avatar_kyant, "https://github.com/Kyant0");
+        addContributor(components, "MIUIX", "由 50+ 位开发者共同维护",
+                R.drawable.avatar_miuix,
+                "https://github.com/compose-miuix-ui/miuix?utm_source");
+        addContributor(components, "baka", "WeChat-LiquidGlass",
+                R.drawable.avatar_baka,
+                "https://github.com/liuran001/WeChat-LiquidGlass");
+        addContributor(components, "MrSluffy", "blur-engine",
+                R.drawable.avatar_mrsluffy,
+                "https://github.com/MrSluffy/blur-engine");
+        addContributor(components, "Kyant", "Android Liquid Glass",
+                R.drawable.avatar_kyant,
+                "https://github.com/Kyant0/AndroidLiquidGlass");
         root.addView(components, new LinearLayout.LayoutParams(-1, -2));
 
         TextView foot = new TextView(activity);
