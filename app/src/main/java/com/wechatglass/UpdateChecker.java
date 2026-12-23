@@ -1,7 +1,7 @@
 package com.wechatglass;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -18,7 +18,8 @@ import java.net.URL;
 
 /**
  * Checks the LSPosed public repo for a newer release and prompts once per
- * version. The user can skip a version, or check manually at any time.
+ * version. Releases are skippable by default; a release whose GitHub markdown
+ * contains {@link #MANDATORY_MARKER} must be installed instead.
  */
 final class UpdateChecker {
 
@@ -31,6 +32,9 @@ final class UpdateChecker {
     private static final String KEY_SKIP = "update_skip_code";
     private static final String KEY_LAST = "update_last_check";
     private static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
+    private static final String MANDATORY_MARKER = "此更新不可跳过";
+
+    private static Dialog mandatoryDialog;
 
     private UpdateChecker() {
     }
@@ -101,34 +105,77 @@ final class UpdateChecker {
             }
             return;
         }
+        String rawNotes = release.notes == null ? "" : release.notes;
+        boolean mandatory = rawNotes.contains(MANDATORY_MARKER);
         int skipped = activity.getSharedPreferences(PREFS, 0)
                 .getInt(KEY_SKIP, -1);
-        if (!manual && release.code == skipped) {
+        if (!mandatory && !manual && release.code == skipped) {
             return;
         }
-        String notes = release.notes == null ? "" : release.notes.trim();
+        String notes = rawNotes.trim();
         if (notes.length() > 900) {
             notes = notes.substring(0, 900) + "…";
         }
         String message = "当前版本：" + ModuleVersion.NAME
                 + "\n最新版本：" + release.name
                 + (notes.isEmpty() ? "" : "\n\n" + notes);
-        com.wechatglass.m3.M3EDialog.showMessage(activity, "发现新版本", message,
-                "前往更新", () -> {
-                    try {
-                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                                Uri.parse(release.apkUrl != null
-                                        ? release.apkUrl : release.pageUrl)));
-                    } catch (Throwable ignored) {
-                        toast(activity, "没有可用的浏览器");
-                    }
-                },
+        if (mandatory) {
+            showMandatoryUpdate(activity, release, message);
+            return;
+        }
+        com.wechatglass.m3.M3EDialog.showMessage(activity, "发现新版本（可跳过）", message,
+                "前往更新", () -> openUpdate(activity, release),
                 "跳过此版本", () -> {
                     activity.getSharedPreferences(PREFS, 0).edit()
                             .putInt(KEY_SKIP, release.code).apply();
                     toast(activity, "已跳过 " + release.name);
                 },
                 "稍后", null, false);
+    }
+
+    /**
+     * Mandatory releases cannot be skipped or dismissed; returning from the
+     * browser without installing the APK shows the same dialog again.
+     */
+    private static void showMandatoryUpdate(final Activity activity, final Release release,
+                                            final String message) {
+        final Runnable[] show = new Runnable[1];
+        show[0] = new Runnable() {
+            @Override
+            public void run() {
+                if (activity.isFinishing() || activity.isDestroyed()
+                        || ModuleVersion.CODE >= release.code
+                        || (mandatoryDialog != null && mandatoryDialog.isShowing())) {
+                    return;
+                }
+                Dialog dialog = com.wechatglass.m3.M3EDialog.showMessage(
+                        activity, "发现新版本（不可跳过）", message,
+                        "立即更新", () -> openUpdate(activity, release),
+                        null, null, null, null, false);
+                mandatoryDialog = dialog;
+                dialog.setCancelable(false);
+                dialog.setCanceledOnTouchOutside(false);
+                dialog.setOnDismissListener(d -> {
+                    if (mandatoryDialog == dialog) {
+                        mandatoryDialog = null;
+                    }
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        new Handler(Looper.getMainLooper()).postDelayed(show[0], 300L);
+                    }
+                });
+            }
+        };
+        show[0].run();
+    }
+
+    private static void openUpdate(Activity activity, Release release) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(release.apkUrl != null
+                            ? release.apkUrl : release.pageUrl)));
+        } catch (Throwable ignored) {
+            toast(activity, "没有可用的浏览器");
+        }
     }
 
     private static void toast(Context context, String text) {
