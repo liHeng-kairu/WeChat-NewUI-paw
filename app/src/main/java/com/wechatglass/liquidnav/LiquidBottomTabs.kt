@@ -106,7 +106,7 @@ internal fun LiquidBottomTabs(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
         var currentIndex by remember { mutableIntStateOf(selectedTabIndex) }
-        val dampedDragAnimation = remember(animationScope) {
+        val dampedDragAnimation = remember(animationScope, tabWidth, tabsCount, isLtr) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedTabIndex.toFloat(),
@@ -130,7 +130,8 @@ internal fun LiquidBottomTabs(
                     }
                 },
                 onDrag = { _, dragAmount ->
-                    Log.i("WeChatGlass", "HL nav drag dx=" + dragAmount.x)
+                    Log.i("WeChatGlass", "HL nav drag dx=" + dragAmount.x
+                            + " tabWidth=" + tabWidth + " target=" + targetValue)
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat())
