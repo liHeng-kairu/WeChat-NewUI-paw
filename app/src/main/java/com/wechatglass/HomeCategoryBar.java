@@ -1,6 +1,8 @@
 package com.wechatglass;
 
 import android.content.Context;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -28,6 +30,12 @@ final class HomeCategoryBar extends FrameLayout {
         super(context);
         setClipChildren(false);
         setClipToPadding(false);
+
+        // HomeGlassHook measures this view with an UNSPECIFIED width. ComposeView
+        // cannot report a useful intrinsic width there, so give the frame a
+        // label-derived minimum width first; otherwise the switch collapses into
+        // a thin vertical pill.
+        setMinimumWidth(measureLabels(context, labels));
 
         com.wechatglass.m3.M3ColorScheme scheme =
                 com.wechatglass.m3.M3Theme.colors(context);
@@ -61,5 +69,19 @@ final class HomeCategoryBar extends FrameLayout {
 
     void refreshBackdrop() {
         content.refreshBackdrop();
+    }
+
+    private static int measureLabels(Context context, String[] labels) {
+        float density = context.getResources().getDisplayMetrics().density;
+        float scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        paint.setTextSize(13f * scaledDensity);
+        float total = 8f * density;
+        for (String label : labels) {
+            float text = label == null ? 0f : paint.measureText(label);
+            total += Math.max(48f * density, text + 16f * density);
+        }
+        return Math.round(total);
     }
 }

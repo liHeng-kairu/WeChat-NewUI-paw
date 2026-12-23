@@ -793,7 +793,14 @@ public class SettingsActivity extends ComponentActivity {
         }
         shell.addView(contentHost, new FrameLayout.LayoutParams(-1, -1));
 
-        navView = new LiquidBottomNavView(this, contentHost);
+        int navActive = miuix ? Miuix.text(this) : scheme.primary;
+        int navInactive = miuix ? Miuix.secondary(this) : scheme.onSurfaceVariant;
+        int navAccent = miuix ? Miuix.accent(this) : scheme.primary;
+        int navContainer = miuix
+                ? (night ? 0x66121212 : 0x66FAFAFA)
+                : withAlpha(scheme.surfaceContainer, 0x66);
+        navView = new LiquidBottomNavView(this, contentHost, navActive, navInactive,
+                navAccent, navContainer, !night);
         navView.setOnTabSelected(index -> switchPage(index));
         FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
                 dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -824,6 +831,10 @@ public class SettingsActivity extends ComponentActivity {
         registerStateReceiver();
         refreshStatus();
         checkConflictAsync(false);
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
     private ScrollView createSettingsScroll(int bg, boolean miuix) {

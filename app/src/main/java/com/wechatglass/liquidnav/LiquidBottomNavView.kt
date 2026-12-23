@@ -5,7 +5,6 @@ import android.graphics.Color as AndroidColor
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -31,7 +30,12 @@ import io.github.yingxingyswx_design.wechatglass.R
  */
 class LiquidBottomNavView(
     context: Context,
-    private val content: View
+    private val content: View,
+    private val activeColor: Int,
+    private val inactiveColor: Int,
+    private val accentColor: Int,
+    private val containerColor: Int,
+    private val lightTheme: Boolean
 ) : FrameLayout(context) {
 
     interface OnTabSelected {
@@ -56,8 +60,8 @@ class LiquidBottomNavView(
         addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         composeView.setContent {
-            val dark = isSystemInDarkTheme()
-            val textColor = if (dark) Color(0xFFF2F2F7) else Color(0xFF1A1A1A)
+            val active = Color(activeColor)
+            val inactive = Color(inactiveColor)
             val backdrop = remember { ContentViewBackdrop(content) }
             val labels = arrayOf("液态玻璃", "Material", "其他", "关于")
             val icons = intArrayOf(
@@ -75,11 +79,14 @@ class LiquidBottomNavView(
                 },
                 backdrop = backdrop,
                 tabsCount = labels.size,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                accentColor = Color(accentColor),
+                containerColor = Color(containerColor),
+                isLightTheme = lightTheme
             ) {
                 repeat(labels.size) { index ->
-                    val active = selectedIndex.intValue == index
-                    val itemColor = if (active) textColor else textColor.copy(alpha = 0.62f)
+                    val selected = selectedIndex.intValue == index
+                    val itemColor = if (selected) active else inactive
                     LiquidBottomTab(
                         onClick = { selectedIndex.intValue = index }
                     ) {
