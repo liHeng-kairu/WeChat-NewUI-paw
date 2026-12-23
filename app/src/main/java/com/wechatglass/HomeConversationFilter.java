@@ -1,7 +1,16 @@
 package com.wechatglass;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.view.ViewGroup;
 import android.widget.ListView;
 
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -24,6 +33,15 @@ final class HomeConversationFilter {
     private static volatile boolean unified;
     private static volatile FilteredConversationAdapter current;
     private static volatile boolean initialSelectionDone;
+
+    // 8.0.81 native home: ConversationRecyclerView -> oq5.v adapter -> oq5.l data source.
+    private static final String NATIVE_DATA_SOURCE_CLASS = "oq5.l";
+    private static final String NATIVE_DATA_SOURCE_FIELD = "M";
+    private static final int NATIVE_PAGE_SIZE = 80;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile WeakReference<Object> nativeAdapter;
+    private static volatile boolean nativeRefreshScheduled;
+    private static volatile boolean nativeFilterLogged;
 
     private HomeConversationFilter() {
     }
@@ -55,6 +73,185 @@ final class HomeConversationFilter {
             page.show(next);
         }
         refresh();
+        scheduleNativeRefresh();
+    }
+
+    /**
+     * Hooks installed on 8.0.81's conversation data source. A 30-row first page
+     * is filtered down to one category, so the query is widened before it runs.
+     */
+    static void beforeNativeLoad(Object dataSource, Object request) {
+        if (!isNativeDataSource(dataSource) || request == null) {
+            return;
+        }
+        try {
+            int size = de.robv.android.xposed.XposedHelpers
+                    .getIntField(request, "f338596d");
+            if (size < NATIVE_PAGE_SIZE) {
+                de.robv.android.xposed.XposedHelpers
+                        .setIntField(request, "f338596d", NATIVE_PAGE_SIZE);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Filters the list returned by iq5.e.g(n0). This is the native home's
+     * conversation source; other iq5.e subclasses are left exactly as WeChat
+     * built them.
+     */
+    static void filterNativeResult(Object dataSource, Object result) {
+        if (!isNativeDataSource(dataSource) || result == null) {
+            return;
+        }
+        try {
+            Object value = readField(result, "f338601b");
+            if (!(value instanceof List)) {
+                return;
+            }
+            List<?> source = (List<?>) value;
+            ArrayList<Object> kept = new ArrayList<>(source.size());
+            for (Object item : source) {
+                String talker = nativeTalker(item);
+                if (talker == null || matches(talker)) {
+                    kept.add(item);
+                }
+            }
+            Field field = findField(result.getClass(), "f338601b");
+            if (field == null) {
+                return;
+            }
+            field.setAccessible(true);
+            field.set(result, kept);
+            if (!nativeFilterLogged) {
+                nativeFilterLogged = true;
+                android.util.Log.i("WeChatGlass", "HL native filter mode=" + mode
+                        + " source=" + source.size() + " kept=" + kept.size());
+            }
+        } catch (Throwable throwable) {
+            android.util.Log.w("WeChatGlass", "HL native filter failed", throwable);
+        }
+    }
+
+    /** Called from HomeGlassHook with the RecyclerView that backs the home tab. */
+    static void attachNative(ViewGroup list) {
+        if (list == null) {
+            return;
+        }
+        try {
+            Object adapter = de.robv.android.xposed.XposedHelpers
+                    .callMethod(list, "getAdapter");
+            if (adapter == null) {
+                return;
+            }
+            Object dataSource = readField(adapter, NATIVE_DATA_SOURCE_FIELD);
+            if (!isNativeDataSource(dataSource)) {
+                return;
+            }
+            Object previous = nativeAdapter == null ? null : nativeAdapter.get();
+            if (previous != adapter) {
+                nativeAdapter = new WeakReference<>(adapter);
+                scheduleNativeRefresh();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static boolean isNativeDataSource(Object dataSource) {
+        return dataSource != null
+                && NATIVE_DATA_SOURCE_CLASS.equals(dataSource.getClass().getName());
+    }
+
+    private static String nativeTalker(Object item) {
+        if (item == null) {
+            return null;
+        }
+        try {
+            Object direct = de.robv.android.xposed.XposedHelpers
+                    .callMethod(item, "w");
+            if (direct instanceof String) {
+                return (String) direct;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Object conv = readField(item, "f338494d");
+            if (conv != null) {
+                Object talker = de.robv.android.xposed.XposedHelpers
+                        .callMethod(conv, "f1");
+                if (talker instanceof String) {
+                    return (String) talker;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void scheduleNativeRefresh() {
+        if (nativeRefreshScheduled) {
+            return;
+        }
+        nativeRefreshScheduled = true;
+        MAIN.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                nativeRefreshScheduled = false;
+                refreshNativeNow();
+            }
+        }, 80L);
+    }
+
+    private static void refreshNativeNow() {
+        WeakReference<Object> ref = nativeAdapter;
+        Object adapter = ref == null ? null : ref.get();
+        if (adapter == null) {
+            return;
+        }
+        try {
+            Object list = readField(adapter, "I");
+            if (list == null) {
+                return;
+            }
+            // ConcurrentMvvmList.f(list, q1, int, Object) submits RefreshAll.
+            for (Method method : list.getClass().getMethods()) {
+                if (!Modifier.isStatic(method.getModifiers())
+                        || !"f".equals(method.getName())
+                        || method.getParameterTypes().length != 4) {
+                    continue;
+                }
+                method.setAccessible(true);
+                method.invoke(null, list, null, 1, null);
+                return;
+            }
+        } catch (Throwable throwable) {
+            android.util.Log.w("WeChatGlass", "HL native refresh failed", throwable);
+        }
+    }
+
+    private static Object readField(Object target, String name) {
+        Field field = findField(target == null ? null : target.getClass(), name);
+        if (field == null) {
+            return null;
+        }
+        try {
+            field.setAccessible(true);
+            return field.get(target);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Field findField(Class<?> type, String name) {
+        Class<?> current = type;
+        while (current != null) {
+            try {
+                return current.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        return null;
     }
 
     /** Rebuilds the visible set and lets the ListView relayout. */

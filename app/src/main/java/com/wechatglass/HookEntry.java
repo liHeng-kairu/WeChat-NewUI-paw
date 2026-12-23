@@ -51,6 +51,7 @@ public class HookEntry implements IXposedHookLoadPackage {
         hookResume(CHATTING_UI, cl, true);
         hookResume(LAUNCHER_UI, cl, false);
         hookHomeAdapterSetter(cl);
+        hookNativeHomeFilter(cl);
         hookHomeBottomTab(cl);
         if (WECHAT.equals(processName)) {
             com.wechatglass.liquidtab.LiquidTabHook.install(cl);
@@ -325,6 +326,39 @@ public class HookEntry implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + " home filter hooked: iq5.a1.Z");
         } catch (Throwable throwable) {
             XposedBridge.log(TAG + " home filter Z skipped: " + throwable);
+        }
+    }
+
+    /**
+     * 8.0.81's native home uses ConversationRecyclerView, not iq5.a1's ListView.
+     * Filter the conversation data source before the native adapter sees it so
+     * 好友 / 群聊 / 微信 grouping works in native design too.
+     */
+    private static void hookNativeHomeFilter(ClassLoader cl) {
+        try {
+            XposedHelpers.findAndHookMethod("iq5.e", cl, "g", "iq5.n0",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                HomeConversationFilter.beforeNativeLoad(
+                                        param.thisObject, param.args[0]);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                HomeConversationFilter.filterNativeResult(
+                                        param.thisObject, param.getResult());
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+            XposedBridge.log(TAG + " native home filter hooked: iq5.e.g");
+        } catch (Throwable throwable) {
+            XposedBridge.log(TAG + " native home filter skipped: " + throwable);
         }
     }
 

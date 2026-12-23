@@ -376,6 +376,10 @@ final class HomeGlassHook {
                 // WeChat can replace the adapter again on resume; this is a
                 // cheap identity check, not a re-wrap.
                 HomeConversationFilter.attach(homeListView);
+            } else if (homeListAnchor != null && HookConfig.nativeList(activity)) {
+                // 8.0.81's native home is a RecyclerView; attach its adapter so
+                // category changes can refresh the filtered source.
+                HomeConversationFilter.attachNative(homeListAnchor);
             }
             if (categoryPage != null && ConversationIndex.loaded()) {
                 // The index loads on a background thread; the first show() can
