@@ -216,14 +216,6 @@ public class SettingsActivity extends ComponentActivity {
         actions.addView(openButton, new LinearLayout.LayoutParams(0, dp(72), 1f));
         root.addView(actions, lp(-1, -2, 0, dp(8)));
 
-        Button updateButton = new Button(this);
-        updateButton.setText("检查更新");
-        updateButton.setAllCaps(false);
-        updateButton.setTextSize(15f);
-        updateButton.setOnClickListener(v -> UpdateChecker.checkNow(this));
-        styleButton(updateButton, false);
-        root.addView(updateButton, lp(-1, dp(56), 0, dp(8)));
-
         // 会话分类（放在「其他」页，原生与 Material Design 都可使用）
         root.addView(section("会话分类", card, onBg, onVar));
 
@@ -255,6 +247,12 @@ public class SettingsActivity extends ComponentActivity {
         unifiedHint.setTextSize(13f);
         unifiedHint.setTextColor(onVar);
         root.addView(unifiedHint, lp(-1, -2, 0, dp(4)));
+
+        TextView unifiedRestartHint = new TextView(this);
+        unifiedRestartHint.setText("需要重启微信");
+        unifiedRestartHint.setTextSize(12f);
+        unifiedRestartHint.setTextColor(onVar);
+        root.addView(unifiedRestartHint, lp(-1, -2, 0, dp(4)));
 
         // 3. 液态玻璃参数（实时生效，默认值 = 当前观感）
         root.addView(section("液态玻璃", card, onBg, onVar));
@@ -355,8 +353,8 @@ public class SettingsActivity extends ComponentActivity {
         root.addView(bubbleColorScroll, lp(-1, dp(48), 0, dp(8)));
         refreshBubbleColorSwatches();
 
-        // 表情包：圆角与描边
-        root.addView(section("表情包", card, onBg, onVar));
+        // 小功能：表情包、气泡、玻璃与时间等
+        root.addView(section("小功能", card, onBg, onVar));
 
         LinearLayout stickerRoundRow = new LinearLayout(this);
         stickerRoundRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -496,6 +494,8 @@ public class SettingsActivity extends ComponentActivity {
             bubbleGlassSwitch.setChecked(on);
             getSharedPreferences(PREFS, 0).edit()
                     .putBoolean(KEY_BUBBLE_GLASS, on).commit();
+            updateM3GatedSwitches();
+            updateTintSwatchEnabled();
             pushConfig();
         });
         bubbleGlassRow.addView(bubbleGlassSwitch);
@@ -1039,6 +1039,8 @@ public class SettingsActivity extends ComponentActivity {
                     }
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_BUBBLE_GLASS, on).apply();
+                    updateM3GatedSwitches();
+                    updateTintSwatchEnabled();
                 }
                 if (intent.hasExtra("bubble_glass_tint")) {
                     boolean on = intent.getBooleanExtra("bubble_glass_tint", true);
@@ -1514,7 +1516,9 @@ public class SettingsActivity extends ComponentActivity {
     }
 
     private void updateTintSwatchEnabled() {
-        boolean on = bubbleGlassTintSwitch == null || bubbleGlassTintSwitch.isChecked();
+        boolean glassOn = bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
+        boolean on = glassOn
+                && (bubbleGlassTintSwitch == null || bubbleGlassTintSwitch.isChecked());
         if (tintSwatchRow != null) {
             tintSwatchRow.setAlpha(on ? 1f : 0.38f);
             for (int i = 0; i < tintSwatchRow.getChildCount(); i++) {
@@ -1658,6 +1662,7 @@ public class SettingsActivity extends ComponentActivity {
     /** Keeps the Material Design dependent switches in sync with the mode. */
     private void updateM3GatedSwitches() {
         boolean m3 = nativeSwitchField != null && nativeSwitchField.isChecked();
+        boolean bubbleGlassOn = bubbleGlassSwitch != null && bubbleGlassSwitch.isChecked();
         // These all work on the native WeChat list now; only the balance card is
         // part of the Material Design 「我」 page.
         applyGated(roundAvatarSwitch, true);
@@ -1666,9 +1671,10 @@ public class SettingsActivity extends ComponentActivity {
         applyGated(messageTimeSwitch, true);
         applyGated(redPacketIconSwitch, true);
         applyGated(bubbleGlassSwitch, true);
-        applyGated(bubbleGlassTintSwitch, true);
+        applyGated(bubbleGlassTintSwitch, bubbleGlassOn);
         applyGated(bubbleNoRimSwitch, true);
         applyGated(balanceCardSwitch, m3);
+        updateTintSwatchEnabled();
     }
 
     private void applyGated(M3Switch sw, boolean enabled) {
