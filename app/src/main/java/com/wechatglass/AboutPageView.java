@@ -25,10 +25,13 @@ final class AboutPageView extends ScrollView {
     private static final String QQ_GROUP = "2154041285";
 
     private final Activity activity;
+    private final Runnable onConfigChanged;
+    private M3Switch unifiedSwitch;
 
-    AboutPageView(Activity activity, String version) {
+    AboutPageView(Activity activity, String version, Runnable onConfigChanged) {
         super(activity);
         this.activity = activity;
+        this.onConfigChanged = onConfigChanged;
         setBackgroundColor(Miuix.background(activity));
         setFillViewport(true);
         setClipToPadding(false);
@@ -116,6 +119,43 @@ final class AboutPageView extends ScrollView {
         styleCard.addView(styleRow, new LinearLayout.LayoutParams(-1, -2));
         root.addView(styleCard, new LinearLayout.LayoutParams(-1, -2));
 
+        root.addView(section("会话分类"));
+        LinearLayout unifiedCard = card();
+        LinearLayout unifiedRow = new LinearLayout(activity);
+        unifiedRow.setOrientation(LinearLayout.HORIZONTAL);
+        unifiedRow.setGravity(Gravity.CENTER_VERTICAL);
+        unifiedRow.setPadding(p, dp(10), p, dp(10));
+        LinearLayout unifiedTexts = new LinearLayout(activity);
+        unifiedTexts.setOrientation(LinearLayout.VERTICAL);
+        TextView unifiedTitle = new TextView(activity);
+        unifiedTitle.setText("统一分组会话列表");
+        unifiedTitle.setTextSize(17f);
+        unifiedTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        unifiedTitle.setTextColor(Miuix.text(activity));
+        unifiedTexts.addView(unifiedTitle);
+        TextView unifiedSub = new TextView(activity);
+        unifiedSub.setText("原生与 Material Design 都生效");
+        unifiedSub.setTextSize(13f);
+        unifiedSub.setTextColor(Miuix.secondary(activity));
+        unifiedSub.setPadding(0, dp(2), 0, 0);
+        unifiedTexts.addView(unifiedSub);
+        unifiedRow.addView(unifiedTexts, new LinearLayout.LayoutParams(0, -2, 1f));
+        unifiedSwitch = new M3Switch(activity);
+        unifiedSwitch.setCheckedNoAnim(activity.getSharedPreferences("settings", 0)
+                .getBoolean(SettingsActivity.KEY_UNIFIED_LIST, false));
+        unifiedSwitch.setOnClickListener(v -> {
+            boolean on = !unifiedSwitch.isChecked();
+            unifiedSwitch.setChecked(on);
+            activity.getSharedPreferences("settings", 0).edit()
+                    .putBoolean(SettingsActivity.KEY_UNIFIED_LIST, on).commit();
+            if (onConfigChanged != null) {
+                onConfigChanged.run();
+            }
+        });
+        unifiedRow.addView(unifiedSwitch);
+        unifiedCard.addView(unifiedRow, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(unifiedCard, new LinearLayout.LayoutParams(-1, -2));
+
         root.addView(section("更新"));
         LinearLayout updateCard = card();
         addLinkRow(updateCard, "下载最新包", "从 GitHub Release 直接下载最新 APK",
@@ -165,6 +205,12 @@ final class AboutPageView extends ScrollView {
         root.addView(foot);
 
         addView(root, new ScrollView.LayoutParams(-1, -2));
+    }
+
+    void setUnified(boolean on) {
+        if (unifiedSwitch != null) {
+            unifiedSwitch.setCheckedNoAnim(on);
+        }
     }
 
     private LinearLayout card() {

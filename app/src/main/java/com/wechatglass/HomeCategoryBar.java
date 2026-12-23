@@ -80,10 +80,13 @@ final class HomeCategoryBar extends FrameLayout {
         // measure (and fills whatever maxWidth it is given), so the host must
         // report the label-derived width itself. Otherwise HomeGlassHook sees
         // the whole screen width and the switch stretches across the top bar.
-        if (View.MeasureSpec.getMode(widthMeasureSpec) == View.MeasureSpec.UNSPECIFIED) {
-            widthMeasureSpec = View.MeasureSpec.makeMeasureSpec(
-                    desiredWidth, View.MeasureSpec.EXACTLY);
+        int mode = View.MeasureSpec.getMode(widthMeasureSpec);
+        int target = desiredWidth;
+        if (mode != View.MeasureSpec.UNSPECIFIED) {
+            target = Math.min(target, View.MeasureSpec.getSize(widthMeasureSpec));
         }
+        widthMeasureSpec = View.MeasureSpec.makeMeasureSpec(target,
+                View.MeasureSpec.EXACTLY);
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 

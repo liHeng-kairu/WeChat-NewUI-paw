@@ -79,6 +79,7 @@ public class SettingsActivity extends ComponentActivity {
     private M3Switch chatTextWhiteSwitch;
     private M3Switch redPacketIconSwitch;
     private M3Switch bubbleGlassSwitch;
+    private AboutPageView aboutPage;
     private M3Switch bubbleGlassTintSwitch;
     private M3Switch bubbleNoRimSwitch;
     private M3Switch stickerRoundSwitch;
@@ -86,7 +87,6 @@ public class SettingsActivity extends ComponentActivity {
     private android.widget.HorizontalScrollView tintScroll;
     private M3Switch bubbleStyleSwitch;
     private LinearLayout bubbleColorRow;
-    private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
 
@@ -121,7 +121,7 @@ public class SettingsActivity extends ComponentActivity {
     private static final String KEY_GLASS_WASH = "glass_wash_alpha";
     private static final String KEY_GLASS_SATURATION = "glass_saturation_pct";
     private static final String KEY_BALANCE_CARD = "balance_card";
-    private static final String KEY_UNIFIED_LIST = "unified_list";
+    static final String KEY_UNIFIED_LIST = "unified_list";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -223,38 +223,6 @@ public class SettingsActivity extends ComponentActivity {
         updateButton.setOnClickListener(v -> UpdateChecker.checkNow(this));
         styleButton(updateButton, false);
         root.addView(updateButton, lp(-1, dp(56), 0, dp(8)));
-
-        // 会话分类（排在「液态玻璃」前面）
-        root.addView(section("会话分类", card, onBg, onVar));
-
-        LinearLayout unifiedRow = new LinearLayout(this);
-        unifiedRow.setOrientation(LinearLayout.HORIZONTAL);
-        unifiedRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView unifiedLabel = new TextView(this);
-        unifiedLabel.setText("统一分组会话列表");
-        unifiedLabel.setTextSize(16f);
-        unifiedLabel.setTextColor(onBg);
-        unifiedRow.addView(unifiedLabel, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        unifiedListSwitch = new M3Switch(this);
-        unifiedListSwitch.setCheckedNoAnim(getSharedPreferences(PREFS, 0)
-                .getBoolean(KEY_UNIFIED_LIST, false));
-        unifiedListSwitch.setOnClickListener(v -> {
-            userToggled = true;
-            boolean on = !unifiedListSwitch.isChecked();
-            unifiedListSwitch.setChecked(on);
-            getSharedPreferences(PREFS, 0).edit()
-                    .putBoolean(KEY_UNIFIED_LIST, on).commit();
-            pushConfig();
-        });
-        unifiedRow.addView(unifiedListSwitch);
-        root.addView(unifiedRow, lp(-1, -2, 0, dp(8)));
-
-        TextView unifiedHint = new TextView(this);
-        unifiedHint.setText("关闭顶栏强制分类，将聊天、群聊、微信置于同一列表并用小节标题隔开。");
-        unifiedHint.setTextSize(13f);
-        unifiedHint.setTextColor(onVar);
-        root.addView(unifiedHint, lp(-1, -2, 0, dp(4)));
 
         // 3. 液态玻璃参数（实时生效，默认值 = 当前观感）
         root.addView(section("液态玻璃", card, onBg, onVar));
@@ -752,7 +720,7 @@ public class SettingsActivity extends ComponentActivity {
         addPageHeader(otherRoot, "其他", "聊天、表情与运行状态");
         routeSettingsRoot(root, glassRoot, materialRoot, otherRoot);
 
-        AboutPageView aboutPage = new AboutPageView(this, moduleVersion());
+        aboutPage = new AboutPageView(this, moduleVersion(), this::pushConfig);
         pages = new View[]{glassScroll, materialScroll, otherScroll, aboutPage};
 
         FrameLayout shell = new FrameLayout(this);
@@ -1079,8 +1047,8 @@ public class SettingsActivity extends ComponentActivity {
                 }
                 if (intent.hasExtra("unified_list")) {
                     boolean unified = intent.getBooleanExtra("unified_list", false);
-                    if (unifiedListSwitch != null) {
-                        unifiedListSwitch.setCheckedNoAnim(unified);
+                    if (aboutPage != null) {
+                        aboutPage.setUnified(unified);
                     }
                     getSharedPreferences(PREFS, 0).edit()
                             .putBoolean(KEY_UNIFIED_LIST, unified).apply();
@@ -1187,7 +1155,7 @@ public class SettingsActivity extends ComponentActivity {
             intent.putExtra("balance_card",
                     balanceCardSwitch != null && balanceCardSwitch.isChecked());
             intent.putExtra("unified_list",
-                    unifiedListSwitch != null && unifiedListSwitch.isChecked());
+                    getSharedPreferences(PREFS, 0).getBoolean(KEY_UNIFIED_LIST, false));
             sendBroadcast(intent);
         } catch (Throwable ignored) {
         }
