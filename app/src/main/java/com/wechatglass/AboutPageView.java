@@ -116,6 +116,12 @@ final class AboutPageView extends ScrollView {
         styleCard.addView(styleRow, new LinearLayout.LayoutParams(-1, -2));
         root.addView(styleCard, new LinearLayout.LayoutParams(-1, -2));
 
+        root.addView(section("更新"));
+        LinearLayout updateCard = card();
+        addLinkRow(updateCard, "下载最新包", "从 GitHub Release 直接下载最新 APK",
+                () -> UpdateChecker.downloadLatest(activity));
+        root.addView(updateCard, new LinearLayout.LayoutParams(-1, -2));
+
         root.addView(section("社区"));
         LinearLayout community = card();
         addLinkRow(community, "提交 Bug", "GitHub Issues",

@@ -2,9 +2,10 @@ package com.wechatglass;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.app.DownloadManager;
 import android.content.Context;
-import android.content.Intent;
 import android.net.Uri;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -15,11 +16,12 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
 /**
- * Checks the LSPosed public repo for a newer release and prompts once per
- * version. Releases are skippable by default; a release whose GitHub markdown
- * contains {@link #MANDATORY_MARKER} must be installed instead.
+ * Checks the LSPosed public repo for a newer release. Optional releases are
+ * announced with a toast on cold start; a release whose GitHub markdown
+ * contains {@link #MANDATORY_MARKER} opens the forced update dialog instead.
  */
 final class UpdateChecker {
 
@@ -30,11 +32,10 @@ final class UpdateChecker {
 
     private static final String PREFS = "settings";
     private static final String KEY_SKIP = "update_skip_code";
-    private static final String KEY_LAST = "update_last_check";
-    private static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
     private static final String MANDATORY_MARKER = "此更新不可跳过";
 
     private static Dialog mandatoryDialog;
+    private static volatile boolean autoCheckedThisProcess;
 
     private UpdateChecker() {
     }
@@ -52,13 +53,12 @@ final class UpdateChecker {
         void onResult(Release release);
     }
 
-    /** Auto check: at most once a day, and never for a skipped version. */
+    /** Auto check once per app process ("cold start"), not on every resume. */
     static void maybeAutoCheck(final Activity activity) {
-        long last = activity.getSharedPreferences(PREFS, 0)
-                .getLong(KEY_LAST, 0L);
-        if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS) {
+        if (autoCheckedThisProcess) {
             return;
         }
+        autoCheckedThisProcess = true;
         check(activity, false);
     }
 
@@ -76,8 +76,6 @@ final class UpdateChecker {
                 android.util.Log.i("WeChatGlassUpdate", "check result="
                         + (release == null ? "failed"
                         : release.name + " code=" + release.code));
-                activity.getSharedPreferences(PREFS, 0).edit()
-                        .putLong(KEY_LAST, System.currentTimeMillis()).apply();
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
@@ -100,9 +98,7 @@ final class UpdateChecker {
     private static void showIfNewer(final Activity activity, final Release release,
                                     boolean manual) {
         if (release.code <= ModuleVersion.CODE) {
-            if (manual) {
-                toast(activity, "已是最新版本 " + ModuleVersion.NAME);
-            }
+            toast(activity, "此版本已经是最新版本");
             return;
         }
         String rawNotes = release.notes == null ? "" : release.notes;
@@ -123,8 +119,12 @@ final class UpdateChecker {
             showMandatoryUpdate(activity, release, message);
             return;
         }
+        if (!manual) {
+            toast(activity, "发现新版本，可前往“关于”点击“下载最新包”更新");
+            return;
+        }
         com.wechatglass.m3.M3EDialog.showMessage(activity, "发现新版本（可跳过）", message,
-                "前往更新", () -> openUpdate(activity, release),
+                "下载最新包", () -> startApkDownload(activity, release),
                 "跳过此版本", () -> {
                     activity.getSharedPreferences(PREFS, 0).edit()
                             .putInt(KEY_SKIP, release.code).apply();
@@ -135,7 +135,7 @@ final class UpdateChecker {
 
     /**
      * Mandatory releases cannot be skipped or dismissed; returning from the
-     * browser without installing the APK shows the same dialog again.
+     * download notification without installing the APK shows the dialog again.
      */
     private static void showMandatoryUpdate(final Activity activity, final Release release,
                                             final String message) {
@@ -149,8 +149,8 @@ final class UpdateChecker {
                     return;
                 }
                 Dialog dialog = com.wechatglass.m3.M3EDialog.showMessage(
-                        activity, "发现新版本（不可跳过）", message,
-                        "立即更新", () -> openUpdate(activity, release),
+                        activity, "此更新修复恶性bug，不可跳过", message,
+                        "下载最新包", () -> startApkDownload(activity, release),
                         null, null, null, null, false);
                 mandatoryDialog = dialog;
                 dialog.setCancelable(false);
@@ -168,13 +168,70 @@ final class UpdateChecker {
         show[0].run();
     }
 
-    private static void openUpdate(Activity activity, Release release) {
+    /** About page entry: fetch the latest release, then download its APK directly. */
+    static void downloadLatest(final Activity activity) {
+        toast(activity, "正在获取最新版本…");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Release release = fetch();
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
+                        if (release == null) {
+                            toast(activity, "获取最新版本失败，请稍后重试");
+                            return;
+                        }
+                        if (release.apkUrl == null || release.apkUrl.isEmpty()) {
+                            toast(activity, "最新版本没有可下载的 APK");
+                            return;
+                        }
+                        startApkDownload(activity, release);
+                    }
+                });
+            }
+        }, "wxglass-update-download").start();
+    }
+
+    /** Starts a direct APK download; never opens the browser or a release page. */
+    private static void startApkDownload(Activity activity, Release release) {
+        if (release == null || release.apkUrl == null || release.apkUrl.isEmpty()) {
+            toast(activity, "最新版本没有可下载的 APK");
+            return;
+        }
         try {
-            activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse(release.apkUrl != null
-                            ? release.apkUrl : release.pageUrl)));
-        } catch (Throwable ignored) {
-            toast(activity, "没有可用的浏览器");
+            String fileName = Uri.parse(release.apkUrl).getLastPathSegment();
+            if (fileName == null
+                    || !fileName.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                String tag = release.name == null || release.name.isEmpty()
+                        ? "latest" : release.name;
+                fileName = "wechat-glass-" + tag + ".apk";
+            }
+            DownloadManager manager = (DownloadManager) activity
+                    .getSystemService(Context.DOWNLOAD_SERVICE);
+            if (manager == null) {
+                toast(activity, "系统下载服务不可用");
+                return;
+            }
+            DownloadManager.Request request =
+                    new DownloadManager.Request(Uri.parse(release.apkUrl));
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setTitle(fileName);
+            request.setDescription("微信NewUI 最新包");
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(true);
+            request.setDestinationInExternalFilesDir(activity,
+                    Environment.DIRECTORY_DOWNLOADS, fileName);
+            manager.enqueue(request);
+            toast(activity, "开始下载最新包：" + fileName);
+        } catch (Throwable throwable) {
+            android.util.Log.e("WeChatGlassUpdate", "download failed", throwable);
+            toast(activity, "下载最新包失败");
         }
     }
 
