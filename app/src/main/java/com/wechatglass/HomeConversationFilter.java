@@ -42,6 +42,7 @@ final class HomeConversationFilter {
     private static volatile WeakReference<Object> nativeAdapter;
     private static volatile boolean nativeRefreshScheduled;
     private static volatile boolean nativeFilterLogged;
+    private static volatile int nativeFilteredMode = -1;
 
     private HomeConversationFilter() {
     }
@@ -123,6 +124,7 @@ final class HomeConversationFilter {
             }
             field.setAccessible(true);
             field.set(result, kept);
+            nativeFilteredMode = mode;
             if (!nativeFilterLogged) {
                 nativeFilterLogged = true;
                 android.util.Log.i("WeChatGlass", "HL native filter mode=" + mode
@@ -151,6 +153,12 @@ final class HomeConversationFilter {
             Object previous = nativeAdapter == null ? null : nativeAdapter.get();
             if (previous != adapter) {
                 nativeAdapter = new WeakReference<>(adapter);
+            }
+            // The normal source load is already filtered by the iq5.e hook.
+            // Only reload when the mode changed while the native list was not
+            // attached (e.g. the user grouped in Material mode, then switched
+            // back to native design).
+            if (nativeFilteredMode >= 0 && nativeFilteredMode != mode) {
                 scheduleNativeRefresh();
             }
         } catch (Throwable ignored) {
