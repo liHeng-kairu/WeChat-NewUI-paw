@@ -710,6 +710,7 @@ final class HomeGlassHook {
         signature = signature * 31 + tabMode;
         signature = signature * 31 + (toolbar == null ? 0 : toolbar.getVisibility());
         signature = signature * 31 + (HomeConversationFilter.nativeActive() ? 1 : 0);
+        signature = signature * 31 + (HookConfig.unifiedList(activity) ? 1 : 0);
         return signature;
     }
 
@@ -2141,7 +2142,9 @@ final class HomeGlassHook {
         if (categoryPage != null && ConversationIndex.loaded()) {
             categoryPage.show(HomeConversationFilter.mode());
         }
-        updateTabState();
+        // Visibility alone does not move the unified title capsule; recompute
+        // the full top-bar geometry immediately after the setting changes.
+        updateGeometry();
         if (renderer != null) {
             renderer.requestUpdate();
         }
