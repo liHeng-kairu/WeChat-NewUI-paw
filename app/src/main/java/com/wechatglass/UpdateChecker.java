@@ -30,8 +30,6 @@ final class UpdateChecker {
             "https://api.github.com/repos/Xposed-Modules-Repo/"
                     + "io.github.yingxingyswx_design.wechatglass/releases/latest";
 
-    private static final String PREFS = "settings";
-    private static final String KEY_SKIP = "update_skip_code";
     private static final String MANDATORY_MARKER = "此更新不可跳过";
 
     private static Dialog mandatoryDialog;
@@ -103,11 +101,6 @@ final class UpdateChecker {
         }
         String rawNotes = release.notes == null ? "" : release.notes;
         boolean mandatory = rawNotes.contains(MANDATORY_MARKER);
-        int skipped = activity.getSharedPreferences(PREFS, 0)
-                .getInt(KEY_SKIP, -1);
-        if (!mandatory && !manual && release.code == skipped) {
-            return;
-        }
         String notes = rawNotes.trim();
         if (notes.length() > 900) {
             notes = notes.substring(0, 900) + "…";
@@ -119,18 +112,9 @@ final class UpdateChecker {
             showMandatoryUpdate(activity, release, message);
             return;
         }
-        if (!manual) {
-            toast(activity, "发现新版本，可前往“关于”点击“下载最新包”更新");
-            return;
-        }
-        com.wechatglass.m3.M3EDialog.showMessage(activity, "发现新版本（可跳过）", message,
-                "下载最新包", () -> startApkDownload(activity, release),
-                "跳过此版本", () -> {
-                    activity.getSharedPreferences(PREFS, 0).edit()
-                            .putInt(KEY_SKIP, release.code).apply();
-                    toast(activity, "已跳过 " + release.name);
-                },
-                "稍后", null, false);
+        // Optional updates are only announced with a toast, whether the check
+        // came from a cold start or from the manual button. Never show a dialog.
+        toast(activity, "发现新版本，可前往“关于”点击“下载最新包”更新");
     }
 
     /**
@@ -148,10 +132,17 @@ final class UpdateChecker {
                         || (mandatoryDialog != null && mandatoryDialog.isShowing())) {
                     return;
                 }
+                final boolean[] downloadStarted = {false};
                 Dialog dialog = com.wechatglass.m3.M3EDialog.showMessage(
                         activity, "此更新修复恶性bug，不可跳过", message,
-                        "下载最新包", () -> startApkDownload(activity, release),
-                        null, null, null, null, false);
+                        "下载最新包", () -> {
+                            if (downloadStarted[0]) {
+                                toast(activity, "正在下载最新包…");
+                                return;
+                            }
+                            downloadStarted[0] = startApkDownload(activity, release);
+                        },
+                        null, null, null, null, false, false);
                 mandatoryDialog = dialog;
                 dialog.setCancelable(false);
                 dialog.setCanceledOnTouchOutside(false);
@@ -197,10 +188,10 @@ final class UpdateChecker {
     }
 
     /** Starts a direct APK download; never opens the browser or a release page. */
-    private static void startApkDownload(Activity activity, Release release) {
+    private static boolean startApkDownload(Activity activity, Release release) {
         if (release == null || release.apkUrl == null || release.apkUrl.isEmpty()) {
             toast(activity, "最新版本没有可下载的 APK");
-            return;
+            return false;
         }
         try {
             String fileName = Uri.parse(release.apkUrl).getLastPathSegment();
@@ -214,7 +205,7 @@ final class UpdateChecker {
                     .getSystemService(Context.DOWNLOAD_SERVICE);
             if (manager == null) {
                 toast(activity, "系统下载服务不可用");
-                return;
+                return false;
             }
             DownloadManager.Request request =
                     new DownloadManager.Request(Uri.parse(release.apkUrl));
@@ -229,9 +220,11 @@ final class UpdateChecker {
                     Environment.DIRECTORY_DOWNLOADS, fileName);
             manager.enqueue(request);
             toast(activity, "开始下载最新包：" + fileName);
+            return true;
         } catch (Throwable throwable) {
             android.util.Log.e("WeChatGlassUpdate", "download failed", throwable);
             toast(activity, "下载最新包失败");
+            return false;
         }
     }
 

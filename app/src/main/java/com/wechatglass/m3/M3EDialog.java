@@ -29,13 +29,22 @@ public final class M3EDialog {
                                      String neutral, Runnable onNeutral,
                                      String negative, Runnable onNegative,
                                      boolean positiveIsError) {
+        return showMessage(activity, title, message, positive, onPositive, neutral, onNeutral,
+                negative, onNegative, positiveIsError, true);
+    }
+
+    public static Dialog showMessage(Activity activity, CharSequence title, CharSequence message,
+                                     String positive, Runnable onPositive,
+                                     String neutral, Runnable onNeutral,
+                                     String negative, Runnable onNegative,
+                                     boolean positiveIsError, boolean dismissOnAction) {
         TextView body = new TextView(activity);
         M3Type.apply(body, M3Type.BODY_MEDIUM);
         body.setText(message);
         M3ColorScheme scheme = M3Theme.colors(activity);
         body.setTextColor(scheme.onSurfaceVariant);
         return show(activity, title, body, positive, onPositive, neutral, onNeutral,
-                negative, onNegative, positiveIsError);
+                negative, onNegative, positiveIsError, dismissOnAction);
     }
 
     public static Dialog show(final Activity activity, CharSequence title, View content,
@@ -43,6 +52,15 @@ public final class M3EDialog {
                               String neutral, final Runnable onNeutral,
                               String negative, final Runnable onNegative,
                               boolean positiveIsError) {
+        return show(activity, title, content, positive, onPositive, neutral, onNeutral,
+                negative, onNegative, positiveIsError, true);
+    }
+
+    public static Dialog show(final Activity activity, CharSequence title, View content,
+                              String positive, final Runnable onPositive,
+                              String neutral, final Runnable onNeutral,
+                              String negative, final Runnable onNegative,
+                              boolean positiveIsError, boolean dismissOnAction) {
         final M3ColorScheme scheme = M3Theme.colors(activity);
         final Dialog dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -87,10 +105,12 @@ public final class M3EDialog {
         ap.topMargin = M3Theme.dp(activity, 24f);
         card.addView(actions, ap);
 
-        addAction(activity, actions, dialog, negative, onNegative, scheme.primary);
-        addAction(activity, actions, dialog, neutral, onNeutral, scheme.primary);
+        addAction(activity, actions, dialog, negative, onNegative, scheme.primary,
+                dismissOnAction);
+        addAction(activity, actions, dialog, neutral, onNeutral, scheme.primary,
+                dismissOnAction);
         addAction(activity, actions, dialog, positive, onPositive,
-                positiveIsError ? scheme.error : scheme.primary);
+                positiveIsError ? scheme.error : scheme.primary, dismissOnAction);
 
         dialog.setContentView(outer);
         dialog.show();
@@ -119,7 +139,8 @@ public final class M3EDialog {
     }
 
     private static void addAction(Activity activity, LinearLayout row, final Dialog dialog,
-                                  String text, final Runnable action, int color) {
+                                  String text, final Runnable action, int color,
+                                  boolean dismissOnAction) {
         if (text == null || text.length() == 0) {
             return;
         }
@@ -139,7 +160,9 @@ public final class M3EDialog {
             if (action != null) {
                 action.run();
             }
-            dialog.dismiss();
+            if (dismissOnAction) {
+                dialog.dismiss();
+            }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
