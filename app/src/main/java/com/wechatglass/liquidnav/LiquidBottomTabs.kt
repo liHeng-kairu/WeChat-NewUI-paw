@@ -143,6 +143,10 @@ internal fun LiquidBottomTabs(
             )
         }
 
+        val selection = remember(dampedDragAnimation) {
+            { dampedDragAnimation.value }
+        }
+
         // Keep the drag indicator in sync when the Activity switches pages.
         LaunchedEffect(selectedTabIndex) {
             if (selectedTabIndex != currentIndex) {
@@ -197,7 +201,11 @@ internal fun LiquidBottomTabs(
                 .fillMaxWidth()
                 .padding(4f.dp),
             verticalAlignment = Alignment.CenterVertically,
-            content = content
+            content = {
+                CompositionLocalProvider(LocalLiquidBottomIndex provides selection) {
+                    content()
+                }
+            }
         )
 
         CompositionLocalProvider(
@@ -237,7 +245,11 @@ internal fun LiquidBottomTabs(
                     .padding(horizontal = 4f.dp)
                     .graphicsLayer(colorFilter = ColorFilter.tint(accent)),
                 verticalAlignment = Alignment.CenterVertically,
-                content = content
+                content = {
+                    CompositionLocalProvider(LocalLiquidBottomIndex provides selection) {
+                        content()
+                    }
+                }
             )
         }
 

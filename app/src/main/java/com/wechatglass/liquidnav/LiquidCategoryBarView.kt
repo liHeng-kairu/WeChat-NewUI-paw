@@ -30,6 +30,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.findViewTreeSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlin.math.abs
 
 /**
  * Home-page category switch (好友 / 群聊 / 微信) rendered with AndroidLiquidGlass.
@@ -116,8 +117,9 @@ class LiquidCategoryBarView(
                 height = 40.dp,
                 pressedScale = 1.3f
             ) {
+                val movingIndex = LocalLiquidBottomIndex.current()
                 repeat(labels.size) { index ->
-                    val active = selectedIndex.intValue == index
+                    val active = abs(movingIndex - index) < 0.5f
                     val textColor = if (active) {
                         Color(selectedTextColor)
                     } else {

@@ -24,6 +24,10 @@ import com.kyant.shapes.Capsule
 internal val LocalLiquidBottomTabScale =
     staticCompositionLocalOf { { 1f } }
 
+/** Scalar tab index of the moving selection capsule (e.g. 0.4 while dragging). */
+internal val LocalLiquidBottomIndex =
+    staticCompositionLocalOf<() -> Float> { { 0f } }
+
 @Composable
 internal fun RowScope.LiquidBottomTab(
     onClick: () -> Unit,

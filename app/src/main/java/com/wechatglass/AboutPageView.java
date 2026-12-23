@@ -96,7 +96,7 @@ final class AboutPageView extends ScrollView {
         styleTitle.setTextColor(Miuix.text(activity));
         styleTexts.addView(styleTitle);
         TextView styleSub = new TextView(activity);
-        styleSub.setText("关闭时使用 Material 3 Expressive");
+        styleSub.setText("关闭时使用 Material Design 设计");
         styleSub.setTextSize(13f);
         styleSub.setTextColor(Miuix.secondary(activity));
         styleSub.setPadding(0, dp(2), 0, 0);

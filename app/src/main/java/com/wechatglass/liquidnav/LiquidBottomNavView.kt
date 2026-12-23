@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yingxingyswx_design.wechatglass.R
+import kotlin.math.abs
 
 /**
  * Compose host for the settings app's bottom navigation. The navigation surface and
@@ -84,8 +85,9 @@ class LiquidBottomNavView(
                 containerColor = Color(containerColor),
                 isLightTheme = lightTheme
             ) {
+                val movingIndex = LocalLiquidBottomIndex.current()
                 repeat(labels.size) { index ->
-                    val selected = selectedIndex.intValue == index
+                    val selected = abs(movingIndex - index) < 0.5f
                     val itemColor = if (selected) active else inactive
                     LiquidBottomTab(
                         onClick = { selectedIndex.intValue = index }
