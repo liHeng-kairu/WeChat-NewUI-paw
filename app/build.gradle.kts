@@ -3,6 +3,7 @@ import java.util.Date
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Keep Gradle output out of app/, which publish.ps1 mirrors into the backup
@@ -11,7 +12,12 @@ layout.buildDirectory.set(rootProject.layout.projectDirectory.dir(".gradle-build
 
 android {
     namespace = "io.github.yingxingyswx_design.wechatglass"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "io.github.yingxingyswx_design.wechatglass"
@@ -48,6 +54,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     packaging {
@@ -58,6 +65,13 @@ android {
 dependencies {
     compileOnly(files("libs/api-82.jar"))
     compileOnly("androidx.recyclerview:recyclerview:1.3.2")
+
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.compose.ui:ui:1.13.0")
+    implementation("org.jetbrains.compose.ui:ui-graphics:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }
 
 val copyApk = tasks.register<Copy>("copyApk") {
