@@ -3,7 +3,11 @@ package com.wechatglass;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.DownloadManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -216,15 +220,51 @@ final class UpdateChecker {
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(true);
-            request.setDestinationInExternalFilesDir(activity,
+            request.setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS, fileName);
             manager.enqueue(request);
             toast(activity, "开始下载最新包：" + fileName);
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        openBrowserDownloads(activity);
+                    }
+                }
+            }, 150L);
             return true;
         } catch (Throwable throwable) {
             android.util.Log.e("WeChatGlassUpdate", "download failed", throwable);
             toast(activity, "下载最新包失败");
             return false;
+        }
+    }
+
+    /** Opens the default browser's "Downloads" screen so the new task is visible. */
+    private static void openBrowserDownloads(Activity activity) {
+        try {
+            Intent probe = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.example.com"));
+            ResolveInfo info = activity.getPackageManager().resolveActivity(
+                    probe, PackageManager.MATCH_DEFAULT_ONLY);
+            String pkg = info == null || info.activityInfo == null
+                    ? null : info.activityInfo.packageName;
+            if (pkg != null && (pkg.equals("com.android.chrome")
+                    || pkg.startsWith("com.chrome."))) {
+                Intent downloads = new Intent();
+                downloads.setComponent(new ComponentName(pkg,
+                        "org.chromium.chrome.browser.download.DownloadActivity"));
+                downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(downloads);
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Intent downloads = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+            downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(downloads);
+        } catch (Throwable ignored) {
         }
     }
 
