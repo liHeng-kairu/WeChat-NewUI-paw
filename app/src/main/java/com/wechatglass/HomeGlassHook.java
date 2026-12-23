@@ -709,6 +709,7 @@ final class HomeGlassHook {
         signature = signature * 31 + listPadding;
         signature = signature * 31 + tabMode;
         signature = signature * 31 + (toolbar == null ? 0 : toolbar.getVisibility());
+        signature = signature * 31 + (HomeConversationFilter.nativeActive() ? 1 : 0);
         return signature;
     }
 

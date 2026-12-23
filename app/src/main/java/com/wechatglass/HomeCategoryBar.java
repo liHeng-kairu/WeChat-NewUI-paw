@@ -3,6 +3,7 @@ package com.wechatglass;
 import android.content.Context;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -23,6 +24,7 @@ final class HomeCategoryBar extends FrameLayout {
     }
 
     private final LiquidCategoryBarView content;
+    private final int desiredWidth;
     private OnSelect onSelect;
 
     HomeCategoryBar(Context context, ViewGroup backdrop, boolean night,
@@ -35,7 +37,8 @@ final class HomeCategoryBar extends FrameLayout {
         // cannot report a useful intrinsic width there, so give the frame a
         // label-derived minimum width first; otherwise the switch collapses into
         // a thin vertical pill.
-        setMinimumWidth(measureLabels(context, labels));
+        desiredWidth = measureLabels(context, labels);
+        setMinimumWidth(desiredWidth);
 
         com.wechatglass.m3.M3ColorScheme scheme =
                 com.wechatglass.m3.M3Theme.colors(context);
@@ -69,6 +72,19 @@ final class HomeCategoryBar extends FrameLayout {
 
     void refreshBackdrop() {
         content.refreshBackdrop();
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // ComposeView has no useful intrinsic width under an UNSPECIFIED
+        // measure (and fills whatever maxWidth it is given), so the host must
+        // report the label-derived width itself. Otherwise HomeGlassHook sees
+        // the whole screen width and the switch stretches across the top bar.
+        if (View.MeasureSpec.getMode(widthMeasureSpec) == View.MeasureSpec.UNSPECIFIED) {
+            widthMeasureSpec = View.MeasureSpec.makeMeasureSpec(
+                    desiredWidth, View.MeasureSpec.EXACTLY);
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     private static int measureLabels(Context context, String[] labels) {
