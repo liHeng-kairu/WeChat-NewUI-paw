@@ -192,9 +192,9 @@ private fun MiuixAboutPage(version: String) {
                     listOf(
                         Contributor(
                             name = "Paw",
-                            handle = "@yingxingyswx-design",
+                            handle = "@liHeng-kairu",
                             avatar = R.drawable.avatar_paw,
-                            url = "https://github.com/yingxingyswx-design",
+                            url = "https://github.com/liHeng-kairu",
                         ),
                     )
                 )
@@ -340,6 +340,6 @@ private fun Context.findActivity(): Activity? {
 }
 
 private const val ISSUES_URL =
-    "https://github.com/yingxingyswx-design/WeChat-NewUI-paw/issues"
+    "https://github.com/liHeng-kairu/WeChat-NewUI-paw/issues"
 private const val TELEGRAM_URL = "https://t.me/+FFsi7Ust7Oc4MWQx"
 private const val QQ_GROUP = "2154041285"

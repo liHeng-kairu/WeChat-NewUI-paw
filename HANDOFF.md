@@ -55,10 +55,10 @@
 
 ## 1. 仓库与产物
 
-- 源码仓库（备份，带 CHANGES/快照）：`C:\codes\projects\wechat_NewUI_kairu` → 远程 `https://github.com/yingxingyswx-design/WeChat-NewUI-paw`（分支 `release-v0.2`）
+- 源码仓库（备份，带 CHANGES/快照）：`C:\codes\projects\wechat_NewUI_kairu` → 远程 `https://github.com/liHeng-kairu/WeChat-NewUI-paw`（分支 `release-v0.2`）
   - 每轮改动必须 `.\publish.ps1 -Message "..."`（生成备份快照 + commit），重要节点加 `important:` 前缀。
 - 公开模块仓库（Store 用）：`https://github.com/Xposed-Modules-Repo/io.github.yingxingyswx_design.wechatglass`
-  - 另有一份自建镜像：`https://github.com/yingxingyswx-design/io.github.yingxingyswx_design.wechatglass`
+  - 另有一份自建镜像：`https://github.com/liHeng-kairu/io.github.yingxingyswx_design.wechatglass`
 - 包名：`io.github.yingxingyswx_design.wechatglass`（versionCode 1 / versionName 1.0）
   - 旧包 `com.wechatglass` 已废弃并卸载（Store 拒过：com.* 域名式包名无 TXT 验证）。
 - 产物：`out/wechat-glass-1.1.apk`（v1.1，约 1.10 MB）

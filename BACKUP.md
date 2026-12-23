@@ -4,7 +4,7 @@
 
 - 基线：GitHub release **v0.2**（tag `v0.2`，commit `89fd040`）
 - 分支：`release-v0.2`（从 `v0.2` 检出，后续所有改动提交到这里）
-- 上游：`https://github.com/yingxingyswx-design/WeChat-NewUI-paw.git`
+- 上游：`https://github.com/liHeng-kairu/WeChat-NewUI-paw.git`
 
 ## 每次改动只做一件事
 

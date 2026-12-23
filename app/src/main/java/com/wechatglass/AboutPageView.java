@@ -20,7 +20,7 @@ import io.github.yingxingyswx_design.wechatglass.R;
 final class AboutPageView extends ScrollView {
 
     private static final String ISSUES_URL =
-            "https://github.com/yingxingyswx-design/WeChat-NewUI-paw/issues";
+            "https://github.com/liHeng-kairu/WeChat-NewUI-paw/issues";
     private static final String TELEGRAM_URL = "https://t.me/+FFsi7Ust7Oc4MWQx";
     private static final String QQ_GROUP = "2154041285";
 
@@ -134,8 +134,8 @@ final class AboutPageView extends ScrollView {
 
         root.addView(section("主要维护者"));
         LinearLayout maintainers = card();
-        addContributor(maintainers, "Paw", "@yingxingyswx-design",
-                R.drawable.avatar_paw, "https://github.com/yingxingyswx-design");
+        addContributor(maintainers, "Paw", "@liHeng-kairu",
+                R.drawable.avatar_paw, "https://github.com/liHeng-kairu");
         root.addView(maintainers, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(section("开发贡献者"));
