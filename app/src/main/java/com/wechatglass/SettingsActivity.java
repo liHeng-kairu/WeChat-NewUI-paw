@@ -752,8 +752,13 @@ public class SettingsActivity extends ComponentActivity {
         addPageHeader(otherRoot, "其他", "聊天、表情与运行状态");
         routeSettingsRoot(root, glassRoot, materialRoot, otherRoot);
 
-        View aboutPage = new MiuixAboutView(this, moduleVersion());
-        pages = new View[]{glassScroll, materialScroll, otherScroll, aboutPage};
+        View glassPage = miuix
+                ? new MiuixGlassSettingsView(this, this::pushConfig)
+                : glassScroll;
+        View aboutPage = miuix
+                ? new MiuixAboutView(this, moduleVersion())
+                : new AboutPageView(this, moduleVersion());
+        pages = new View[]{glassPage, materialScroll, otherScroll, aboutPage};
 
         FrameLayout shell = new FrameLayout(this);
         shell.setBackgroundColor(bg);
