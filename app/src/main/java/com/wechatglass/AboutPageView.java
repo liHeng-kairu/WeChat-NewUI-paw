@@ -163,7 +163,8 @@ final class AboutPageView extends ScrollView {
         root.addView(components, new LinearLayout.LayoutParams(-1, -2));
 
         TextView foot = new TextView(activity);
-        foot.setText("感谢所有为项目提供帮助的人");
+        foot.setText("感谢所有为项目提供帮助的人和默默付出的开发者们\n"
+                + "由于一些原因未能列出部分项目与开发者");
         foot.setTextSize(12f);
         foot.setTextColor(Miuix.secondary(activity));
         foot.setGravity(Gravity.CENTER);
