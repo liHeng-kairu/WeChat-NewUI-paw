@@ -1,5 +1,6 @@
 package com.wechatglass;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
@@ -63,6 +64,7 @@ final class HomeConversationFilter {
         }
         unified = next;
         refresh();
+        scheduleNativeRefresh();
     }
 
     static void setMode(int next) {
@@ -93,6 +95,7 @@ final class HomeConversationFilter {
         if (!isNativeDataSource(dataSource) || request == null) {
             return;
         }
+        syncUnified(dataSource);
         try {
             String field = pageSizeField(dataSource);
             if (field == null) {
@@ -125,6 +128,7 @@ final class HomeConversationFilter {
         if (result == null) {
             return;
         }
+        syncUnified(dataSource);
         try {
             Field field = findListField(result.getClass());
             if (field == null) {
@@ -179,6 +183,11 @@ final class HomeConversationFilter {
             if (!isNativeDataSource(dataSource)) {
                 return;
             }
+            boolean wasUnified = unified;
+            syncUnified(dataSource);
+            if (wasUnified != unified) {
+                scheduleNativeRefresh();
+            }
             Object previous = nativeAdapter == null ? null : nativeAdapter.get();
             if (previous != adapter) {
                 nativeAdapter = new WeakReference<>(adapter);
@@ -200,6 +209,41 @@ final class HomeConversationFilter {
         }
         String name = dataSource.getClass().getName();
         return "oq5.l".equals(name) || "eu5.m".equals(name);
+    }
+
+    /**
+     * The native data source extends a base carrying the activity context. Use
+     * the object graph (a Context-typed field) instead of hard-coding the field
+     * name, so both 8.0.81 builds work.
+     */
+    private static void syncUnified(Object dataSource) {
+        if (dataSource == null) {
+            return;
+        }
+        Context context = null;
+        Class<?> type = dataSource.getClass();
+        while (type != null && context == null) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers())
+                        || !Context.class.isAssignableFrom(field.getType())) {
+                    continue;
+                }
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(dataSource);
+                    if (value instanceof Context) {
+                        context = (Context) value;
+                        break;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            type = type.getSuperclass();
+        }
+        if (context == null) {
+            return;
+        }
+        unified = HookConfig.unifiedList(context);
     }
 
     private static String pageSizeField(Object dataSource) {
@@ -483,7 +527,7 @@ final class HomeConversationFilter {
     }
 
     static boolean matches(String talker) {
-        if (talker == null || talker.isEmpty()) {
+        if (unified || talker == null || talker.isEmpty()) {
             return true;
         }
         boolean group = isGroup(talker);
