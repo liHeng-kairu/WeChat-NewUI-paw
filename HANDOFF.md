@@ -12,11 +12,11 @@
 
 - `versionCode = 4` / `versionName = 1.2.1`；产物 `out/wechat-glass-1.2.1.apk`
 - Store release tag：`4-1.2.1`（Xposed-Modules-Repo 的 bot 会把 `v.x.y` 自动规范成 `<versionCode>-x.y`）
-- 备份仓 `C:\git\wechat_chat_ui` HEAD `ece57ae`，工作树干净；三个仓库都有 v1.2.1
+- 备份仓 `C:\git\wechat_NewUI_kairu` HEAD `ece57ae`，工作树干净；三个仓库都有 v1.2.1
 
 ## 0.2 三条硬规则（用户明确要求，任何对话 / 模型都不得绕过）
 
-1. **每次编译成功后必须提交到 `C:\git\wechat_chat_ui` 备份**（`publish.ps1`：镜像源码 + commit + 快照）。
+1. **每次编译成功后必须提交到 `C:\git\wechat_NewUI_kairu` 备份**（`publish.ps1`：镜像源码 + commit + 快照）。
    Gradle 的 `assembleRelease` 与 `build.ps1` 已自动调用 `publish.ps1`；如果用了其它方式编译（或只跑了部分任务），必须手动补跑
    `.\publish.ps1 -Message "..."`，不允许出现「编译成功但备份仓没更新」。
 2. **任何新增 Hook 必须先经用户明确批准，没有例外**。包括但不限于：新增 `findAndHookMethod`、扩大已有 hook 的作用域、
@@ -55,7 +55,7 @@
 
 ## 1. 仓库与产物
 
-- 源码仓库（备份，带 CHANGES/快照）：`C:\codes\模块\wechat_chat_ui` → 远程 `https://github.com/yingxingyswx-design/WeChat-NewUI-paw`（分支 `release-v0.2`）
+- 源码仓库（备份，带 CHANGES/快照）：`C:\codes\projects\wechat_NewUI_kairu` → 远程 `https://github.com/yingxingyswx-design/WeChat-NewUI-paw`（分支 `release-v0.2`）
   - 每轮改动必须 `.\publish.ps1 -Message "..."`（生成备份快照 + commit），重要节点加 `important:` 前缀。
 - 公开模块仓库（Store 用）：`https://github.com/Xposed-Modules-Repo/io.github.yingxingyswx_design.wechatglass`
   - 另有一份自建镜像：`https://github.com/yingxingyswx-design/io.github.yingxingyswx_design.wechatglass`
@@ -66,7 +66,7 @@
 ## 2. 构建 / 安装 / 测试
 
 ```powershell
-cd C:\codes\模块\wechat_chat_ui
+cd C:\codes\projects\wechat_NewUI_kairu
 .\gradlew.bat :app:assembleRelease
 # 构建成功且 out\wechat-glass-1.1.apk 时间戳更新后再安装
 adb push out\wechat-glass-1.1.apk /data/local/tmp/wg.apk

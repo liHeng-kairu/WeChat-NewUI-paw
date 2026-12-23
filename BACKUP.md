@@ -1,6 +1,6 @@
 # 源码备份与提交流程
 
-本仓库 `C:\git\wechat_chat_ui` 是 WeChat NewUI 模块的**带版本备份仓库**。
+本仓库 `C:\git\wechat_NewUI_kairu` 是 WeChat NewUI 模块的**带版本备份仓库**。
 
 - 基线：GitHub release **v0.2**（tag `v0.2`，commit `89fd040`）
 - 分支：`release-v0.2`（从 `v0.2` 检出，后续所有改动提交到这里）
@@ -9,7 +9,7 @@
 ## 每次改动只做一件事
 
 ```powershell
-cd C:\git\wechat_chat_ui
+cd C:\git\wechat_NewUI_kairu
 .\backup.cmd -Message "fix: 移除 TaskBar header 的 1px 分割线"
 ```
 
@@ -55,13 +55,13 @@ Expand-Archive backups\<快照名>\<快照名>-source.zip -DestinationPath <目�
 
 | 目录 | 角色 | 是否提交 |
 |---|---|---|
-| `C:\codes\模块\wechat_chat_ui` | **开发区**：编辑代码、构建、装 APK | 不是 git 仓库，只保留工作树 |
-| `C:\git\wechat_chat_ui` | **备份区**：只接收快照提交 | 是 git 仓库，历史都在这里 |
+| `C:\codes\projects\wechat_NewUI_kairu` | **开发区**：编辑代码、构建、装 APK | 不是 git 仓库，只保留工作树 |
+| `C:\git\wechat_NewUI_kairu` | **备份区**：只接收快照提交 | 是 git 仓库，历史都在这里 |
 
 **不要在备份区直接改代码**。日常流程是：
 
 ```powershell
-cd C:\codes\模块\wechat_chat_ui
+cd C:\codes\projects\wechat_NewUI_kairu
 # 编辑 app/、docs/、build.ps1 ...
 .\publish.ps1 -Message "fix: ..."
 ```
@@ -73,7 +73,7 @@ cd C:\codes\模块\wechat_chat_ui
 推荐 Gradle：
 
 ```powershell
-cd C:\codes\模块\wechat_chat_ui
+cd C:\codes\projects\wechat_NewUI_kairu
 .\gradlew.bat :app:assembleRelease
 ```
 

@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $dev = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repo = 'C:\git\wechat_chat_ui'
+$repo = 'C:\git\wechat_NewUI_kairu'
 if (!(Test-Path (Join-Path $repo 'backup.ps1'))) {
     throw "backup repo not found: $repo"
 }

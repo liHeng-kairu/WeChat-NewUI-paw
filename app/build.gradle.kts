@@ -135,13 +135,13 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm").format(Date())
         val appVersion = android.defaultConfig.versionName ?: "unknown"
         val message = "build: 鑷姩澶囦唤 $appVersion @ $stamp"
-        println("backup -> C:\\git\\wechat_chat_ui   ($message)")
+        println("backup -> C:\\git\\wechat_NewUI_kairu   ($message)")
         val process = ProcessBuilder(
             "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
             "-File", script.absolutePath, "-Message", message
         ).directory(rootProject.projectDir).inheritIO().start()
         if (process.waitFor() != 0) {
-            throw GradleException("backup to C:\\git\\wechat_chat_ui failed")
+            throw GradleException("backup to C:\\git\\wechat_NewUI_kairu failed")
         }
     }
 }
