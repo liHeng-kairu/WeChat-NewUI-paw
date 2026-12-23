@@ -2154,6 +2154,14 @@ final class HomeGlassHook {
         if (activity == null) {
             return;
         }
+        // The home tab paints under a transparent status strip. Applying the
+        // coloured bar here (e.g. when an embedded chat detaches) made it
+        // opaque and MD-primary after returning to 首页.
+        if (bottomTab <= 0) {
+            applyStatusBar(false);
+            paintStatusStrip();
+            return;
+        }
         try {
             com.wechatglass.m3.M3ColorScheme scheme =
                     com.wechatglass.m3.M3Theme.colors(activity);
