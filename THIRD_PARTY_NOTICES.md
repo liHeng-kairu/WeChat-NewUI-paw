@@ -40,3 +40,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## AndroidLiquidGlass / Backdrop
+
+- Project: <https://github.com/Kyant0/AndroidLiquidGlass>
+- Author: Kyant (<https://github.com/Kyant0>)
+- License: Apache License 2.0
+
+The settings app's liquid-glass bottom navigation uses the `backdrop` 2.0.2
+Android artifact and adapts the project's `LiquidBottomTabs` example. The
+adapted Kotlin files under `app/src/main/java/com/wechatglass/liquidnav/`
+keep the Apache-2.0 attribution header. The full license is available at
+<https://www.apache.org/licenses/LICENSE-2.0>.

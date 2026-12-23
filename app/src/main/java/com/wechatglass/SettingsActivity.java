@@ -1,6 +1,7 @@
 package com.wechatglass;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
@@ -19,9 +20,16 @@ import android.widget.ScrollView;
 
 import android.widget.TextView;
 
+import com.wechatglass.liquidnav.LiquidBottomNavView;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import io.github.yingxingyswx_design.wechatglass.R;
 
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends ComponentActivity {
 
     private static final String PREFS = "settings";
     private static final String KEY_GLASS = "glass_enabled";
@@ -83,17 +91,16 @@ public class SettingsActivity extends Activity {
     private M3Switch unifiedListSwitch;
     private LinearLayout swatchRow;
     private int selectedSeed = DEFAULT_SEED;
-    private ScrollView settingsScroll;
-    private AboutPageView aboutPage;
-    private LinearLayout navPill;
-    private LinearLayout navSettingsTab;
-    private LinearLayout navAboutTab;
-    private ImageView navSettingsIcon;
-    private ImageView navAboutIcon;
-    private TextView navSettingsLabel;
-    private TextView navAboutLabel;
-    private FrameLayout navTabsHost;
-    private View navIndicator;
+
+    private static final String SECTION_TAG_PREFIX = "wechatglass-section:";
+    private static final String PAGE_TAG_PREFIX = "wechatglass-page:";
+    private static final int PAGE_GLASS = 0;
+    private static final int PAGE_MATERIAL = 1;
+    private static final int PAGE_OTHER = 2;
+    private static final int PAGE_ABOUT = 3;
+
+    private View[] pages;
+    private LiquidBottomNavView navView;
     private int currentPage;
 
     // New keys live in the module's own prefs and are mirrored to WeChat's prefs
@@ -153,38 +160,12 @@ public class SettingsActivity extends Activity {
         }
         getWindow().getDecorView().setSystemUiVisibility(night ? 0 : lightFlags);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(bg);
-        scroll.setClipToPadding(false);
-        if (miuix) {
-            scroll.setPadding(dp(12), statusBarHeight() + dp(12), dp(12), 0);
-        }
-
+        // Build all setting rows into a temporary root first. The section headers
+        // carry a tag, so the finished blocks can be routed into the four pages
+        // (液态玻璃 / Material Design / 其他 / 关于) without duplicating the
+        // builder code below.
         LinearLayout root = miuix ? new MiuixSectionLayout(this) : new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = miuix ? dp(16) : dp(20);
-        if (miuix) {
-            root.setPadding(pad, dp(18), pad, dp(122));
-        } else {
-            root.setPadding(pad, dp(28) + statusBarHeight(), pad, dp(122));
-        }
-        scroll.addView(root);
-        settingsScroll = scroll;
-
-        FrameLayout shell = new FrameLayout(this);
-        shell.setBackgroundColor(bg);
-        FrameLayout contentHost = new FrameLayout(this);
-        contentHost.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        aboutPage = new AboutPageView(this, moduleVersion());
-        aboutPage.setVisibility(View.GONE);
-        contentHost.addView(aboutPage, new FrameLayout.LayoutParams(-1, -1));
-        shell.addView(contentHost, new FrameLayout.LayoutParams(-1, -1));
-        buildFloatingNav(shell, contentHost);
-        setContentView(shell);
-        if (getIntent().getBooleanExtra("show_about", false)) {
-            getIntent().removeExtra("show_about");
-            switchPage(1);
-        }
 
         TextView versionLabel = new TextView(this);
         versionLabel.setText("WeChat-NewUI  " + moduleVersion());
@@ -194,6 +175,7 @@ public class SettingsActivity extends Activity {
         versionLabel.setTextColor(onVar);
         versionLabel.setPadding(dp(2), 0, dp(2), dp(8));
         versionLabel.setOnClickListener(v -> onVersionTap());
+        versionLabel.setTag(PAGE_TAG_PREFIX + PAGE_OTHER);
         root.addView(versionLabel, lp(-1, -2, 0, 0));
 
         TextView title = new TextView(this);
@@ -201,12 +183,14 @@ public class SettingsActivity extends Activity {
         title.setTextSize(30f);
         title.setTextColor(onBg);
         title.setGravity(Gravity.START);
+        title.setTag(PAGE_TAG_PREFIX + PAGE_GLASS);
         root.addView(title, lp(-1, -2, 0, dp(4)));
 
         TextView sub = new TextView(this);
         sub.setText("外观与效果");
         sub.setTextSize(14f);
         sub.setTextColor(onVar);
+        sub.setTag(PAGE_TAG_PREFIX + PAGE_GLASS);
         root.addView(sub, lp(-1, -2, 0, dp(24)));
 
         buildStatusCard(root, card, onBg, onVar);
@@ -784,9 +768,156 @@ public class SettingsActivity extends Activity {
 
         updateM3GatedSwitches();
 
+        ScrollView glassScroll = createSettingsScroll(bg, miuix);
+        ScrollView materialScroll = createSettingsScroll(bg, miuix);
+        ScrollView otherScroll = createSettingsScroll(bg, miuix);
+        LinearLayout glassRoot = (LinearLayout) glassScroll.getChildAt(0);
+        LinearLayout materialRoot = (LinearLayout) materialScroll.getChildAt(0);
+        LinearLayout otherRoot = (LinearLayout) otherScroll.getChildAt(0);
+
+        addPageHeader(materialRoot, "Material Design", "界面与配色");
+        addPageHeader(otherRoot, "其他", "聊天、表情与运行状态");
+        routeSettingsRoot(root, glassRoot, materialRoot, otherRoot);
+
+        AboutPageView aboutPage = new AboutPageView(this, moduleVersion());
+        pages = new View[]{glassScroll, materialScroll, otherScroll, aboutPage};
+
+        FrameLayout shell = new FrameLayout(this);
+        shell.setBackgroundColor(bg);
+        shell.setClipChildren(false);
+        FrameLayout contentHost = new FrameLayout(this);
+        for (int i = 0; i < pages.length; i++) {
+            View page = pages[i];
+            contentHost.addView(page, new FrameLayout.LayoutParams(-1, -1));
+            page.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+        }
+        shell.addView(contentHost, new FrameLayout.LayoutParams(-1, -1));
+
+        navView = new LiquidBottomNavView(this, contentHost);
+        navView.setOnTabSelected(index -> switchPage(index));
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(
+                dp(360), dp(64), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        navLp.bottomMargin = dp(16);
+        shell.addView(navView, navLp);
+        setContentView(shell);
+
+        for (View page : pages) {
+            if (page instanceof ScrollView) {
+                ((ScrollView) page).setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
+                    if (navView != null) {
+                        navView.refreshBackdrop();
+                    }
+                });
+            }
+        }
+        navView.post(() -> {
+            if (navView != null) {
+                navView.refreshBackdrop();
+            }
+        });
+
+        if (getIntent().getBooleanExtra("show_about", false)) {
+            getIntent().removeExtra("show_about");
+            switchPage(PAGE_ABOUT);
+        }
+
         registerStateReceiver();
         refreshStatus();
         checkConflictAsync(false);
+    }
+
+    private ScrollView createSettingsScroll(int bg, boolean miuix) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bg);
+        scroll.setClipToPadding(false);
+        if (miuix) {
+            scroll.setPadding(dp(12), statusBarHeight() + dp(12), dp(12), 0);
+        }
+        LinearLayout pageRoot = new LinearLayout(this);
+        pageRoot.setOrientation(LinearLayout.VERTICAL);
+        int pad = miuix ? dp(16) : dp(20);
+        if (miuix) {
+            pageRoot.setPadding(pad, dp(18), pad, dp(122));
+        } else {
+            pageRoot.setPadding(pad, dp(28) + statusBarHeight(), pad, dp(122));
+        }
+        scroll.addView(pageRoot);
+        return scroll;
+    }
+
+    private void addPageHeader(LinearLayout root, String titleText, String subtitleText) {
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextSize(30f);
+        title.setTextColor(Miuix.text(this));
+        title.setGravity(Gravity.START);
+        root.addView(title, lp(-1, -2, 0, dp(4)));
+
+        TextView sub = new TextView(this);
+        sub.setText(subtitleText);
+        sub.setTextSize(14f);
+        sub.setTextColor(Miuix.secondary(this));
+        root.addView(sub, lp(-1, -2, 0, dp(24)));
+    }
+
+    private void routeSettingsRoot(LinearLayout buildRoot, LinearLayout glassRoot,
+                                   LinearLayout materialRoot, LinearLayout otherRoot) {
+        List<View> children = new ArrayList<>();
+        for (int i = 0; i < buildRoot.getChildCount(); i++) {
+            children.add(buildRoot.getChildAt(i));
+        }
+        buildRoot.removeAllViews();
+        int currentTarget = PAGE_OTHER;
+        for (View child : children) {
+            Object tag = child.getTag();
+            if (tag instanceof String) {
+                String value = (String) tag;
+                if (value.startsWith(PAGE_TAG_PREFIX)) {
+                    int page = parsePage(value.substring(PAGE_TAG_PREFIX.length()));
+                    addToPage(child, page, glassRoot, materialRoot, otherRoot);
+                    continue;
+                }
+                if (value.startsWith(SECTION_TAG_PREFIX)) {
+                    currentTarget = pageForSection(
+                            value.substring(SECTION_TAG_PREFIX.length()));
+                }
+            }
+            addToPage(child, currentTarget, glassRoot, materialRoot, otherRoot);
+        }
+    }
+
+    private void addToPage(View child, int page, LinearLayout glassRoot,
+                           LinearLayout materialRoot, LinearLayout otherRoot) {
+        LinearLayout target;
+        if (page == PAGE_GLASS) {
+            target = glassRoot;
+        } else if (page == PAGE_MATERIAL) {
+            target = materialRoot;
+        } else {
+            target = otherRoot;
+        }
+        target.addView(child);
+    }
+
+    private int parsePage(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (Throwable ignored) {
+            return PAGE_OTHER;
+        }
+    }
+
+    private int pageForSection(String name) {
+        if ("液态玻璃".equals(name)
+                || "聊天页液态玻璃背景壁纸".equals(name)) {
+            return PAGE_GLASS;
+        }
+        if ("会话分类".equals(name)
+                || "Material Design".equals(name)
+                || "动态色彩".equals(name)) {
+            return PAGE_MATERIAL;
+        }
+        return PAGE_OTHER;
     }
 
     private boolean userToggled;
@@ -1450,97 +1581,13 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private void buildFloatingNav(FrameLayout shell, ViewGroup backdrop) {
-        boolean night = Miuix.dark(this);
-        FrameLayout navFrame = new FrameLayout(this);
-        navTabsHost = new FrameLayout(this);
-        navIndicator = new View(this);
-        navIndicator.setBackground(Miuix.round(this,
-                night ? 0x22FFFFFF : 0x14000000, 32f));
-        navTabsHost.addView(navIndicator);
-        navTabsHost.setClipChildren(false);
-
-        navPill = new LinearLayout(this);
-        navPill.setOrientation(LinearLayout.HORIZONTAL);
-        navPill.setGravity(Gravity.CENTER);
-        navPill.setPadding(dp(8), dp(6), dp(8), dp(6));
-        GradientDrawable pill = Miuix.round(this,
-                night ? 0xF21C1C1E : 0xF2FFFFFF, 38f);
-        pill.setStroke(dp(1), night ? 0x26FFFFFF : 0x14000000);
-
-        View glass = null;
-        try {
-            glass = com.wechatglass.liquid.LiquidPanelFactory.createRounded(
-                    this, backdrop, getResources().getDisplayMetrics().density,
-                    night, dp(38));
-        } catch (Throwable ignored) {
-        }
-        if (glass != null) {
-            navFrame.addView(glass, new FrameLayout.LayoutParams(-1, -1));
-        } else {
-            navFrame.setBackground(pill);
-        }
-        navFrame.setElevation(dp(8));
-
-        navSettingsTab = navTab("设置", R.drawable.ic_settings, 0);
-        navAboutTab = navTab("关于", R.drawable.ic_info, 1);
-        navPill.addView(navSettingsTab, new LinearLayout.LayoutParams(0, -1, 1f));
-        navPill.addView(navAboutTab, new LinearLayout.LayoutParams(0, -1, 1f));
-        navTabsHost.addView(navPill, new FrameLayout.LayoutParams(-1, -1));
-        navFrame.addView(navTabsHost, new FrameLayout.LayoutParams(-1, -1));
-        navTabsHost.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                positionNavIndicator(false));
-
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                dp(280), dp(76), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        lp.bottomMargin = dp(16);
-        shell.addView(navFrame, lp);
-        updateNavSelection();
-        navTabsHost.post(() -> positionNavIndicator(false));
-    }
-
-    private LinearLayout navTab(String label, int iconRes, final int page) {
-        LinearLayout tab = new LinearLayout(this);
-        tab.setOrientation(LinearLayout.VERTICAL);
-        tab.setGravity(Gravity.CENTER);
-        tab.setClickable(true);
-        tab.setOnClickListener(v -> switchPage(page));
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(iconRes);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(24), dp(24));
-        iconLp.gravity = Gravity.CENTER_HORIZONTAL;
-        icon.setLayoutParams(iconLp);
-        tab.addView(icon);
-
-        TextView text = new TextView(this);
-        text.setText(label);
-        text.setTextSize(12f);
-        text.setTypeface(android.graphics.Typeface.create(
-                "sans-serif-medium", android.graphics.Typeface.BOLD));
-        text.setGravity(Gravity.CENTER);
-        text.setPadding(0, dp(2), 0, 0);
-        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(-2, -2);
-        textLp.gravity = Gravity.CENTER_HORIZONTAL;
-        tab.addView(text, textLp);
-
-        if (page == 0) {
-            navSettingsIcon = icon;
-            navSettingsLabel = text;
-        } else {
-            navAboutIcon = icon;
-            navAboutLabel = text;
-        }
-        return tab;
-    }
-
     private void switchPage(int page) {
-        if (page == currentPage) {
+        if (pages == null || page < 0 || page >= pages.length || page == currentPage) {
             return;
         }
         final int oldPage = currentPage;
-        View old = oldPage == 0 ? settingsScroll : aboutPage;
-        View next = page == 0 ? settingsScroll : aboutPage;
+        View old = pages[oldPage];
+        View next = pages[page];
         currentPage = page;
         if (next != null) {
             next.animate().cancel();
@@ -1563,67 +1610,9 @@ public class SettingsActivity extends Activity {
                     })
                     .start();
         }
-        updateNavSelection();
-        positionNavIndicator(true);
-    }
-
-    private void updateNavSelection() {
-        int active = Miuix.text(this);
-        int inactive = Miuix.secondary(this);
-        if (navSettingsIcon != null) {
-            navSettingsIcon.setColorFilter(currentPage == 0 ? active : inactive);
-            navSettingsLabel.setTextColor(currentPage == 0 ? active : inactive);
-            animateTabIcon(navSettingsIcon, currentPage == 0);
-        }
-        if (navAboutIcon != null) {
-            navAboutIcon.setColorFilter(currentPage == 1 ? active : inactive);
-            navAboutLabel.setTextColor(currentPage == 1 ? active : inactive);
-            animateTabIcon(navAboutIcon, currentPage == 1);
-        }
-    }
-
-    private void animateTabIcon(ImageView icon, boolean selected) {
-        icon.animate().cancel();
-        if (!selected) {
-            icon.setScaleX(1f);
-            icon.setScaleY(1f);
-            return;
-        }
-        icon.animate().scaleX(1.14f).scaleY(1.14f).setDuration(110)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                .withEndAction(() -> icon.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(150)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f))
-                        .start())
-                .start();
-    }
-
-    private void positionNavIndicator(boolean animate) {
-        if (navTabsHost == null || navIndicator == null) {
-            return;
-        }
-        int width = navTabsHost.getWidth();
-        int height = navTabsHost.getHeight();
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-        int padding = dp(8);
-        int indicatorWidth = (width - padding * 2) / 2;
-        int indicatorHeight = height - dp(12);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                indicatorWidth, indicatorHeight);
-        lp.leftMargin = padding;
-        lp.topMargin = dp(6);
-        navIndicator.setLayoutParams(lp);
-        float target = currentPage * indicatorWidth;
-        if (animate) {
-            navIndicator.animate().translationX(target)
-                    .setDuration(260)
-                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
-                    .start();
-        } else {
-            navIndicator.animate().cancel();
-            navIndicator.setTranslationX(target);
+        if (navView != null) {
+            navView.setSelected(page);
+            navView.refreshBackdrop();
         }
     }
 
@@ -1649,6 +1638,7 @@ public class SettingsActivity extends Activity {
             t.setBackground(g);
             t.setPadding(dp(20), dp(18), dp(20), dp(18));
         }
+        t.setTag(SECTION_TAG_PREFIX + text);
         return t;
     }
 
