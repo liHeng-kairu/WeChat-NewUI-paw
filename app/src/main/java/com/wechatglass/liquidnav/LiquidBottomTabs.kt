@@ -5,6 +5,7 @@
  */
 package com.wechatglass.liquidnav
 
+import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
@@ -113,9 +114,12 @@ internal fun LiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = pressedScale,
-                onDragStarted = {},
+                onDragStarted = {
+                    Log.i("WeChatGlass", "HL nav drag start tabs=" + tabsCount)
+                },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    Log.i("WeChatGlass", "HL nav drag stop target=" + targetIndex)
                     currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
                     animationScope.launch {
@@ -126,6 +130,7 @@ internal fun LiquidBottomTabs(
                     }
                 },
                 onDrag = { _, dragAmount ->
+                    Log.i("WeChatGlass", "HL nav drag dx=" + dragAmount.x)
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat())
