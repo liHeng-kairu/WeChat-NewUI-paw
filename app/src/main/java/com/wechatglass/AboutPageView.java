@@ -148,7 +148,7 @@ final class AboutPageView extends ScrollView {
 
         root.addView(section("组件贡献者"));
         LinearLayout components = card();
-        addContributor(components, "MIUIX", "由 50+ 位开发者共同维护",
+        addContributor(components, "YuKongA", "MIUIX",
                 R.drawable.avatar_miuix,
                 "https://github.com/compose-miuix-ui/miuix?utm_source");
         addContributor(components, "baka", "WeChat-LiquidGlass",
