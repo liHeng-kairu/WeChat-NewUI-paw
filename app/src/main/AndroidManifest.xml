@@ -1,25 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.wechatglass"
-    android:versionCode="1"
-    android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-sdk
-        android:minSdkVersion="24"
-        android:targetSdkVersion="34" />
+    <!-- Update check against the LSPosed module repo (settings app only). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 11+ package visibility: we only need to see the module we
+         integrate (WeChat-LiquidGlass) and the LSPosed manager. -->
+    <queries>
+        <package android:name="io.github.liuran001.mmliquidglass" />
+        <package android:name="org.lsposed.manager" />
+    </queries>
 
     <application
         android:allowBackup="false"
-        android:label="微信悬浮玻璃栏"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="微信NewUI"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.WeChatNewUI">
+
+        <activity
+            android:name="com.wechatglass.SettingsActivity"
+            android:exported="true"
+            android:label="微信NewUI">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <meta-data
             android:name="xposedmodule"
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="微信聊天页：顶部三段悬浮毛玻璃导航栏 + 底部悬浮毛玻璃输入栏（仅 UI，不含通讯/支付逻辑）" />
+            android:value="微信 NewUI：M3E 通讯录/发现/我 + 液态玻璃首页与聊天页（仅界面，不含通讯/支付逻辑）" />
         <meta-data
             android:name="xposedminversion"
             android:value="82" />
@@ -27,5 +42,9 @@
             android:name="xposedscope"
             android:resource="@array/xposedscope" />
 
+        <provider
+            android:name="com.wechatglass.ConfigProvider"
+            android:authorities="io.github.yingxingyswx_design.wechatglass.config"
+            android:exported="true" />
     </application>
 </manifest>

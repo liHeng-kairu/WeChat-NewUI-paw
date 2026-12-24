@@ -12,6 +12,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
+
+import de.robv.android.xposed.XposedHelpers;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -33,6 +35,246 @@ final class HomeGlassHook {
     private static final String TAG = "WeChatGlassHome";
     private static final boolean DEBUG_HIDE_OVERLAY = false;
     private static final Map<Activity, HomeGlassHook> INSTANCES = new WeakHashMap<>();
+    private static volatile boolean nativeBarAllowed;
+    /** setTo(): 0 = Weixin, 1 = Discover, 2 = Contacts, 3 = Me; -1 until known. */
+    private static volatile int bottomTab = -1;
+
+    /**
+     * Repaints WeChat's native tab icon/label with the current theme accent.
+     * The native layout, ripple, red dots and click handling stay untouched.
+     */
+    static void applyBottomTabTheme(Object tabView, int index) {
+        if (tabView != null) {
+            bottomTabView = new java.lang.ref.WeakReference<>(tabView);
+        }
+        Object target = tabView != null ? tabView
+                : (bottomTabView == null ? null : bottomTabView.get());
+        if (!(target instanceof View)) {
+            return;
+        }
+        try {
+            com.wechatglass.m3.M3ColorScheme scheme =
+                    com.wechatglass.m3.M3Theme.colors(((View) target).getContext());
+            int selected = scheme.primary;
+            int idle = scheme.onSurfaceVariant;
+            // MainTabUI.onPageScrolled interpolates between these fields every
+            // frame; changing only the TextViews would be overwritten as soon
+            // as the user swipes. Replace the source colors + channel deltas.
+            int sr = (selected >> 16) & 0xFF;
+            int sg = (selected >> 8) & 0xFF;
+            int sb = selected & 0xFF;
+            int ir = (idle >> 16) & 0xFF;
+            int ig = (idle >> 8) & 0xFF;
+            int ib = idle & 0xFF;
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "m", selected);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "n", sr);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "o", sg);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "p", sb);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "q", idle);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "r", ir);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "s", ig);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "t", ib);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "u", sr - ir);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "v", sg - ig);
+            de.robv.android.xposed.XposedHelpers.setIntField(target, "w", sb - ib);
+
+            String[] fields = {"f", "h", "g", "i"};
+            for (int i = 0; i < fields.length; i++) {
+                Object tab = de.robv.android.xposed.XposedHelpers
+                        .getObjectField(target, fields[i]);
+                if (tab == null) {
+                    continue;
+                }
+                android.widget.TextView label = (android.widget.TextView)
+                        de.robv.android.xposed.XposedHelpers
+                                .getObjectField(tab, "f");
+                if (label != null) {
+                    label.setTextColor(i == index ? selected : idle);
+                }
+                Object icon = de.robv.android.xposed.XposedHelpers
+                        .getObjectField(tab, "e");
+                if (icon != null) {
+                    Object selectedPaint = de.robv.android.xposed.XposedHelpers
+                            .getObjectField(icon, "m");
+                    Object idlePaint = de.robv.android.xposed.XposedHelpers
+                            .getObjectField(icon, "n");
+                    if (selectedPaint instanceof android.graphics.Paint) {
+                        ((android.graphics.Paint) selectedPaint).setColorFilter(
+                                new android.graphics.PorterDuffColorFilter(
+                                        i == index ? scheme.primary : scheme.onSurfaceVariant,
+                                        android.graphics.PorterDuff.Mode.SRC_ATOP));
+                    }
+                    if (idlePaint instanceof android.graphics.Paint) {
+                        ((android.graphics.Paint) idlePaint).setColorFilter(
+                                new android.graphics.PorterDuffColorFilter(
+                                        scheme.onSurfaceVariant,
+                                        android.graphics.PorterDuff.Mode.SRC_ATOP));
+                    }
+                    if (icon instanceof View) {
+                        ((View) icon).invalidate();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static void onBottomTab(int tab) {
+        Log.i(TAG, "setTo " + tab + " (prev bottomTab=" + bottomTab + ")");
+        if (tab > 0) {
+            lastTab = tab;
+        }
+        if (bottomTab == tab) {
+            return;
+        }
+        bottomTab = tab;
+        for (HomeGlassHook hook : INSTANCES.values()) {
+            try {
+                hook.updateTabState();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Decides whether a programmatic {@code setTo(0)} should be redirected to
+     * the tab the user was on. Called from the setTo hook before WeChat runs it:
+     * a real tap happens while LauncherUI has window focus, a return from a
+     * full-screen page does not.
+     */
+    static int tabToKeepOnProgrammaticZero(View tabView) {
+        if (bottomTab <= 0) {
+            return -1;
+        }
+        long leftAt = leftLauncherAt;
+        if (leftAt == 0L) {
+            // LauncherUI never paused: this is a real tab tap, not a return.
+            return -1;
+        }
+        if (android.os.SystemClock.uptimeMillis() - leftAt > 30 * 60 * 1000L) {
+            return -1;
+        }
+        return bottomTab;
+    }
+
+    /** Last tab the user actually selected, kept across a LauncherUI rebuild. */
+    private static int lastTab = -1;
+    /** Tab to return to after closing the 服务 page. */
+    private static volatile int serviceReturnTab = -1;
+    private static volatile long serviceReturnAt;
+
+    static void onServiceOpening(int originTab) {
+        if (originTab < 0 || originTab > 3) {
+            return;
+        }
+        serviceReturnTab = originTab;
+        serviceReturnAt = android.os.SystemClock.uptimeMillis();
+    }
+
+    private static void restoreServiceTabAfterResume(final Activity activity) {
+        final int target = serviceReturnTab;
+        final long at = serviceReturnAt;
+        if (target < 0 || android.os.SystemClock.uptimeMillis() - at > 15000L) {
+            return;
+        }
+        serviceReturnTab = -1;
+        android.view.View decor = activity.getWindow() == null ? null
+                : activity.getWindow().getDecorView();
+        if (decor == null) {
+            return;
+        }
+        decor.postDelayed(() -> switchHomeTab(activity, target), 180L);
+        decor.postDelayed(() -> switchHomeTab(activity, target), 420L);
+    }
+
+    private static void switchHomeTab(Activity activity, int tab) {
+        HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null) {
+            return;
+        }
+        try {
+            int current = bottomTab;
+            if (hook.pagerView != null) {
+                Object value = XposedHelpers.callMethod(hook.pagerView, "getCurrentItem");
+                if (value instanceof Integer) {
+                    current = (Integer) value;
+                }
+            }
+            if (current == tab) {
+                return;
+            }
+            // Only undo the tab WeChat's return path or our own 我-tab detour
+            // introduced; a tab the user tapped in the meantime wins.
+            if (tab == 3) {
+                if (current != 0) return;
+            } else if (tab == 0) {
+                if (current != 3) return;
+            } else if (current != 0 && current != 3) {
+                return;
+            }
+            Object tabView = bottomTabView == null ? null : bottomTabView.get();
+            if (tabView != null) {
+                XposedHelpers.callMethod(tabView, "setTo", tab);
+            } else if (hook.pagerView != null) {
+                XposedHelpers.callMethod(hook.pagerView, "setCurrentItem", tab, false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Uptime when LauncherUI last paused; 0 when it is in the foreground. */
+    private static volatile long leftLauncherAt;
+    /** Short window after resume where WeChat may still apply its own setTo(0). */
+    private static volatile long resumeGraceUntil;
+
+    /** Called from the LauncherUI.onPause hook (read-only lifecycle). */
+    static void onLauncherPause() {
+        onLauncherPause(null);
+    }
+
+    /** Also records the per-activity lifecycle signal for the state arbiter. */
+    static void onLauncherPause(Activity activity) {
+        leftLauncherAt = android.os.SystemClock.uptimeMillis();
+        if (activity != null) {
+            HomeGlassHook hook = INSTANCES.get(activity);
+            if (hook != null) {
+                hook.launcherResumed = false;
+            }
+        }
+    }
+
+    private static void onLauncherResume() {
+        leftLauncherAt = 0L;
+        // WeChat applies the return-to-home switch slightly after onResume;
+        // keep a 2.5s grace window so that call is caught as well.
+        resumeGraceUntil = android.os.SystemClock.uptimeMillis() + 2500L;
+    }
+
+    /**
+     * Coming back from a full-screen WeChat page (for example 我 → 服务) can
+     * recreate LauncherUI at tab 0. If this process has already seen a real tab
+     * selection, put the user back where they were instead of dumping them on
+     * the home page.
+     */
+    private void restoreLastTab() {
+        if (pagerView == null || lastTab <= 0 || lastTab > 3) {
+            return;
+        }
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            int index = current instanceof Integer ? (Integer) current : 0;
+            if (index != 0) {
+                return;
+            }
+            XposedHelpers.callMethod(pagerView, "setCurrentItem", lastTab, false);
+            Log.i(TAG, "restore last tab " + lastTab);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean isNativeBarAllowed() {
+        return nativeBarAllowed;
+    }
 
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -41,20 +283,37 @@ final class HomeGlassHook {
 
     private View decor;
     private View actionBar;
+    private View pagerView;
     private View toolbar;
     private View titleView;
     private View leftView;
     private View rightView;
     private View searchView;
     private View plusView;
-    private View aiSlot;
 
     private FrameLayout overlay;
+    private GlassLayerView glassLayer;
+    private View progressiveBlur;
+    private View bottomProgressiveBlur;
+    private boolean homeWallLoop;
+    private int homeWallTicks;
+    private int scrollLogCount;
     private GlassChipView leftChip;
     private GlassChipView titleChip;
-    private GlassChipView aiChip;
     private GlassChipView searchChip;
     private GlassChipView plusChip;
+    private GlassChipView scanChip;
+    private HomeCategoryBar categoryBar;
+    private int barAttempts;
+    private HomeCategoryPage categoryPage;
+    private M3PageHost pages;
+    private android.widget.ListView homeListView;
+    /** 8.0.81+ home list can be a RecyclerView instead of ConversationListView. */
+    private ViewGroup homeListAnchor;
+    private View taskBarContainer;
+    private boolean miniProgramShown;
+    private int miniHits;
+    private long attachedAt;
     private View topMask;
     private int tabMode; // 0 = full, 1 = title only, 2 = no bar
     private int actionBarHeight;
@@ -69,6 +328,11 @@ final class HomeGlassHook {
     private boolean installed;
     private int attempts;
     private boolean overlaySet;
+    /** True while WeChat shows an embedded chat over the launcher's tab container. */
+    private boolean embeddedChatActive;
+    private boolean launcherResumed;
+    private final UiStateArbiter uiState = new UiStateArbiter();
+    private long lastGeometrySignature = Long.MIN_VALUE;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -76,15 +340,385 @@ final class HomeGlassHook {
             if (!installed) {
                 return;
             }
-            updateGeometry();
+            UiStateSnapshot snapshot = captureUiSnapshot();
+            UiState state = uiState.update(snapshot);
+            boolean embeddedVisible = state == UiState.EMBEDDED_CHAT;
+            if (embeddedVisible != embeddedChatActive) {
+                setEmbeddedChatActive(embeddedVisible);
+                if (embeddedVisible) {
+                    handler.postDelayed(this, 600L);
+                    return;
+                }
+            } else if (embeddedVisible) {
+                // LauncherUI's status-bar frame otherwise paints an opaque
+                // strip over the embedded chat's top progressive blur.
+                clearStatusBarScrim();
+                handler.postDelayed(this, 600L);
+                return;
+            }
+            // WeChat re-shows its ActionBar on tab switches; keep ours on top
+            // and the native one hidden without running the full geometry pass.
+            keepNativeBarHidden();
+            if (bottomProgressiveBlur == null) {
+                View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+                if (bg instanceof ViewGroup) {
+                    ensureHomeBottomProgressiveBlur((ViewGroup) bg);
+                }
+            }
+            suppressTaskBarHeader();
+            clearStatusBarScrim();
+            if (tabMode == 0) {
+                // WeChat repaints the status strip on resume/scroll; re-clear it
+                // on the existing tick instead of hooking its setter.
+                paintStatusStrip();
+            }
+            if (homeListView != null) {
+                // WeChat can replace the adapter again on resume; this is a
+                // cheap identity check, not a re-wrap.
+                HomeConversationFilter.attach(homeListView);
+            } else if (homeListAnchor != null && HookConfig.nativeList(activity)) {
+                // 8.0.81's native home is a RecyclerView; attach its adapter so
+                // category changes can refresh the filtered source.
+                HomeConversationFilter.attachNative(homeListAnchor);
+            }
+            if (categoryPage != null && ConversationIndex.loaded()) {
+                // The index loads on a background thread; the first show() can
+                // happen before it has any conversations. Show once per index
+                // version (and after every explicit reload).
+                int version = ConversationIndex.version();
+                if (!categoryPageFilled || version != lastIndexVersion
+                        || !categoryPage.hasRows()) {
+                    categoryPageFilled = true;
+                    lastIndexVersion = version;
+                    categoryPage.show(HomeConversationFilter.mode());
+                }
+                // Keep the unread/read badges live: re-read rconversation on a
+                // background thread every couple of seconds. The version bump on
+                // completion makes the next tick re-render the list.
+                long nowMs = android.os.SystemClock.uptimeMillis();
+                if (nowMs - lastIndexRefresh > 2500L) {
+                    lastIndexRefresh = nowMs;
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            ConversationIndex.refresh();
+                        }
+                    }, "wxglass-refresh").start();
+                }
+            }
+            scanNativeRows();
+            long now = android.os.SystemClock.uptimeMillis();
+            long sinceAttach = now - attachedAt;
+            if (isMiniProgramSurface()) {
+                miniHits++;
+            } else {
+                miniHits = 0;
+            }
+            // Two consecutive hits (~1.2s) and never during the launch
+            // transition, where the TaskBar container is briefly at the top.
+            boolean miniStable = sinceAttach > 2500L && miniHits >= 2;
+            if (miniStable != miniProgramShown) {
+                miniProgramShown = miniStable;
+                android.util.Log.i("WeChatGlass", "HL mini=" + miniStable
+                        + " hits=" + miniHits
+                        + " taskTop=" + taskBarTop()
+                        + " first=" + (homeListView == null ? -1
+                        : homeListView.getFirstVisiblePosition()));
+                updateTabState();
+            }
+            refreshNativeBars();
+            refreshTopBarIcons();
+            if (decor != null && HookConfig.balanceCardEnabled(activity)) {
+                long scanNow = android.os.SystemClock.uptimeMillis();
+                if (scanNow - lastWalletScan > 2500L) {
+                    lastWalletScan = scanNow;
+                    // Passive: only reads text WeChat already rendered.
+                    WalletBalanceCache.capture(activity, decor);
+                }
+            }
+            // The TaskBar header is the list's first row. The adapter swap
+            // pins the list to the first conversation synchronously, so no
+            // periodic correction is needed here.
+            maybeUpdateGeometry();
             handler.postDelayed(this, 600L);
         }
     };
 
+    /** Captures the raw signals used by the per-activity state arbiter. */
+    private UiStateSnapshot captureUiSnapshot() {
+        boolean focused = activity != null && activity.hasWindowFocus();
+        boolean pagerPresent = pagerView != null;
+        boolean pagerShown = pagerPresent && pagerView.isShown();
+        int tabIndex = currentTabIndex();
+        boolean chatFragment = hasVisibleChatFragment();
+        boolean chatHook = ChatGlassHook.isAttached(activity);
+        boolean decorShown = decor != null && decor.isShown();
+        boolean homeChrome = overlay != null && overlay.isShown();
+        return new UiStateSnapshot(android.os.SystemClock.uptimeMillis(),
+                focused, launcherResumed, pagerPresent, pagerShown, tabIndex,
+                chatFragment, chatHook, decorShown, homeChrome);
+    }
+
+    private int currentTabIndex() {
+        if (pagerView == null) {
+            return -1;
+        }
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            return current instanceof Integer ? (Integer) current : -1;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    /**
+     * Finds a visible Fragment whose view is outside the tab pager and owns
+     * both an input box and a message list. The embedded chat fragment added to
+     * LauncherUI satisfies this; the tab fragments live inside the pager.
+     */
+    private boolean hasVisibleChatFragment() {
+        if (activity == null || pagerView == null) {
+            return false;
+        }
+        try {
+            Object manager = activity.getClass()
+                    .getMethod("getSupportFragmentManager").invoke(activity);
+            if (manager == null) {
+                return false;
+            }
+            Object value = manager.getClass().getMethod("getFragments").invoke(manager);
+            if (!(value instanceof java.util.List)) {
+                return false;
+            }
+            Class<?> recyclerViewType = null;
+            try {
+                // Load with WeChat's own class loader. This module's class
+                // loader cannot link against WeChat's androidx classes directly.
+                recyclerViewType = Class.forName(
+                        "androidx.recyclerview.widget.RecyclerView", false,
+                        activity.getClassLoader());
+            } catch (Throwable ignored) {
+            }
+            for (Object fragment : (java.util.List<?>) value) {
+                if (fragment == null) {
+                    continue;
+                }
+                Object viewValue = fragment.getClass()
+                        .getMethod("getView").invoke(fragment);
+                if (!(viewValue instanceof View)) {
+                    continue;
+                }
+                View view = (View) viewValue;
+                if (!view.isShown()) {
+                    continue;
+                }
+                if (isInside(view, pagerView) || isInside(pagerView, view)) {
+                    continue;
+                }
+                if (recyclerViewType != null
+                        && containsInstance(view, android.widget.EditText.class, 0)
+                        && containsInstance(view, recyclerViewType, 0)) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean isInside(View candidate, View ancestor) {
+        if (candidate == null || ancestor == null) {
+            return false;
+        }
+        View current = candidate;
+        int guard = 0;
+        while (current != null && guard++ < 64) {
+            if (current == ancestor) {
+                return true;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    private static boolean containsInstance(View view, Class<?> type, int depth) {
+        if (view == null || depth > 20) {
+            return false;
+        }
+        if (type.isInstance(view)) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsInstance(group.getChildAt(i), type, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void setEmbeddedChatActive(boolean active) {
+        if (embeddedChatActive == active) {
+            return;
+        }
+        embeddedChatActive = active;
+        Log.i(TAG, "embedded chat " + (active ? "active" : "inactive")
+                + " pagerShown=" + (pagerView != null && pagerView.isShown()));
+        if (active) {
+            clearStatusBarScrim();
+            if (overlay != null) {
+                overlay.setVisibility(View.GONE);
+            }
+            if (categoryBar != null) {
+                categoryBar.setVisibility(View.GONE);
+            }
+            if (categoryPage != null) {
+                categoryPage.setVisibility(View.GONE);
+            }
+            if (progressiveBlur != null) {
+                progressiveBlur.setVisibility(View.GONE);
+            }
+            if (bottomProgressiveBlur != null) {
+                bottomProgressiveBlur.setVisibility(View.GONE);
+            }
+            setChipVisible(leftChip, false);
+            setChipVisible(titleChip, false);
+            setChipVisible(searchChip, false);
+            setChipVisible(plusChip, false);
+            setChipVisible(scanChip, false);
+            com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(false);
+            ChatGlassHook.attach(activity);
+            ChatBubbleStyler.attach(activity);
+        } else {
+            ChatGlassHook.detach(activity);
+            ChatBubbleStyler.detach(activity);
+            com.wechatglass.liquidtab.LiquidGlassInstaller.setHomeBarVisible(true);
+            updateTabState();
+            applySystemBars();
+            if (renderer != null) {
+                renderer.requestUpdate();
+            }
+        }
+    }
+
+    static boolean isEmbeddedChatActive(android.content.Context context) {
+        while (context instanceof android.content.ContextWrapper) {
+            if (context instanceof Activity) {
+                break;
+            }
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        if (!(context instanceof Activity)) {
+            return false;
+        }
+        HomeGlassHook hook = INSTANCES.get(context);
+        return hook != null && hook.embeddedChatActive;
+    }
+
+    /**
+     * The home page paints its own status-bar strip: a full-width child of the
+     * page root, exactly status-bar height, with WeChat's #EDEDED fill. The
+     * window colour is already transparent, so this view is what showed as a
+     * grey band. Paint it with our page surface so the bar reads as transparent.
+     */
+    /**
+     * WeChat paints a status-bar-height strip inside the home page in two
+     * places: one view under {@code MainUIView} (TaskBar's own strip) and one
+     * direct child of the page's {@code FrostedContentView} (MainUI.y0). Both
+     * get {@code #EDEDED}. Clearing them lets our page surface show through the
+     * status bar; the tick re-runs this because WeChat repaints on resume.
+     */
+    private void paintStatusStrip() {
+        if (decor == null || !(pagerView instanceof ViewGroup)) {
+            return;
+        }
+        try {
+            ViewGroup pager = (ViewGroup) pagerView;
+            if (pager.getChildCount() == 0) {
+                return;
+            }
+            View page = pager.getChildAt(0);
+            int status = Ui.statusBarHeight(decor);
+            clearStrips(page, status, page.getWidth(), 0);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void clearStrips(View view, int status, int pageWidth, int depth) {
+        if (view == null || depth > 9) {
+            return;
+        }
+        if (view.getWidth() > 0 && view.getHeight() > 0
+                && Math.abs(view.getHeight() - status) <= 4
+                && Math.abs(view.getWidth() - pageWidth) <= 4) {
+            android.graphics.drawable.Drawable background = view.getBackground();
+            if (background instanceof android.graphics.drawable.ColorDrawable
+                    && ((android.graphics.drawable.ColorDrawable) background).getColor()
+                    != Color.TRANSPARENT) {
+                view.setBackgroundColor(Color.TRANSPARENT);
+            }
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                clearStrips(group.getChildAt(i), status, pageWidth, depth + 1);
+            }
+        }
+    }
+
+    /**
+     * WeChat replaces the conversation page when returning from a native page
+     * (e.g. 服务). The custom list is a child of that page, so it disappears
+     * with it; put it back on the new instance instead of staying native.
+     */
+    private void keepNativeBarHidden() {
+        if (embeddedChatActive) {
+            return;
+        }
+        suppressNativeBars(decor);
+        if (overlay != null && overlay.getParent() instanceof ViewGroup) {
+            overlay.bringToFront();
+        }
+    }
+
+    private void maybeUpdateGeometry() {
+        long signature = geometrySignature();
+        if (signature == lastGeometrySignature) {
+            return;
+        }
+        lastGeometrySignature = signature;
+        updateGeometry();
+    }
+
+    private long geometrySignature() {
+        int decorWidth = decor == null ? 0 : decor.getWidth();
+        int decorHeight = decor == null ? 0 : decor.getHeight();
+        int barWidth = actionBar == null ? 0 : actionBar.getWidth();
+        int barHeight = actionBar == null ? 0 : actionBar.getHeight();
+        int barTop = actionBar == null ? 0 : actionBar.getTop();
+        int listPadding = list == null ? 0 : list.getPaddingTop();
+        long signature = decorWidth;
+        signature = signature * 31 + decorHeight;
+        signature = signature * 31 + barWidth;
+        signature = signature * 31 + barHeight;
+        signature = signature * 31 + barTop;
+        signature = signature * 31 + listPadding;
+        signature = signature * 31 + tabMode;
+        signature = signature * 31 + (toolbar == null ? 0 : toolbar.getVisibility());
+        signature = signature * 31 + (HomeConversationFilter.nativeActive() ? 1 : 0);
+        signature = signature * 31 + (HookConfig.unifiedList(activity) ? 1 : 0);
+        return signature;
+    }
+
     private HomeGlassHook(Activity activity) {
         this.activity = activity;
         boolean night = Ui.isNight(activity);
-        this.tint = night ? 0x8C1C1C1E : 0x8CFFFFFF;
+        // Solid WeChat white / dark grey; see ChatGlassHook for rationale.
+        this.tint = night ? 0xFF2C2C2C : 0xFFFFFFFF;
         this.border = night ? 0x1AFFFFFF : 0x1A000000;
     }
 
@@ -94,7 +728,12 @@ final class HomeGlassHook {
         }
         HomeGlassHook old = INSTANCES.get(activity);
         if (old != null) {
-            old.destroy();
+            // Returning to the home tab must not rebuild the switch: a fresh
+            // bar starts its position spring at 0 and replays the selection
+            // animation, which looked like an endless tab-switch loop.
+            old.updateTabState();
+            old.keepNativeBarHidden();
+            return;
         }
         HomeGlassHook hook = new HomeGlassHook(activity);
         INSTANCES.put(activity, hook);
@@ -109,12 +748,218 @@ final class HomeGlassHook {
     }
 
     static void reapplyStatusBar(Activity activity) {
+        onLauncherResume();
+        restoreServiceTabAfterResume(activity);
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
-            hook.applyStatusBar();
+            hook.launcherResumed = true;
+            if (hook.embeddedChatActive) {
+                return;
+            }
+            // Transparency is a home-tab-only behaviour; leave WeChat's own
+            // status bar colour untouched on the other tabs.
+            if (bottomTab <= 0) {
+                hook.applyStatusBar(false);
+            }
+            hook.logResumeState();
         }
     }
 
+    /**
+     * Coming back from a full-screen page (我 → 服务 etc.) can leave the pager on
+     * tab 0 while the bottom tab the user picked is still 1..3. Put the pager
+     * back on that tab. An intentional switch to 微信 goes through setTo(0), so
+     * bottomTab is 0 there and nothing is restored.
+     */
+    /** Temporary: lists every pager on screen with its current page. */
+    private void logAllPagers() {
+        if (decor == null) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder("pagers:");
+        collectPagers(decor, 0, sb);
+        Log.i(TAG, sb.toString());
+    }
+
+    private void collectPagers(View view, int depth, StringBuilder sb) {
+        if (view == null || depth > 30) {
+            return;
+        }
+        if (view.getClass().getName().contains("ViewPager")) {
+            int current = -1;
+            try {
+                Object c = XposedHelpers.callMethod(view, "getCurrentItem");
+                if (c instanceof Integer) {
+                    current = (Integer) c;
+                }
+            } catch (Throwable ignored) {
+            }
+            int children = view instanceof ViewGroup ? ((ViewGroup) view).getChildCount() : -1;
+            int[] loc = new int[2];
+            view.getLocationOnScreen(loc);
+            sb.append(' ').append(view.getClass().getSimpleName())
+                    .append("#").append(Integer.toHexString(view.getId()))
+                    .append("@").append(loc[0]).append(',').append(loc[1])
+                    .append(" cur=").append(current)
+                    .append(" n=").append(children)
+                    .append(view == pagerView ? "*" : "");
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectPagers(group.getChildAt(i), depth + 1, sb);
+            }
+        }
+    }
+
+    /** Diagnostic: prints the intent WeChat uses to bring LauncherUI back. */
+    static void logIntent(android.content.Intent intent, String where) {
+        if (intent == null) {
+            Log.i(TAG, where + " intent=null");
+            return;
+        }
+        StringBuilder sb = new StringBuilder(where)
+                .append(" action=").append(intent.getAction())
+                .append(" flags=0x").append(Integer.toHexString(intent.getFlags()))
+                .append(" data=").append(intent.getDataString());
+        android.os.Bundle extras = intent.getExtras();
+        if (extras != null) {
+            for (String key : extras.keySet()) {
+                sb.append(' ').append(key).append('=').append(extras.get(key));
+            }
+        }
+        Log.i(TAG, sb.toString());
+    }
+
+    /** Diagnostic only: where the pager is when LauncherUI resumes. */
+    private void logResumeState() {
+        logAllPagers();
+        int index = -1;
+        if (pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+                if (current instanceof Integer) {
+                    index = (Integer) current;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        Log.i(TAG, "resume tab=" + index + " bottomTab=" + bottomTab + " (wechat-managed)");
+    }
+
+    private void restoreTabOnResume() {
+        if (pagerView == null) {
+            return;
+        }
+        logAllPagers();
+        try {
+            Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            int index = current instanceof Integer ? (Integer) current : 0;
+            Log.i(TAG, "resume tab=" + index + " bottomTab=" + bottomTab);
+            if (bottomTab <= 0) {
+                return;
+            }
+            if (index == bottomTab) {
+                return;
+            }
+            if (index == 0) {
+                // Drive WeChat's own tab switch: setting the pager alone leaves
+                // the tab bar and the visible page out of sync.
+                Object tabView = bottomTabView == null ? null : bottomTabView.get();
+                if (tabView != null) {
+                    XposedHelpers.callMethod(tabView, "setTo", bottomTab);
+                } else {
+                    XposedHelpers.callMethod(pagerView, "setCurrentItem", bottomTab, false);
+                }
+                Log.i(TAG, "resume restore tab " + bottomTab
+                        + " via=" + (tabView != null ? "tabView" : "pager"));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * WeChat re-shows its ActionBar on some tab switches and rebuilds it with a
+     * new page, which is why 通讯录/发现 occasionally showed the native bar. Runs
+     * every tick: re-resolve the bar when the old instance detached, then force
+     * it gone before it can paint.
+     */
+    private static final int BAR_GUARD_TAG_KEY = 0x7F0A7778;
+
+    private final View.OnLayoutChangeListener barGuardListener = new View.OnLayoutChangeListener() {
+        @Override
+        public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                   int oldLeft, int oldTop, int oldRight, int oldBottom) {
+            if (embeddedChatActive) {
+                return;
+            }
+            if (v.getVisibility() != View.GONE) {
+                v.setVisibility(View.GONE);
+            }
+            if (v.getAlpha() != 0f) {
+                v.setAlpha(0f);
+            }
+        }
+    };
+
+    private void refreshNativeBars() {
+        if (embeddedChatActive) {
+            return;
+        }
+        try {
+            suppressNativeBars(decor);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Walks only the top shell of the view tree (skipping ViewPager/lists) so it
+     * is safe to run in OnPreDrawListener and catches newly inflated or
+     * re-shown ActionBarContainer/Toolbar instances on 通讯录/发现.
+     */
+    private void suppressNativeBars(View view) {
+        if (embeddedChatActive) {
+            return;
+        }
+        if (view == null) {
+            return;
+        }
+        String name = view.getClass().getName();
+        if (name.contains("ActionBarContainer")
+                || name.endsWith(".Toolbar")
+                || name.contains("ActionMenuView")) {
+            if (view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
+            }
+            if (view.getAlpha() != 0f) {
+                view.setAlpha(0f);
+            }
+            if (!Boolean.TRUE.equals(view.getTag(BAR_GUARD_TAG_KEY))) {
+                view.setTag(BAR_GUARD_TAG_KEY, Boolean.TRUE);
+                view.addOnLayoutChangeListener(barGuardListener);
+            }
+            if (name.contains("ActionBarContainer")
+                    && (actionBar == null || !actionBar.isAttachedToWindow())) {
+                actionBar = view;
+            }
+        }
+        // Skip heavy list/self-built subtrees, but allow descending through
+        // ViewPager / FrostedContentView in case a tab hosts its own ActionBar.
+        if (name.contains("ListView")
+                || name.contains("RecyclerView")
+                || name.contains("M3ContactsPage")
+                || name.contains("M3GridPage")
+                || name.contains("HomeCategoryPage")
+                || name.contains("LiquidGlassHostLayout")) {
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                suppressNativeBars(group.getChildAt(i));
+            }
+        }
+    }
     private void install() {
         decor = activity.getWindow() == null ? null : activity.getWindow().getDecorView();
         if (decor == null) {
@@ -142,12 +987,50 @@ final class HomeGlassHook {
             return false;
         }
         actionBar = ab;
+        // WeChat re-shows its ActionBar on tab switches and when the TaskBar
+        // opens; the 600ms tick left a visible flash. Re-hide it the moment it
+        // is laid out again.
+        actionBar.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                       int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (embeddedChatActive) {
+                    return;
+                }
+                if (actionBar != null && actionBar.getVisibility() != View.GONE) {
+                    actionBar.setAlpha(0f);
+                    actionBar.setVisibility(View.GONE);
+                    if (toolbar != null && toolbar != actionBar) {
+                        toolbar.setVisibility(View.GONE);
+                    }
+                }
+            }
+        });
+        // The layout listener still lets one frame through on a freshly created
+        // tab page, which showed up as WeChat's ActionBar flashing on 通讯录 /
+        // 发现. Re-hide before the frame is drawn instead.
+        final View decorView = decor;
+        decorView.getViewTreeObserver().addOnPreDrawListener(
+                new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        // WeChat sometimes attaches the bar for a freshly built
+                        // tab page only after the switch, so re-resolve it and
+                        // hide it before this frame is drawn.
+                        refreshNativeBars();
+                        return true;
+                    }
+                });
+        if (pagerView == null) {
+            pagerView = findViewPager(decor);
+        }
         toolbar = Ui.findByClass(ab, "androidx.appcompat.widget.Toolbar");
         if (toolbar == null) {
             toolbar = ab;
         }
 
         applyStatusBar();
+        
         Ui.clearActionBarBackground(actionBar);
         Ui.transparent(toolbar);
 
@@ -156,7 +1039,7 @@ final class HomeGlassHook {
         rightView = findRightView();
         Ui.transparent(leftView);
 
-        View rightGroup = toolbar.findViewById(0x7f0a183e);
+        View rightGroup = toolbar.findViewById(Ui.wechatId(activity, "cor", 0x7f0a183e));
         if (rightGroup instanceof ViewGroup) {
             ViewGroup rg = (ViewGroup) rightGroup;
             if (rg.getChildCount() > 0) {
@@ -166,12 +1049,51 @@ final class HomeGlassHook {
                 plusView = rg.getChildAt(1);
             }
         }
-        aiSlot = toolbar.findViewById(0x7f0a385a);
+        // Resource ids (and even obfuscated names) are reshuffled between
+        // WeChat releases. If the id-based lookup missed, derive the two right
+        // buttons from the toolbar's own children: for the home top bar they
+        // are the rightmost two image buttons (search, then plus).
+        if (searchView == null || plusView == null) {
+            java.util.List<View> rightIcons = new java.util.ArrayList<>();
+            collectRightToolbarButtons(toolbar, rightIcons);
+            if (rightIcons.size() < 2) {
+                collectRightToolbarIcons(toolbar, rightIcons);
+            }
+            java.util.Collections.sort(rightIcons, new java.util.Comparator<View>() {
+                @Override
+                public int compare(View a, View b) {
+                    int[] la = new int[2];
+                    int[] lb = new int[2];
+                    a.getLocationOnScreen(la);
+                    b.getLocationOnScreen(lb);
+                    return Integer.compare(la[0], lb[0]);
+                }
+            });
+            if (rightIcons.size() >= 1) {
+                plusView = rightIcons.get(rightIcons.size() - 1);
+            }
+            if (rightIcons.size() >= 2) {
+                searchView = rightIcons.get(rightIcons.size() - 2);
+            }
+        }
         frostedContent = Ui.findByClass(decor, "com.tencent.mm.ui.FrostedContentView");
         Log.i("WeChatGlassFrost", "find frost=" + (frostedContent == null ? "null"
                 : frostedContent.getClass().getName()));
 
+        HookConfig.installReceiver(activity);
+        HookConfig.setOnChange(new Runnable() {
+            @Override
+            public void run() {
+                for (HomeGlassHook hook : INSTANCES.values()) {
+                    try {
+                        hook.applyConfig();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        });
         renderer = new GlassRenderer(decor);
+        renderer.setGlassEnabled(HookConfig.glassEnabled(activity));
 
         actionBarHeight = actionBar.getHeight() > 0 ? actionBar.getHeight()
                 : Ui.dp(activity, 56f) + Ui.statusBarHeight(decor);
@@ -193,59 +1115,179 @@ final class HomeGlassHook {
                 ViewGroup.LayoutParams.MATCH_PARENT, actionBarHeight);
         overlayParams.gravity = Gravity.TOP;
         ((ViewGroup) decor).addView(overlay, overlayParams);
-        if (renderer != null) {
-            overlay.setBackground(new GlassBarDrawable(renderer, overlay, 0f,
-                    tint, border, 0));
-        }
 
         leftChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
-        titleChip = new GlassChipView(activity, renderer, Ui.dp(activity, 20f), tint, border);
-        aiChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
         searchChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
         plusChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
-        aiChip.setLabel("●  ●", Ui.isNight(activity) ? 0xFFFFFFFF : 0xFF1A1A1A,
-                14f * activity.getResources().getDisplayMetrics().scaledDensity);
-        aiChip.setContentDescription("小微AI");
+        scanChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
 
         leftChip.setIcon(copyIcon(leftView, Ui.isNight(activity)), Ui.dp(activity, 22f));
         searchChip.setIcon(copyIcon(searchView, Ui.isNight(activity)), Ui.dp(activity, 22f));
         plusChip.setIcon(copyIcon(plusView, Ui.isNight(activity)), Ui.dp(activity, 22f));
+        scanChip.setIcon(scanIcon(Ui.isNight(activity)), Ui.dp(activity, 22f));
         clickThrough(leftChip, leftView);
         clickThrough(searchChip, searchView);
         clickThrough(plusChip, plusView);
-        clickThrough(aiChip, aiSlot);
-        leftChip.setBlurBackground(true);
-        titleChip.setBlurBackground(true);
-        aiChip.setBlurBackground(true);
-        searchChip.setBlurBackground(true);
-        plusChip.setBlurBackground(true);
+        scanChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openScan();
+            }
+        });
         renderer.setHiddenViews(overlay);
 
-        // 小微 takes the far-left slot; the old left/back button is removed.
-        addChip(overlay, titleChip, chipHeight);
-        addChip(overlay, aiChip, chipHeight);
+
         addChip(overlay, searchChip, chipHeight);
         addChip(overlay, plusChip, chipHeight);
-
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                dumpTree(decor, 0, new int[]{0});
-                dumpLayoutParams();
-            }
-        }, 6000L);
+        addChip(overlay, scanChip, chipHeight);
+        // Title capsule ("微信 N") for the unified list; hidden unless unified.
+        titleChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
+        addChip(overlay, titleChip, chipHeight);
+        renderer.addSkipTarget(titleChip);
+        renderer.addClient(titleChip);
+        renderer.addSkipTarget(searchChip);
+        renderer.addSkipTarget(plusChip);
+        renderer.addSkipTarget(scanChip);
+        renderer.addClient(searchChip);
+        renderer.addClient(plusChip);
+        renderer.addClient(scanChip);
 
         actionBar.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int left, int top, int right, int bottom,
                                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                updateGeometry();
+                maybeUpdateGeometry();
             }
         });
 
+        if (!homeWallLoop) {
+            homeWallLoop = true;
+            decor.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (activity != null && activity.hasWindowFocus()) {
+                        com.wechatglass.liquid.LiquidPanelFactory.enableCaptureWallpaper(false);
+                        if (decor instanceof ViewGroup) {
+                            ViewGroup g = (ViewGroup) decor;
+                            for (int i = 0; i < g.getChildCount(); i++) {
+                                com.wechatglass.liquid.LiquidPanelFactory
+                                        .forceRecapture(g.getChildAt(i));
+                            }
+                        }
+                        if (homeWallTicks++ % 8 == 0) {
+                            
+                        }
+                    }
+                    if (decor != null) decor.postDelayed(this, 120);
+                }
+            }, 500);
+        }
+        com.wechatglass.liquid.LiquidPanelFactory.enableCaptureWallpaper(false);
+        android.util.Log.i("WeChatGlass", "CB scope home page OFF");
         enableOverlay();
+        final android.app.Activity act = activity;
+        final ViewGroup ov = overlay;
+        if (ov != null) {
+            ov.post(new Runnable() {
+                @Override public void run() {
+                    View[] chips = {titleChip, searchChip, plusChip, scanChip};
+                    View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+                    if (bg == null) {
+                        return;
+                    }
+                    for (View ch : chips) {
+                        if (ch == null || ch.getWidth() <= 0 || ch.getHeight() <= 0) continue;
+                        try {
+                            if (bg instanceof ViewGroup) {
+                                com.wechatglass.liquid.LiquidPanelFactory
+                                        .setWallpaperEnabled((ViewGroup) bg, false);
+                                android.util.Log.i("WeChatGlass", "CB scope home OFF "
+                                        + bg.getClass().getSimpleName() + "@" + System.identityHashCode(bg));
+                            }
+                            View lp = com.wechatglass.liquid.LiquidPanelFactory.create(act,
+                                    (ViewGroup) bg,
+                                    act.getResources().getDisplayMetrics().density,
+                                    Ui.isNight(act));
+                            if (lp == null) continue;
+                            FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
+                                    ch.getWidth(), ch.getHeight());
+                            flp.leftMargin = ch.getLeft();
+                            flp.topMargin = ch.getTop();
+                            ov.addView(lp, 0, flp);
+                            android.util.Log.i("WeChatGlass", "HL liquid pill " + ch.getWidth() + "x" + ch.getHeight());
+                        } catch (Throwable t) {
+                            android.util.Log.e("WeChatGlass", "HL liquid pill fail", t);
+                        }
+                    }
+                }
+            });
+        }
         forceContentBehindTop();
         setupList();
+        // Resolve WeChat's list before anything that needs it: the custom page
+        // anchors to that list, and the switch samples the page it sits on.
+        resolveHomeList();
+        if (!HookConfig.nativeList(activity)) {
+            installCategoryPage();
+        }
+        installCategoryBar();
+        // Self-built M3E pages for 通讯录 / 发现 / 我. They mount into each tab's
+        // own page object and read the native list as their data source.
+        pages = new M3PageHost(activity, pagerView);
+        // The storage objects only work after MMApplication's kernel is up, so
+        // the read-only category index is built a moment after the page shows.
+        final ClassLoader indexLoader = activity.getClassLoader();
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        ConversationIndex.load(indexLoader);
+                    }
+                }, "wxglass-index").start();
+            }
+        }, 2500L);
+        if (list != null && list.getParent() instanceof ViewGroup) {
+            renderer.setBackdrop((ViewGroup) list.getParent());
+        }
+        if (list instanceof ViewGroup && overlay != null
+                && HookConfig.glassEnabled(activity)) {
+            renderer.setLayerMode(true);
+            boolean darkTheme = Ui.isNight(activity);
+            if (titleView instanceof android.widget.TextView) {
+                int tc = ((android.widget.TextView) titleView).getCurrentTextColor();
+                darkTheme = (tc & 0xFFFFFF) > 0x999999;
+            }
+            final int tintColor = darkTheme ? 0x33000000 : 0x33FFFFFF;
+            android.util.Log.i("WeChatGlass", "HL theme dark=" + darkTheme + " tint=" + Integer.toHexString(tintColor));
+            final View[] blurChips = {titleChip, searchChip, plusChip, scanChip};
+            overlay.post(new Runnable() {
+                @Override public void run() {
+                    boolean any = false;
+                    for (View ch : blurChips) {
+                        if (ch == null || ch.getWidth() <= 0 || ch.getHeight() <= 0) {
+                            continue;
+                        }
+                        View bv = WeChatBlurBar.create(activity, (ViewGroup) decor,
+                                ch.getWidth(), ch.getHeight(), tintColor);
+                        if (bv == null) {
+                            continue;
+                        }
+                        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                                ch.getWidth(), ch.getHeight());
+                        lp.leftMargin = ch.getLeft();
+                        lp.topMargin = ch.getTop();
+                        overlay.addView(bv, 0, lp);
+                        any = true;
+                    }
+                    overlay.bringChildToFront(titleChip);
+                    overlay.bringChildToFront(searchChip);
+                    overlay.bringChildToFront(plusChip);
+                    overlay.bringChildToFront(scanChip);
+                    android.util.Log.i("WeChatGlass", "HL blur chips any=" + any);
+                }
+            });
+        }
 
         decor.getViewTreeObserver().addOnGlobalLayoutListener(
                 new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -258,17 +1300,15 @@ final class HomeGlassHook {
                 });
 
         installed = true;
+        attachedAt = android.os.SystemClock.uptimeMillis();
         updateGeometry();
+        // restoreLastTab(); // disabled: let WeChat decide where to return
+        lastGeometrySignature = geometrySignature();
         handler.postDelayed(tick, 600L);
         if (renderer != null) {
             renderer.requestUpdate();
         }
-        decor.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                dumpTop(toolbar, 0);
-            }
-        }, 800L);
+        applySystemBars();
         Log.i(TAG, "home glass attached");
         return true;
     }
@@ -287,33 +1327,214 @@ final class HomeGlassHook {
         }
     }
 
+    /**
+     * Hide the 1px divider instead of detaching it. A GONE child contributes
+     * nothing to LinearLayout measurement, so the visual result is identical
+     * while WeChat keeps a valid view tree.
+     */
     private void removeTaskBarLine() {
         try {
             View taskBar = Ui.findByClass(decor,
                     "com.tencent.mm.plugin.taskbar.ui.TaskBarContainer");
-            removeOnePixelLine(taskBar);
+            hideOnePixelLine(taskBar);
         } catch (Throwable ignored) {
         }
     }
 
-    private boolean removeOnePixelLine(View view) {
+    private boolean hideOnePixelLine(View view) {
         if (view == null) return false;
         ViewGroup.LayoutParams lp = view.getLayoutParams();
-        if (view.getClass() == View.class && lp != null && lp.height == 1
+        if (view.getClass() == View.class && lp != null && lp.height <= 1
                 && lp.width == ViewGroup.LayoutParams.MATCH_PARENT) {
-            android.view.ViewParent parent = view.getParent();
-            if (parent instanceof ViewGroup) {
-                ((ViewGroup) parent).removeView(view);
-                return true;
+            if (view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
             }
+            if (lp.height != 0) {
+                lp.height = 0;
+                view.setLayoutParams(lp);
+            }
+            return true;
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
-                if (removeOnePixelLine(group.getChildAt(i))) return true;
+                if (hideOnePixelLine(group.getChildAt(i))) return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Hide TaskBarContainer's fake top bar (cxw.xml) instead of removing it.
+     * Its parent is a FrameLayout, which ignores GONE children, so the layout
+     * is unchanged while TaskBarContainer.o keeps pointing at a live view.
+     */
+    /** Current pager page, falling back to the last setTo index. */
+    private int currentTab() {
+        if (pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+                if (current instanceof Integer) {
+                    return (Integer) current;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return bottomTab;
+    }
+
+    private static int propInt(String key, int def) {
+        try {
+            Object value = Class.forName("android.os.SystemProperties")
+                    .getMethod("get", String.class, String.class)
+                    .invoke(null, key, "");
+            if (value instanceof String && !((String) value).isEmpty()) {
+                return Integer.parseInt((String) value);
+            }
+        } catch (Throwable ignored) {
+        }
+        return def;
+    }
+
+    /** Probe target by index; painted magenta to identify the layer on screen. */
+    private View probeTarget(int probe) {
+        switch (probe) {
+            case 2:
+                return actionBar;
+            case 3:
+                return decor == null ? null : decor.findViewById(android.R.id.content);
+            case 4:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "FirstScreenFrameLayout");
+            case 5:
+                if (pagerView instanceof ViewGroup) {
+                    ViewGroup pager = (ViewGroup) pagerView;
+                    int tab = currentTab();
+                    if (tab >= 0 && tab < pager.getChildCount()) {
+                        return pager.getChildAt(tab);
+                    }
+                }
+                return null;
+            case 6:
+                return pagerView;
+            case 7:
+                return decor;
+            case 8:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
+            case 9:
+                return decor == null ? null
+                        : Ui.findByClassContains(decor, "EdgeToEdgeWrapperLayout");
+            default:
+                return null;
+        }
+    }
+
+    private static boolean prop(String key) {
+        try {
+            Object value = Class.forName("android.os.SystemProperties")
+                    .getMethod("get", String.class, String.class)
+                    .invoke(null, key, "");
+            return value instanceof String && "1".equals(value);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * DrawStatusBarFrameLayout paints a 0..h rect with its own colour in
+     * dispatchDraw — that is the grey strip on 发现. It is a canvas draw, not a
+     * background, so zeroing the colour is the only way to hide it without a
+     * draw hook.
+     */
+    private void clearStatusBarScrim() {
+        if (decor == null) {
+            return;
+        }
+        View scrim = Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
+        if (scrim == null) {
+            return;
+        }
+        try {
+            if (readIntField(scrim, "i") != 0) {
+                setField(scrim, "i", 0);
+            }
+            if (readIntField(scrim, "m") != 0) {
+                setField(scrim, "m", 0);
+            }
+            if (scrim.getBackground() != null) {
+                scrim.setBackground(null);
+            }
+            // The frame pads its content down by the status-bar height; that
+            // strip is where the grey band shows once the colour is cleared.
+            if (scrim.getPaddingTop() != 0 || scrim.getPaddingBottom() != 0) {
+                scrim.setPadding(0, 0, 0, 0);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private int readIntField(Object target, String name) {
+        try {
+            Object value = getField(target, name);
+            if (value instanceof Number) {
+                return ((Number) value).intValue();
+            }
+        } catch (Throwable ignored) {
+        }
+        return 0;
+    }
+
+    /**
+     * The TaskBar container is a header of the conversation list. It stays in
+     * the pager and gets drawn above 通讯录/发现/我, which looked like the native
+     * top bar "reviving". Hide the whole container while those tabs are shown.
+     */
+    private void suppressTaskBarHeader() {
+        if (decor == null) {
+            return;
+        }
+        View taskBar = Ui.findByClassContains(decor, "TaskBarContainer");
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastTaskBarLog > 3000L) {
+            lastTaskBarLog = now;
+            if (taskBar == null) {
+                Log.i("WeChatGlassTaskBar", "not found on tab " + bottomTab);
+            } else {
+                int[] loc = new int[2];
+                taskBar.getLocationOnScreen(loc);
+                Log.i("WeChatGlassTaskBar", "tab=" + bottomTab
+                        + " cls=" + taskBar.getClass().getName()
+                        + " vis=" + taskBar.getVisibility()
+                        + " a=" + taskBar.getAlpha()
+                        + " y=" + loc[1] + " h=" + taskBar.getHeight()
+                        + " parent=" + (taskBar.getParent() == null ? "null"
+                        : taskBar.getParent().getClass().getSimpleName()));
+            }
+        }
+        if (taskBar == null) {
+            return;
+        }
+        boolean otherTab = currentTab() > 0;
+        if (otherTab) {
+            // WeChat re-shows this header from its own scroll/animation code, so
+            // GONE alone is not enough: also fade it out and push it off-screen.
+            if (taskBar.getVisibility() != View.GONE) {
+                taskBar.setVisibility(View.GONE);
+            }
+            if (taskBar.getAlpha() != 0f) {
+                taskBar.setAlpha(0f);
+            }
+            if (taskBar.getTranslationY() != -taskBar.getHeight()) {
+                taskBar.setTranslationY(-taskBar.getHeight());
+            }
+            taskBarSuppressed = true;
+        } else if (taskBarSuppressed) {
+            taskBarSuppressed = false;
+            taskBar.setVisibility(View.VISIBLE);
+            taskBar.setAlpha(1f);
+            taskBar.setTranslationY(0f);
+        }
     }
 
     private void removeTaskBarHeader() {
@@ -335,14 +1556,21 @@ final class HomeGlassHook {
             }
             Object fake = getField(taskBar, "o");
             if (fake instanceof View) {
-                android.view.ViewParent fakeParent = ((View) fake).getParent();
-                if (fakeParent instanceof ViewGroup) {
-                    ((ViewGroup) fakeParent).removeView((View) fake);
+                View fakeBar = (View) fake;
+                if (fakeBar.getVisibility() != View.GONE) {
+                    fakeBar.setVisibility(View.GONE);
+                }
+                if (fakeBar.getAlpha() != 0f) {
+                    fakeBar.setAlpha(0f);
+                }
+                ViewGroup.LayoutParams lp = fakeBar.getLayoutParams();
+                if (lp != null && lp.height != 0) {
+                    lp.height = 0;
+                    fakeBar.setLayoutParams(lp);
                 }
             }
-            Log.i("WeChatGlassTaskBar", "removed fake TaskBar top bar");
         } catch (Throwable throwable) {
-            Log.w("WeChatGlassTaskBar", "remove header failed", throwable);
+            Log.w("WeChatGlassTaskBar", "hide header failed", throwable);
         }
     }
 
@@ -383,25 +1611,45 @@ final class HomeGlassHook {
     }
 
     private void applyStatusBar() {
+        applyStatusBar(true);
+    }
+
+    /**
+     * @param resetBackgrounds true on install, where the page has to become
+     *     full-bleed. On a later onResume this must stay false: WeChat repaints
+     *     its own page background when the app comes back, and clearing it
+     *     again exposes the window's dark background — which reads as the
+     *     contacts page "switching to dark mode".
+     */
+    private void applyStatusBar(boolean resetBackgrounds) {
         try {
             Window window = activity.getWindow();
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.setStatusBarColor(Color.TRANSPARENT);
-            decor.setBackgroundColor(Color.TRANSPARENT);
+            // Gesture navigation bar: transparent so the page draws underneath.
+            window.setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 29) {
+                window.setNavigationBarContrastEnforced(false);
+            }
+            if (resetBackgrounds) {
+                decor.setBackgroundColor(Color.TRANSPARENT);
+            }
             View overlayLayout = Ui.findByClass(decor,
                     "androidx.appcompat.widget.ActionBarOverlayLayout");
             if (overlayLayout != null) {
                 overlayLayout.setBackground(null);
             }
-            View content = decor.findViewById(android.R.id.content);
-            if (content != null) {
-                content.setBackgroundColor(Color.TRANSPARENT);
-            }
-            if (frostedContent != null) {
-                frostedContent.setBackgroundColor(Color.TRANSPARENT);
-            }
-            if (list != null) {
-                list.setBackgroundColor(Color.TRANSPARENT);
+            if (resetBackgrounds) {
+                View content = decor.findViewById(android.R.id.content);
+                if (content != null) {
+                    content.setBackgroundColor(Color.TRANSPARENT);
+                }
+                if (frostedContent != null) {
+                    frostedContent.setBackgroundColor(Color.TRANSPARENT);
+                }
+                if (list != null) {
+                    list.setBackgroundColor(Color.TRANSPARENT);
+                }
             }
             if (Build.VERSION.SDK_INT >= 30) {
                 window.setDecorFitsSystemWindows(false);
@@ -474,6 +1722,137 @@ final class HomeGlassHook {
         return best;
     }
 
+    private boolean searchIconSet;
+    private boolean plusIconSet;
+
+    /**
+     * On 8.0.81 the right-hand buttons' icons are bound after the first layout.
+     * Copy them as soon as they appear instead of leaving an empty glass chip.
+     */
+    private void refreshTopBarIcons() {
+        if (activity == null || toolbar == null) {
+            return;
+        }
+        boolean night = Ui.isNight(activity);
+        if (!searchIconSet && searchChip != null && searchView != null) {
+            Drawable d = copyIcon(searchView, night);
+            if (d != null) {
+                searchChip.setIcon(d, Ui.dp(activity, 22f));
+                clickThrough(searchChip, searchView);
+                searchIconSet = true;
+            }
+        }
+        if (!plusIconSet && plusChip != null && plusView != null) {
+            Drawable d = copyIcon(plusView, night);
+            if (d != null) {
+                plusChip.setIcon(d, Ui.dp(activity, 22f));
+                clickThrough(plusChip, plusView);
+                plusIconSet = true;
+            }
+        }
+    }
+
+    /**
+     * Finds the two right-hand toolbar buttons by structure. In WeChat 8.0.81
+     * each one is a clickable ViewGroup wrapping an icon (search / more), with
+     * no layout size yet at install time, so this must not depend on width or
+     * coordinates. The title container is excluded because it holds TextViews.
+     */
+    private void collectRightToolbarButtons(View view, java.util.List<View> out) {
+        if (view == null) {
+            return;
+        }
+        // Do not stop at a GONE ancestor: the module has already hidden the
+        // native Toolbar at this point, while its children still hold the
+        // search / more icons we need to copy.
+        if (view instanceof ViewGroup && view.isClickable()) {
+            String backId = "";
+            try {
+                if (leftView != null && (view == leftView
+                        || (leftView.getParent() instanceof View
+                        && view == leftView.getParent()))) {
+                    backId = "back";
+                }
+            } catch (Throwable ignored) {
+            }
+            if (backId.isEmpty() && containsImage(view, 0) && !containsText(view, 0)) {
+                out.add(view);
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectRightToolbarButtons(group.getChildAt(i), out);
+            }
+        }
+    }
+
+    private static boolean containsImage(View view, int depth) {
+        if (view == null || depth > 6) {
+            return false;
+        }
+        if (view instanceof ImageView) {
+            return view.getVisibility() != View.GONE;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsImage(group.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsText(View view, int depth) {
+        if (view == null || depth > 6) {
+            return false;
+        }
+        if (view instanceof TextView) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (containsText(group.getChildAt(i), depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Right-hand toolbar image buttons, sorted left to right. WeChat shuffles
+     * resource ids/names between releases, so the top-bar search/plus buttons
+     * are located by their position and type instead of a hard-coded id.
+     */
+    private void collectRightToolbarIcons(View view, java.util.List<View> out) {
+        if (view == null || view.getWidth() <= 0 || view.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        String name = view.getClass().getName();
+        boolean image = name.contains("WeImageView") || name.contains("ImageView");
+        if (image) {
+            int[] loc = new int[2];
+            int[] tl = new int[2];
+            view.getLocationOnScreen(loc);
+            if (toolbar != null) {
+                toolbar.getLocationOnScreen(tl);
+                if (loc[0] + view.getWidth() / 2 > tl[0] + toolbar.getWidth() / 2) {
+                    out.add(view);
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectRightToolbarIcons(group.getChildAt(i), out);
+            }
+        }
+    }
+
     private View findRightView() {
         View menu = Ui.findByClass(toolbar, "androidx.appcompat.widget.ActionMenuView");
         if (menu != null && menu.getWidth() > 0) {
@@ -527,51 +1906,10 @@ final class HomeGlassHook {
     }
 
     /**
-     * Fragment roots (FindMoreFriendsUI.N1, MoreTabUI) add paddingTop directly
-     * to their root View, not only to the list. Clear every ancestor between the
-     * list and android.R.id.content so no invisible top bar strip remains.
+     * Hide legacy ActionBar/Toolbar/ActionMenuView in place. GONE contributes
+     * zero height to both FrameLayout and ActionBarOverlayLayout, so the layout
+     * is identical to detaching them, but WeChat keeps a valid view tree.
      */
-    private void removeLegacyBars(View view) {
-        if (view == null) {
-            return;
-        }
-        java.util.ArrayList<View> remove = new java.util.ArrayList<>();
-        collectLegacyBars(view, remove);
-        for (View bar : remove) {
-            android.view.ViewParent parent = bar.getParent();
-            if (parent instanceof ViewGroup) {
-                ((ViewGroup) parent).removeView(bar);
-            }
-            bar.setLayerType(View.LAYER_TYPE_NONE, null);
-            bar.destroyDrawingCache();
-        }
-        if (!remove.isEmpty()) {
-            decor.postInvalidateOnAnimation();
-            if (frostedContent != null) {
-                frostedContent.postInvalidateOnAnimation();
-            }
-        }
-    }
-
-    private void collectLegacyBars(View view, java.util.ArrayList<View> out) {
-        if (view == null || view == overlay) {
-            return;
-        }
-        String name = view.getClass().getName();
-        if (name.contains("ActionBarContainer")
-                || name.endsWith(".Toolbar")
-                || name.contains("ActionMenuView")) {
-            out.add(view);
-            return;
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                collectLegacyBars(group.getChildAt(i), out);
-            }
-        }
-    }
-
     private void hideLegacyBars(View view) {
         if (view == null) {
             return;
@@ -580,7 +1918,7 @@ final class HomeGlassHook {
         if (name.contains("ActionBarContainer")
                 || name.endsWith(".Toolbar")
                 || name.contains("ActionMenuView")) {
-            if (tabMode != 2) {
+            if (view.getVisibility() != View.GONE) {
                 view.setVisibility(View.GONE);
             }
             view.setAlpha(0f);
@@ -595,10 +1933,13 @@ final class HomeGlassHook {
 
     private void applyListTopInset(View contentRoot) {
         int inset = listTopInset();
-        if (tabMode == 1) {
-            View discover = Ui.findByClassContains(contentRoot, "PullDownListView");
-            if (discover != null) {
-                int top = Ui.statusBarHeight(decor) + actionBarHeight;
+        // Locale-independent: the discover page owns a PullDownListView. The
+        // old code keyed this off the Chinese title "发现", which never matched
+        // on Japanese/English builds.
+        View discover = Ui.findByClassContains(contentRoot, "PullDownListView");
+        if (discover != null && discover.isShown()) {
+            int top = Ui.statusBarHeight(decor) + Ui.dp(activity, 8f);
+            if (discover.getPaddingTop() != top) {
                 discover.setPadding(discover.getPaddingLeft(), top,
                         discover.getPaddingRight(), discover.getPaddingBottom());
             }
@@ -646,78 +1987,6 @@ final class HomeGlassHook {
                 }
                 android.view.ViewParent parent = current.getParent();
                 current = parent instanceof View ? (View) parent : null;
-            }
-        }
-    }
-
-    private void dumpLayoutParams() {
-        try {
-            View content = decor.findViewById(android.R.id.content);
-            Log.i("WeChatGlassParams", "content=" + (content == null ? "null"
-                    : content.getClass().getName() + " " + content.getWidth() + "x"
-                    + content.getHeight() + " pad=" + content.getPaddingTop()));
-            if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0) {
-                View child = ((ViewGroup) content).getChildAt(0);
-                ViewGroup.LayoutParams lp = child.getLayoutParams();
-                String extra = "";
-                if (lp instanceof ViewGroup.MarginLayoutParams) {
-                    ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) lp;
-                    extra = " margins=" + m.leftMargin + "," + m.topMargin + ","
-                            + m.rightMargin + "," + m.bottomMargin;
-                }
-                Log.i("WeChatGlassParams", "child0=" + child.getClass().getName()
-                        + " " + child.getWidth() + "x" + child.getHeight()
-                        + " top=" + child.getTop() + " ty=" + child.getTranslationY()
-                        + " lp=" + (lp == null ? "null" : lp.getClass().getSimpleName()
-                        + " w=" + lp.width + " h=" + lp.height) + extra);
-            }
-            if (actionBar != null) {
-                Log.i("WeChatGlassParams", "actionBar=" + actionBar.getClass().getName()
-                        + " " + actionBar.getWidth() + "x" + actionBar.getHeight()
-                        + " top=" + actionBar.getTop() + " alpha=" + actionBar.getAlpha()
-                        + " vis=" + actionBar.getVisibility());
-            }
-        } catch (Throwable throwable) {
-            Log.w("WeChatGlassParams", "dump failed", throwable);
-        }
-    }
-
-    private void dumpTree(View view, int depth, int[] budget) {
-        if (view == null || depth > 28 || budget[0] > 180) {
-            return;
-        }
-        budget[0]++;
-        String id;
-        try {
-            id = view.getId() == View.NO_ID ? "" : "0x" + Integer.toHexString(view.getId());
-        } catch (Throwable throwable) {
-            id = "?";
-        }
-        StringBuilder indent = new StringBuilder();
-        for (int i = 0; i < depth; i++) {
-            indent.append("  ");
-        }
-        String label = "";
-        if (view instanceof TextView) {
-            label = " text=" + ((TextView) view).getText();
-        }
-        CharSequence desc = view.getContentDescription();
-        if (desc != null && desc.length() > 0) {
-            label += " desc=" + desc;
-        }
-        Log.i("WeChatGlassDump", indent + view.getClass().getSimpleName()
-                + " id=" + id
-                + " " + view.getLeft() + "," + view.getTop()
-                + "," + view.getRight() + "," + view.getBottom()
-                + " vis=" + view.getVisibility()
-                + " alpha=" + view.getAlpha()
-                + " ty=" + view.getTranslationY()
-                + " pad=" + view.getPaddingTop() + "/" + view.getPaddingBottom()
-                + label);
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                dumpTree(group.getChildAt(i), depth + 1, budget);
             }
         }
     }
@@ -776,28 +2045,211 @@ final class HomeGlassHook {
         });
     }
 
-    private void updateTabState() {
-        String text = titleView instanceof TextView
-                ? String.valueOf(((TextView) titleView).getText()) : "";
-        int mode = 0;
-        if (text.contains("我")) {
-            mode = 2;
-        } else if (text.contains("通讯录") || text.contains("发现")) {
-            mode = 1;
+    /** Drawable of the native home top-right plus, copied with the current tint. */
+    static Drawable plusIcon(Activity activity) {
+        HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null || hook.plusView == null) {
+            return null;
         }
+        return hook.copyIcon(hook.plusView, Ui.isNight(activity));
+    }
 
-        if (mode == 2) {
-            if (overlay != null) {
-                overlay.setVisibility(View.GONE);
-            }
-            if (actionBar != null) {
-                actionBar.setVisibility(View.GONE);
-            }
-            setFrostEnabled(false, 0);
-            tabMode = mode;
+    /**
+     * The liquid bottom bar's plus button opens WeChat's 服务 page via the
+     * native 我-page list (the same path M3GridPage uses for its 服务 card).
+     * The top-right native plus keeps its original popup menu.
+     */
+    static void performHomePlus(final Activity activity) {
+        final HomeGlassHook hook = INSTANCES.get(activity);
+        if (hook == null) {
             return;
         }
+        int origin = bottomTab;
+        if (origin < 0 && hook.pagerView != null) {
+            try {
+                Object current = XposedHelpers.callMethod(hook.pagerView, "getCurrentItem");
+                origin = current instanceof Integer ? (Integer) current : 0;
+            } catch (Throwable ignored) {
+                origin = 0;
+            }
+        }
+        if (origin < 0) {
+            origin = 0;
+        }
+        final int returnTab = origin;
+        if (bottomTab != 3) {
+            Object tabView = bottomTabView == null ? null : bottomTabView.get();
+            if (tabView != null) {
+                try {
+                    XposedHelpers.callMethod(tabView, "setTo", 3);
+                    if (hook.decor != null) {
+                        hook.decor.postDelayed(() -> openMeService(hook, 8, returnTab), 220L);
+                    }
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        openMeService(hook, 8, returnTab);
+    }
 
+    private static void openMeService(final HomeGlassHook hook, final int attempts,
+                                      final int returnTab) {
+        if (hook == null || hook.activity == null) {
+            return;
+        }
+        if (hook.pages != null && hook.pages.openMeService(returnTab)) {
+            return;
+        }
+        if (attempts > 0 && hook.decor != null) {
+            hook.decor.postDelayed(() -> openMeService(hook, attempts - 1, returnTab), 120L);
+            return;
+        }
+        // Fallback if the native 我 list is not ready yet.
+        try {
+            onServiceOpening(returnTab);
+            android.content.Intent intent = new android.content.Intent();
+            intent.setClassName(hook.activity,
+                    "com.tencent.mm.plugin.mall.ui.MallIndexUIv2");
+            hook.activity.startActivity(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Applies a live GUI change (native list / glass / wallpaper). */
+    private void applyConfig() {
+        boolean nativeList = HookConfig.nativeList(activity);
+        boolean unified = HookConfig.unifiedList(activity);
+        HomeConversationFilter.setUnified(unified);
+        // A colour change replaces the M3 scheme; rebuild the page so every
+        // row picks up the new surface/primary tokens immediately.
+        if (categoryPage != null && categoryPage.getParent() instanceof ViewGroup) {
+            ((ViewGroup) categoryPage.getParent()).removeView(categoryPage);
+            categoryPage = null;
+            categoryPageFilled = false;
+            lastIndexVersion = -1;
+        }
+        if (!nativeList) {
+            installCategoryPage();
+        }
+        // The glass backdrop differs between native and custom list, so the
+        // switch is rebuilt to sample whichever list is on screen.
+        if (categoryBar != null && overlay != null) {
+            overlay.removeView(categoryBar);
+            categoryBar = null;
+        }
+        installCategoryBar();
+        if (categoryPage != null && ConversationIndex.loaded()) {
+            categoryPage.show(HomeConversationFilter.mode());
+        }
+        // Visibility alone does not move the unified title capsule; recompute
+        // the full top-bar geometry immediately after the setting changes.
+        updateGeometry();
+        if (renderer != null) {
+            renderer.requestUpdate();
+        }
+        applySystemBars();
+        applyBottomTabTheme(null, Math.max(0, bottomTab));
+    }
+
+    /** Status/navigation bars follow the same theme as the switcher pill. */
+    private void applySystemBars() {
+        if (activity == null) {
+            return;
+        }
+        // The home tab paints under a transparent status strip. Applying the
+        // coloured bar here (e.g. when an embedded chat detaches) made it
+        // opaque and MD-primary after returning to 首页.
+        if (bottomTab <= 0) {
+            applyStatusBar(false);
+            paintStatusStrip();
+            return;
+        }
+        try {
+            com.wechatglass.m3.M3ColorScheme scheme =
+                    com.wechatglass.m3.M3Theme.colors(activity);
+            int color = scheme.primary;
+            android.view.Window window = activity.getWindow();
+            window.addFlags(android.view.WindowManager.LayoutParams
+                    .FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(android.view.WindowManager.LayoutParams
+                    .FLAG_TRANSLUCENT_STATUS);
+            window.setStatusBarColor(color);
+            window.setNavigationBarColor(color);
+            int flags = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            window.getDecorView().setSystemUiVisibility(scheme.dark ? 0 : flags);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Native-language title for the unified list: 微信 / うぇいしん. */
+    private String wechatLabel() {
+        String base = "微信";
+        if (activity != null) {
+            android.content.res.Configuration config =
+                    activity.getResources().getConfiguration();
+            String language = config.getLocales().isEmpty() ? ""
+                    : config.getLocales().get(0).getLanguage();
+            if ("ja".equals(language)) {
+                base = "うぇいしん";
+            }
+        }
+        return base;
+    }
+
+    private void updateTabState() {
+        if (embeddedChatActive) {
+            return;
+        }
+        int tab = bottomTab;
+        if (pagerView != null) {
+            try {
+                tab = (Integer) de.robv.android.xposed.XposedHelpers
+                        .callMethod(pagerView, "getCurrentItem");
+            } catch (Throwable ignored) {
+            }
+        }
+        bottomTab = tab;
+        suppressTaskBarHeader();
+        int mode;
+        if (tab >= 0) {
+            // 0 = Weixin, 1 = Discover, 2 = Contacts, 3 = Me. Only the Weixin
+            // page keeps a floating bar.
+            mode = tab == 0 ? 0 : 1;
+        } else {
+            String text = titleView instanceof TextView
+                    ? String.valueOf(((TextView) titleView).getText()) : "";
+            String t = text.trim();
+            if (t.equals("我") || t.equals("自分")
+                    || t.equalsIgnoreCase("Me") || t.equalsIgnoreCase("Mine")) {
+                mode = 1;
+            } else if (t.contains("通讯录") || t.contains("通訊錄") || t.contains("連絡先")
+                    || t.equalsIgnoreCase("Contacts")
+                    || t.contains("发现") || t.contains("發現") || t.contains("発見")
+                    || t.equalsIgnoreCase("Discover")) {
+                mode = 1;
+            } else {
+                mode = 0;
+            }
+        }
+
+        tabMode = mode;
+        if (pages != null) {
+            pages.show(tab);
+        }
+        // Status bar: transparent on the home tab only; the guard also rewrites
+        // WeChat's own repaint calls (HomeUI.x / ka.W0) so the strip cannot snap
+        // back to #EDEDED.
+        
+        if (tab <= 0) {
+            applyStatusBar(false);
+            // MainUI keeps a status-bar-height mask at the page top; clearing
+            // its fill is what actually makes the bar read as transparent.
+            paintStatusStrip();
+        }
         if (actionBar != null) {
             actionBar.setVisibility(View.GONE);
             actionBar.setAlpha(0f);
@@ -805,20 +2257,71 @@ final class HomeGlassHook {
         if (toolbar != null) {
             toolbar.setVisibility(View.GONE);
         }
-        if (overlay != null) {
-            overlay.setVisibility(View.VISIBLE);
+        suppressNativeBars(decor);
+        if (tab >= 1 && decor != null) {
+            decor.post(new Runnable() {
+                @Override
+                public void run() {
+                    suppressNativeBars(decor);
+                }
+            });
+            decor.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    suppressNativeBars(decor);
+                }
+            }, 80L);
         }
-        tabMode = mode;
         boolean full = mode == 0;
+        boolean unified = HookConfig.unifiedList(activity);
+        boolean nativeList = HookConfig.nativeList(activity);
+        // Native 8.0.81 uses a RecyclerView adapter with its own filtered data
+        // source; keep the switcher visible when that adapter is attached.
+        boolean groupingAvailable = HomeConversationFilter.active()
+                || HomeConversationFilter.nativeActive()
+                || (!nativeList && categoryPage != null);
+        if (categoryBar != null) {
+            categoryBar.setVisibility(
+                    full && !unified && groupingAvailable
+                            ? View.VISIBLE : View.GONE);
+        }
+        if (categoryPage != null) {
+            boolean showPage = full && !nativeList;
+            categoryPage.setVisibility(showPage ? View.VISIBLE : View.GONE);
+            if (showPage) {
+                categoryPage.bringToFront();
+            }
+        }
+        if (homeListView != null) {
+            // Keep WeChat's list laid out and visible: hiding it made the
+            // ViewPager recycle pages and glitch. Alpha 0 keeps that layout
+            // alive while letting our page (which sits above it) show through.
+            homeListView.setVisibility(View.VISIBLE);
+            homeListView.setAlpha(full && !nativeList ? 0f : 1f);
+        }
+        if (homeListAnchor != null) {
+            homeListAnchor.setVisibility(View.VISIBLE);
+            homeListAnchor.setAlpha(full && !nativeList ? 0f : 1f);
+        }
         setChipVisible(leftChip, false);
-        setChipVisible(aiChip, full);
         setChipVisible(searchChip, full);
         setChipVisible(plusChip, full);
-        setChipVisible(titleChip, true);
-
-        if (titleChip != null && !text.isEmpty()) {
-            titleChip.setLabel(text, Ui.isNight(activity) ? 0xFFFFFFFF : 0xFF1A1A1A,
-                    18f * activity.getResources().getDisplayMetrics().scaledDensity);
+        setChipVisible(scanChip, full);
+        setChipVisible(titleChip, full && unified);
+        if (full && unified && titleChip != null) {
+            titleChip.setLabel(wechatLabel(),
+                    Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
+                    Ui.dp(activity, 17f));
+        }
+        if (overlay != null) {
+            overlay.setVisibility(full && !miniProgramShown ? View.VISIBLE : View.GONE);
+        }
+        if (bottomProgressiveBlur != null) {
+            bottomProgressiveBlur.setVisibility(
+                    full && !miniProgramShown ? View.VISIBLE : View.GONE);
+        }
+        if (!full) {
+            setFrostEnabled(false, 0);
         }
         if (list != null) {
             list.setPadding(list.getPaddingLeft(), listTopInset(),
@@ -827,21 +2330,11 @@ final class HomeGlassHook {
     }
 
     /**
-     * Reserve the original top-bar height as transparent space, without
-     * drawing a bar or an opaque background.
-     */
-    /**
-     * Enable WeChat's own FrostedContentView. It records only its children and
-     * draws a blurred top strip, so it is both 60fps and recursion-safe.
+     * WeChat's own frosted layer is kept disabled: the bars are solid now, so
+     * enabling it would reintroduce the blur we are removing.
      */
     private void configureNativeFrost(int actionBarBottomOnScreen) {
-        if (frostedContent == null) {
-            return;
-        }
-        int[] loc = new int[2];
-        frostedContent.getLocationOnScreen(loc);
-        int top = Math.max(0, actionBarBottomOnScreen - loc[1]);
-        setFrostEnabled(top > 0, top);
+        setFrostEnabled(false, 0);
     }
 
     private void setFrostEnabled(boolean enabled, int topHeight) {
@@ -849,23 +2342,29 @@ final class HomeGlassHook {
             return;
         }
         try {
-            if (lastFrostTop != topHeight) {
-                lastFrostTop = topHeight;
-                frostedContent.getClass().getMethod("setBlurRadius", int.class)
-                        .invoke(frostedContent, 50);
-                frostedContent.getClass().getMethod("setTopBlurAreaHeight", int.class)
-                        .invoke(frostedContent, topHeight);
-                frostedContent.getClass().getMethod("setFrostedColor", int.class)
-                        .invoke(frostedContent, Ui.isNight(activity) ? 0x661C1C1E : 0x66FFFFFF);
-                frostedContent.getClass().getMethod("setFrostedEnabled", boolean.class)
-                        .invoke(frostedContent, enabled);
-                frostedContent.invalidate();
-            }
-            Log.i("WeChatGlassFrost", "frost top=" + topHeight + " enabled=" + enabled
-                    + " view=" + (frostedContent == null ? "null" : frostedContent.getClass().getName()));
+            // Only toggle WeChat's frosted layer; no blur radius/area config.
+            frostedContent.getClass().getMethod("setFrostedEnabled", boolean.class)
+                    .invoke(frostedContent, enabled);
+            frostedContent.invalidate();
         } catch (Throwable throwable) {
-            Log.w("WeChatGlassFrost", "frost failed top=" + topHeight, throwable);
+            Log.w("WeChatGlassFrost", "frost toggle failed", throwable);
         }
+    }
+
+    private String localizeTitle(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        try {
+            java.util.Locale locale = activity.getResources()
+                    .getConfiguration().getLocales().get(0);
+            if ("ja".equals(locale.getLanguage())
+                    && ("Weixin".equalsIgnoreCase(text) || "WeChat".equalsIgnoreCase(text))) {
+                return "ウィーシン";
+            }
+        } catch (Throwable ignored) {
+        }
+        return text;
     }
 
     private void setChipVisible(View chip, boolean visible) {
@@ -937,8 +2436,14 @@ final class HomeGlassHook {
         if (tabMode != 0) {
             return 0;
         }
+        // In native 8.0.81 design the RecyclerView already starts below the
+        // native header; adding status+8dp here made the whole conversation
+        // list drop by one top-bar height when the floating switcher appeared.
+        if (HookConfig.nativeList(activity) && homeListAnchor != null) {
+            return 0;
+        }
         if (legacyTopInset > 0) {
-            return legacyTopInset;
+            return Ui.statusBarHeight(decor) + Ui.dp(activity, 8f);
         }
         int status = Ui.statusBarHeight(decor);
         int bar = actionBar == null ? 0 : actionBar.getHeight();
@@ -946,6 +2451,61 @@ final class HomeGlassHook {
             bar = actionBarHeight;
         }
         return status + bar;
+    }
+
+    private void resolveHomeList() {
+        if (homeListView != null || homeListAnchor != null || decor == null) {
+            return;
+        }
+        View found = findVisibleList(decor);
+        if (found instanceof android.widget.ListView) {
+            homeListView = (android.widget.ListView) found;
+            HomeConversationFilter.attach(homeListView);
+        } else if (found instanceof ViewGroup) {
+            homeListAnchor = (ViewGroup) found;
+        }
+    }
+
+    private static ViewGroup findVisibleList(View root) {
+        java.util.ArrayList<View> found = new java.util.ArrayList<>();
+        collectLists(root, found);
+        ViewGroup best = null;
+        int bestX = Integer.MAX_VALUE;
+        int[] loc = new int[2];
+        for (int i = 0; i < found.size(); i++) {
+            View view = found.get(i);
+            // Do not require isShown(): when the custom page is mounted the
+            // native list is INVISIBLE, but it is still the view that paints
+            // the screen underneath and the one the glass must sample.
+            if (!(view instanceof ViewGroup) || view.getWidth() <= 0
+                    || view.getHeight() <= 0) {
+                continue;
+            }
+            view.getLocationOnScreen(loc);
+            if (Math.abs(loc[0]) < bestX) {
+                bestX = Math.abs(loc[0]);
+                best = (ViewGroup) view;
+            }
+        }
+        return best;
+    }
+
+    private static void collectLists(View view, java.util.List<View> out) {
+        if (view == null) {
+            return;
+        }
+        String name = view.getClass().getName();
+        if (name.contains("ConversationListView")
+                || name.contains("ConversationRecyclerView")
+                || name.contains("WxRecyclerView")) {
+            out.add(view);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectLists(group.getChildAt(i), out);
+            }
+        }
     }
 
     private void setupList() {
@@ -964,6 +2524,15 @@ final class HomeGlassHook {
         if (list instanceof ViewGroup) {
             ((ViewGroup) list).setClipToPadding(false);
         }
+        if (list != null) {
+            int[] ll = new int[2];
+            list.getLocationOnScreen(ll);
+            android.util.Log.i("WeChatGlass", "HL geom listTop=" + ll[1]
+                    + " listH=" + list.getHeight()
+                    + " padTop=" + list.getPaddingTop()
+                    + " clipPad=" + ((ViewGroup) list).getClipToPadding()
+                    + " overlayTop=" + (overlay == null ? -1 : overlay.getTop()));
+        }
         list.setOnScrollChangeListener(new View.OnScrollChangeListener() {
             @Override
             public void onScrollChange(View v, int scrollX, int scrollY, int oldScrollX,
@@ -971,8 +2540,686 @@ final class HomeGlassHook {
                 if (renderer != null) {
                     renderer.requestUpdate();
                 }
+                if (glassLayer != null) {
+                    glassLayer.invalidate();
+                    if (++scrollLogCount % 30 == 0) {
+                        android.util.Log.i("WeChatGlass", "HL scroll invalidate n=" + scrollLogCount);
+                    }
+                }
             }
         });
+    }
+
+    /**
+     * Adds the 好友 / 群聊 / 微信 switch at the left end of the top bar. It is
+     * created after setupList() so the liquid-glass capsule can sample the
+     * conversation list that actually sits behind it.
+     */
+    private void installCategoryBar() {
+        if (overlay == null || activity == null) {
+            return;
+        }
+        if (categoryBar != null && categoryBar.getParent() == overlay) {
+            return;
+        }
+        // The native list is hidden behind our page, so sampling it yields a
+        // blank surface. When the custom page exists, the glass must sample it.
+        View nativeList = findVisibleList(decor);
+        if (!(nativeList instanceof android.widget.ListView) && homeListView != null) {
+            nativeList = homeListView;
+        }
+        if (nativeList instanceof android.widget.ListView) {
+            homeListView = (android.widget.ListView) nativeList;
+            HomeConversationFilter.attach(homeListView);
+        } else if (nativeList instanceof ViewGroup) {
+            homeListAnchor = (ViewGroup) nativeList;
+        }
+        resolveHomeList();
+        if (categoryPage == null && !HookConfig.nativeList(activity)) {
+            // The conversation list can arrive after tryInstall on 8.0.81's
+            // RecyclerView path; retry the page here instead of leaving the
+            // home page native forever.
+            installCategoryPage();
+        }
+        if (nativeList == null) {
+            nativeList = homeListView != null ? homeListView : homeListAnchor;
+        }
+        boolean nativeMode = HookConfig.nativeList(activity);
+        // Sample the container that actually paints the list (the list's
+        // parent); sampling a bare ListView sometimes yields an empty capture,
+        // which looked like the switch had lost its glass.
+        ViewGroup backdrop = null;
+        if (nativeMode) {
+            if (nativeList != null && nativeList.getParent() instanceof ViewGroup) {
+                backdrop = (ViewGroup) nativeList.getParent();
+            } else if (nativeList instanceof ViewGroup) {
+                backdrop = (ViewGroup) nativeList;
+            }
+        } else {
+            backdrop = categoryPage;
+        }
+        android.util.Log.i("WeChatGlass", "HL bar backdrop="
+                + (backdrop == null ? "null" : backdrop.getClass().getSimpleName()));
+        if (backdrop == null) {
+            // The list is not laid out yet; retry instead of building a bar
+            // without glass (that is what made the switch look glass-less).
+            if (barAttempts++ < 15) {
+                overlay.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        installCategoryBar();
+                    }
+                }, 150L);
+            }
+            return;
+        }
+        categoryBar = new HomeCategoryBar(activity, backdrop, Ui.isNight(activity),
+                categoryLabels(), HomeConversationFilter.mode());
+        categoryBar.setOnSelect(new HomeCategoryBar.OnSelect() {
+            @Override
+            public void onSelect(int mode) {
+                HomeConversationFilter.setMode(mode);
+            }
+        });
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Ui.dp(activity, HomeCategoryBar.HEIGHT_DP));
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.leftMargin = Ui.dp(activity, 16f);
+        // Same top as the search / plus chips so the capsule is exactly level
+        // with them even before the first layout pass.
+        params.topMargin = Math.max(Ui.dp(activity, 4f),
+                Ui.statusBarHeight(decor) + Ui.dp(activity, 4f));
+        overlay.addView(categoryBar, params);
+        android.util.Log.i("WeChatGlass", "HL category bar installed");
+        HomeConversationFilter.refresh();
+    }
+
+    private boolean categoryPageFilled;
+    private int lastIndexVersion = -1;
+    private long lastIndexRefresh;
+    private long lastWalletScan;
+    private int tickCount;
+    private static java.lang.ref.WeakReference<Object> bottomTabView;
+
+    /**
+     * Places our own conversation list on top of WeChat's list, at the same
+     * bounds. WeChat's list is only made invisible, never detached, so its
+     * adapter, scroll state and pull-down panel stay intact.
+     */
+    private void installCategoryPage() {
+        View anchor = homeListView != null ? homeListView : homeListAnchor;
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        int index = parent.indexOfChild(anchor);
+        int status = Math.max(Ui.statusBarHeight(decor), Ui.statusBarHeight(activity));
+        // Blank strip at the top of the custom list, sized for the floating
+        // top bar (status bar + 40dp bar + 8dp breathing room).
+        int top = status + Ui.dp(activity, 52f);
+        int bottom = Ui.dp(activity, 92f);
+        categoryPage = new HomeCategoryPage(activity, Ui.isNight(activity), top, bottom,
+                new HomeCategoryPage.OpenChat() {
+                    @Override
+                    public void open(String username) {
+                        openChat(username);
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        triggerNativePullDown();
+                    }
+                },
+                new HomeCategoryPage.OpenAction() {
+                    @Override
+                    public void open(String action) {
+                        openEntry(action);
+                    }
+                },
+                new HomeCategoryPage.LongPress() {
+                    @Override
+                    public boolean open(String username) {
+                        return openNativeConversationMenu(username);
+                    }
+                });
+        parent.addView(categoryPage, index + 1,
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+        if (homeListView != null) {
+            homeListView.setVisibility(View.INVISIBLE);
+        }
+        anchor.setVisibility(View.INVISIBLE);
+        android.util.Log.i("WeChatGlass", "HL category page installed top=" + top
+                + " status=" + status + " bottom=" + bottom);
+    }
+
+    private void clickNativeNoteRow() {
+        if (nativeNoteRow == null) {
+            return;
+        }
+        Log.i(TAG, "HL note click row=" + nativeNoteRow.getClass().getName()
+                + " clickable=" + nativeNoteRow.isClickable());
+        boolean handled = nativeNoteRow.callOnClick();
+        if (!handled) {
+            nativeNoteRow.performClick();
+        }
+    }
+
+    private void retryOpenNote(final int attempts) {
+        if (nativeNoteRow != null) {
+            clickNativeNoteRow();
+            return;
+        }
+        if (attempts <= 0 || decor == null) {
+            Log.i(TAG, "HL note row not resolved after native pull-down");
+            return;
+        }
+        decor.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                lastNativeRowScan = 0L;
+                scanNativeRows();
+                retryOpenNote(attempts - 1);
+            }
+        }, 160L);
+    }
+
+    /** Opens the WeChat page behind one of the top entry rows. */
+    private void openEntry(String action) {
+        if ("note".equals(action)) {
+            if (nativeNoteRow != null) {
+                clickNativeNoteRow();
+                return;
+            }
+            // 8.0.81's TaskBar rows are created lazily only while its panel is
+            // open. Pull it down, then click the native pinned-note row.
+            lastNativeRowScan = 0L;
+            scanNativeRows();
+            if (nativeNoteRow != null) {
+                clickNativeNoteRow();
+                return;
+            }
+            triggerNativePullDown();
+            retryOpenNote(8);
+            return;
+        }
+        String className;
+        if ("weapp".equals(action)) {
+            className = "com.tencent.mm.plugin.appbrand.ui.AppBrandLauncherUI";
+        } else {
+            className = "com.tencent.mm.plugin.webwx.ui.WebWXLogoutUI";
+        }
+        try {
+            android.content.Intent intent = new android.content.Intent();
+            intent.setClassName(activity, className);
+            if ("weapp".equals(action)) {
+                // Same scene the app itself uses when opening the launcher.
+                intent.putExtra("extra_enter_scene", 11);
+            }
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(intent);
+        } catch (Throwable throwable) {
+            Log.e(TAG, "open entry failed: " + action, throwable);
+        }
+    }
+
+    private View nativeDeviceRow;
+    private View nativeNoteRow;
+    private String nativeDeviceText;
+    private String nativeNoteText;
+    private int nativeRowTries;
+    private long lastNativeRowScan;
+
+    /**
+     * Reuses WeChat's own header rows: {@code xq4.q} is the logged-in-device
+     * line, and the pinned-note line is the other xq4 row that carries a text.
+     * We only read their text and forward clicks, so behaviour stays native.
+     */
+    private void scanNativeRows() {
+        if (decor == null) {
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastNativeRowScan < 1000L) {
+            return;
+        }
+        lastNativeRowScan = now;
+        nativeRowTries++;
+        if (nativeRowTries == 1) {
+            logXq4Rows(decor);
+        }
+        View taskBar = Ui.findByClassContains(decor, "TaskBarContainer");
+        View device = findXq4(decor, "xq4.q");
+        if (device == null && taskBar != null) {
+            device = findXq4(taskBar, "xq4.q");
+        }        if (device != null) {
+            nativeDeviceRow = device;
+            String text = firstText(device);
+            if (text != null && text.length() > 0) {
+                nativeDeviceText = text;
+            }
+        }
+        View note = findXq4Note(decor);
+        if (note == null && taskBar != null) {
+            note = findXq4Note(taskBar);
+        }
+        if (note == null && taskBar != null) {
+            note = findClickableByDesc(taskBar, "メモ", "ノート", "笔记");
+        }
+        if (note == null && taskBar != null) {
+            note = findClickableByText(taskBar, "笔记");
+        }
+        if (note == null) {
+            note = findClickableByDesc(decor, "メモ", "ノート", "笔记");
+        }
+        if (note == null) {
+            note = findClickableByText(decor, "置顶笔记");
+        }
+        if (note != null) {
+            nativeNoteRow = note;
+            String text = firstText(note);
+            if (text != null && text.length() > 0 && !"置顶笔记".equals(text)) {
+                nativeNoteText = text;
+            }
+            // The note row exposes "メモ,<first line>" as its content
+            // description; prefer that so the row shows the actual note.
+            CharSequence desc = note.getContentDescription();
+            if (desc != null) {
+                String d = desc.toString();
+                int comma = d.indexOf(',');
+                if (comma >= 0 && comma + 1 < d.length()) {
+                    nativeNoteText = d.substring(comma + 1).trim();
+                } else if (d.length() > 2 && !d.contains("ピン留め")) {
+                    nativeNoteText = d;
+                }
+            }
+        }
+        android.util.Log.i("WeChatGlass", "HL native rows device=" + nativeDeviceText
+                + " note=" + nativeNoteText);
+        if (categoryPage != null) {
+            categoryPage.setHeaderTexts(nativeDeviceText, nativeNoteText);
+        }
+    }
+
+    private static View findViewPager(View root) {
+        if (root == null) {
+            return null;
+        }
+        if (root.getClass().getName().contains("ViewPager")) {
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findViewPager(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void logXq4Rows(View root) {
+        if (root == null) {
+            return;
+        }
+        String name = root.getClass().getName();
+        if (name.startsWith("xq4.")) {
+            android.util.Log.i("WeChatGlass", "HL xq4 " + name + " => " + firstText(root));
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                logXq4Rows(group.getChildAt(i));
+            }
+        }
+    }
+
+    private View findXq4(View root, String exact) {
+        if (root == null) {
+            return null;
+        }
+        if (exact.equals(root.getClass().getName())) {
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findXq4(group.getChildAt(i), exact);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private View findXq4Note(View root) {
+        if (root == null) {
+            return null;
+        }
+        String name = root.getClass().getName();
+        if (name.startsWith("xq4.") && !"xq4.q".equals(name)
+                && !"xq4.n0".equals(name) && !"xq4.m".equals(name)) {
+            String text = firstText(root);
+            if (text != null && text.length() > 2
+                    && !text.contains("最近") && !text.contains("常用")) {
+                return root;
+            }
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findXq4Note(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Finds the clickable row whose content description names a note. */
+    private View findClickableByDesc(View root, String... needles) {
+        if (root == null || root == categoryPage) {
+            return null;
+        }
+        CharSequence desc = root.getContentDescription();
+        if (desc != null) {
+            String d = desc.toString();
+            for (String needle : needles) {
+                if (d.contains(needle)) {
+                    View cur = root;
+                    for (int i = 0; i < 5 && cur != null; i++) {
+                        if (cur.isClickable()) {
+                            return cur;
+                        }
+                        cur = cur.getParent() instanceof View ? (View) cur.getParent() : null;
+                    }
+                    return root;
+                }
+            }
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findClickableByDesc(group.getChildAt(i), needles);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Finds the clickable row around a label, skipping our own overlay page. */
+    private View findClickableByText(View root, String needle) {
+        if (root == null || root == categoryPage) {
+            return null;
+        }
+        if (root instanceof android.widget.TextView) {
+            CharSequence text = ((android.widget.TextView) root).getText();
+            if (text != null && text.toString().contains(needle)) {
+                View cur = root;
+                for (int i = 0; i < 5 && cur != null; i++) {
+                    if (cur.isClickable()) {
+                        return cur;
+                    }
+                    cur = cur.getParent() instanceof View ? (View) cur.getParent() : null;
+                }
+                return root;
+            }
+        }
+        CharSequence desc = root.getContentDescription();
+        if (desc != null && desc.toString().contains(needle)) {
+            View cur = root;
+            for (int i = 0; i < 5 && cur != null; i++) {
+                if (cur.isClickable()) {
+                    return cur;
+                }
+                cur = cur.getParent() instanceof View ? (View) cur.getParent() : null;
+            }
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findClickableByText(group.getChildAt(i), needle);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String firstText(View root) {
+        if (root == null) {
+            return null;
+        }
+        if (root instanceof android.widget.TextView) {
+            CharSequence text = ((android.widget.TextView) root).getText();
+            if (text != null && text.length() > 0) {
+                return text.toString();
+            }
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                String text = firstText(group.getChildAt(i));
+                if (text != null && text.length() > 0) {
+                    return text;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Long-press on our own row forwards to WeChat's conversation menu: fill the
+     * native position for that username, then call the list's own long-click
+     * listener. No database writes by us.
+     */
+    private boolean openNativeConversationMenu(String username) {
+        try {
+            if (!(homeListView instanceof android.widget.AbsListView)) {
+                return false;
+            }
+            android.widget.AbsListView list = homeListView;
+            android.widget.ListAdapter adapter = list.getAdapter();
+            if (adapter == null) {
+                return false;
+            }
+            int position = -1;
+            for (int i = 0; i < adapter.getCount(); i++) {
+                if (username.equals(HomeConversationFilter.talkerOf(adapter, i))) {
+                    position = i;
+                    break;
+                }
+            }
+            if (position < 0) {
+                Log.i(TAG, "no native row for " + username);
+                return false;
+            }
+            View row = list.getChildAt(position - list.getFirstVisiblePosition());
+            if (row == null) {
+                list.setSelection(position);
+                row = list.getChildAt(position - list.getFirstVisiblePosition());
+            }
+            Object listener = readObjectField(list, "mOnItemLongClickListener");
+            if (listener instanceof android.widget.AdapterView.OnItemLongClickListener) {
+                return ((android.widget.AdapterView.OnItemLongClickListener) listener)
+                        .onItemLongClick(list, row, position, adapter.getItemId(position));
+            }
+            Log.i(TAG, "no native long-click listener");
+            return false;
+        } catch (Throwable throwable) {
+            Log.w(TAG, "native menu failed", throwable);
+            return false;
+        }
+    }
+
+    private static Object readObjectField(Object target, String name) {
+        Class<?> type = target.getClass();
+        while (type != null) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException ignored) {
+                type = type.getSuperclass();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+    private void openChat(String username) {        try {
+            android.content.Intent intent = new android.content.Intent();
+            intent.setClassName(activity, "com.tencent.mm.ui.chatting.ChattingUI");
+            intent.putExtra("Chat_User", username);
+            activity.startActivity(intent);
+        } catch (Throwable throwable) {
+            Log.e(TAG, "open chat failed: " + username, throwable);
+        }
+    }
+
+    /**
+     * Feeds a synthetic pull-down to WeChat's own conversation list so its
+     * TaskBar (mini-program panel with the logged-in-device and pinned-note
+     * rows) slides in by itself. The native list is invisible behind our page
+     * but its touch pipeline still runs.
+     */
+    private long lastPullDownAt;
+
+    private void triggerNativePullDown() {
+        View list = homeListView != null ? homeListView : homeListAnchor;
+        if (list == null || decor == null) {
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastPullDownAt < 1200L) {
+            return;
+        }
+        lastPullDownAt = now;
+        final View target = list.getParent() instanceof View
+                ? (View) list.getParent() : list;
+        // Post instead of dispatching inside our own touch callback: WeChat's
+        // pull-down runs a layout/animation pass, and doing that re-entrantly
+        // froze the UI for a moment.
+        decor.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    float x = target.getWidth() / 2f;
+                    float y0 = Ui.dp(activity, 90f);
+                    float y1 = y0 + Ui.dp(activity, 460f);
+                    long start = android.os.SystemClock.uptimeMillis();
+                    android.view.MotionEvent down = android.view.MotionEvent.obtain(
+                            start, start, android.view.MotionEvent.ACTION_DOWN, x, y0, 0);
+                    android.view.MotionEvent move = android.view.MotionEvent.obtain(
+                            start, start + 80, android.view.MotionEvent.ACTION_MOVE, x, y1, 0);
+                    android.view.MotionEvent up = android.view.MotionEvent.obtain(
+                            start, start + 160, android.view.MotionEvent.ACTION_UP, x, y1, 0);
+                    target.dispatchTouchEvent(down);
+                    target.dispatchTouchEvent(move);
+                    target.dispatchTouchEvent(up);
+                    down.recycle();
+                    move.recycle();
+                    up.recycle();
+                    android.util.Log.i("WeChatGlass", "HL pull-down injected");
+                } catch (Throwable throwable) {
+                    Log.e(TAG, "pull-down injection failed", throwable);
+                }
+            }
+        });
+    }
+
+    private int headerTextTries;
+
+    /**
+     * Reads the live rows of WeChat's own TaskBar header: the device-login
+     * status line and the pinned-note line, so our page can show their real
+     * text instead of a static label.
+     */
+    private void refreshHeaderTexts() {
+        if (categoryPage == null || homeListView == null || headerTextTries > 8) {
+            return;
+        }
+        headerTextTries++;
+        try {
+            Object adapter = homeListView.getAdapter();
+            if (!(adapter instanceof android.widget.HeaderViewListAdapter)) {
+                return;
+            }
+            View header = ((android.widget.HeaderViewListAdapter) adapter)
+                    .getView(0, null, homeListView);
+            if (header == null) {
+                return;
+            }
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            collectTexts(header, texts, 0);
+            if (texts.isEmpty()) {
+                return;
+            }
+            String device = null;
+            for (String text : texts) {
+                if (text.contains("ログイン") || text.contains("登录") || text.contains("iPad")
+                        || text.contains("Web")) {
+                    device = text;
+                    break;
+                }
+            }
+            String note = null;
+            if (device != null) {
+                int index = texts.indexOf(device);
+                if (index >= 0 && index + 1 < texts.size()) {
+                    note = texts.get(index + 1);
+                }
+            }
+            android.util.Log.i("WeChatGlass", "HL header device=" + device
+                    + " note=" + note + " texts=" + texts);
+            categoryPage.setHeaderTexts(device, note);
+        } catch (Throwable throwable) {
+            Log.w(TAG, "header texts failed", throwable);
+        }
+    }
+
+    private void collectTexts(View view, java.util.List<String> out, int depth) {
+        if (view == null || depth > 12) {
+            return;
+        }
+        if (view instanceof android.widget.TextView) {
+            CharSequence text = ((android.widget.TextView) view).getText();
+            if (text != null && text.length() > 0) {
+                out.add(text.toString());
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectTexts(group.getChildAt(i), out, depth + 1);
+            }
+        }
+    }
+
+    private String[] categoryLabels() {
+        String language = "en";
+        try {
+            language = activity.getResources().getConfiguration().getLocales().get(0)
+                    .getLanguage();
+        } catch (Throwable ignored) {
+        }
+        if ("ja".equals(language)) {
+            return new String[]{"友だち", "グループ", "ウィーシン"};
+        }
+        if ("zh".equals(language)) {
+            return new String[]{"好友", "群聊", "微信"};
+        }
+        return new String[]{"Friends", "Groups", "Weixin"};
     }
 
     private boolean isNonHomeSurface() {
@@ -990,24 +3237,208 @@ final class HomeGlassHook {
         return false;
     }
 
+    /**
+     * WeChat's home list can be pulled down into the mini-program / TaskBar
+     * panel; that panel is the list's first header. While it is on screen the
+     * floating top bar must stay out of the way, otherwise it draws over the
+     * panel and the two fight over the same rows.
+     */
+    private boolean isMiniProgramSurface() {
+        if (decor == null) {
+            return false;
+        }
+        if (taskBarContainer == null || !taskBarContainer.isAttachedToWindow()) {
+            taskBarContainer = Ui.findByClassContains(decor, "TaskBarContainer");
+        }
+        if (taskBarContainer != null && taskBarContainer.isShown()) {
+            int[] loc = new int[2];
+            taskBarContainer.getLocationOnScreen(loc);
+            int screenHeight = decor.getHeight();
+            // While the conversation list is showing, WeChat parks this whole
+            // panel above the window (measured top ≈ -2141 on a 2400px screen);
+            // it slides to exactly 0 when the mini-program page is fully open.
+            // Require a full-height, fully-entered panel; a partially pulled
+            // header (or merely scrolling to the top of the chat list) must not
+            // hide the bar.
+            return screenHeight > 0
+                    && loc[1] >= -2
+                    && taskBarContainer.getHeight() > screenHeight * 0.9f;
+        }
+        return false;
+    }
+
+    private int taskBarTop() {
+        if (taskBarContainer == null || !taskBarContainer.isShown()) {
+            return Integer.MIN_VALUE;
+        }
+        int[] loc = new int[2];
+        taskBarContainer.getLocationOnScreen(loc);
+        return loc[1];
+    }
+
+    /**
+     * Only 首页 / 通讯录 / 发现 keep our floating bar. Anything else (服务号,
+     * 朋友圈, WebView, sub-activities sharing LauncherUI) stays native.
+     */
+    private boolean isSupportedPage(String text) {
+        if (text == null) {
+            return false;
+        }
+        String t = text.trim();
+        if (t.isEmpty()) {
+            return false;
+        }
+        return "Weixin".equalsIgnoreCase(t)
+                || "WeChat".equalsIgnoreCase(t)
+                || "微信".equals(t)
+                || t.contains("通讯录") || t.contains("通訊錄") || t.contains("連絡先")
+                || "Contacts".equalsIgnoreCase(t)
+                || t.contains("发现") || t.contains("發現") || t.contains("発見")
+                || "Discover".equalsIgnoreCase(t);
+    }
+
+    private void switchToNativePage() {
+        nativeBarAllowed = true;
+        if (overlay != null && overlay.getVisibility() != View.GONE) {
+            overlay.setVisibility(View.GONE);
+        }
+        if (actionBar != null) {
+            if (actionBar.getAlpha() != 1f) {
+                actionBar.setAlpha(1f);
+            }
+            if (actionBar.getVisibility() != View.VISIBLE) {
+                actionBar.setVisibility(View.VISIBLE);
+            }
+        }
+        if (toolbar != null) {
+            if (toolbar.getAlpha() != 1f) {
+                toolbar.setAlpha(1f);
+            }
+            if (toolbar.getVisibility() != View.VISIBLE) {
+                toolbar.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+
+    private static final String[] EXCLUDED_SURFACES = {
+            "brandservice", "serviceaccount", "sns", "webview", "appbrand"
+    };
+
+    /**
+     * Second-level pages (服务号 / 朋友圈 / 小程序 / WebView) are detected
+     * structurally: if any visible view carries one of these class names, the
+     * floating bar must not run.
+     */
+    private boolean hasVisibleExcludedSurface(View root) {
+        if (root == null) {
+            return false;
+        }
+        if (root.isShown() && root.getWidth() > 0) {
+            String name = root.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+            for (String part : EXCLUDED_SURFACES) {
+                if (name.contains(part)) {
+                    return true;
+                }
+            }
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasVisibleExcludedSurface(group.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private long lastTopDump;
+    private boolean taskBarSuppressed;
+    private long lastTaskBarLog;
+
+    /** Diagnostic: what is actually visible in the top strip on tabs 1..3. */
+    private void logVisibleTop() {
+        if (bottomTab <= 0 || decor == null) {
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastTopDump < 3000L) {
+            return;
+        }
+        lastTopDump = now;
+        StringBuilder sb = new StringBuilder("top tab=" + bottomTab);
+        sb.append(" actionBar=").append(actionBar == null ? "null"
+                : actionBar.getVisibility() + " a=" + actionBar.getAlpha()
+                + " ty=" + Math.round(actionBar.getTranslationY()) + " h=" + actionBar.getHeight());
+        collectTop(decor, 0, sb, 0);
+        Log.i(TAG, sb.toString());
+    }
+
+    private int collectTop(View view, int depth, StringBuilder sb, int printed) {
+        if (view == null || depth > 16 || printed >= 20) {
+            return printed;
+        }
+        if (view.getVisibility() == View.VISIBLE) {
+            int[] loc = new int[2];
+            view.getLocationOnScreen(loc);
+            if (loc[1] < 280 && view.getHeight() > 6) {
+                sb.append(' ').append(depth).append(':')
+                        .append(view.getClass().getSimpleName())
+                        .append('#').append(Integer.toHexString(view.getId()))
+                        .append('@').append(loc[1])
+                        .append(' ').append(view.getWidth()).append('x')
+                        .append(view.getHeight())
+                        .append(" a=").append(view.getAlpha())
+                        .append(" bg=").append(describeBg(view.getBackground()));
+                printed++;
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount() && printed < 20; i++) {
+                printed = collectTop(group.getChildAt(i), depth + 1, sb, printed);
+            }
+        }
+        return printed;
+    }
+
+    private static String describeBg(android.graphics.drawable.Drawable d) {
+        if (d == null) {
+            return "-";
+        }
+        try {
+            if (d instanceof android.graphics.drawable.ColorDrawable) {
+                return "#" + Integer.toHexString(
+                        ((android.graphics.drawable.ColorDrawable) d).getColor());
+            }
+            if (d instanceof android.graphics.drawable.GradientDrawable) {
+                return "#" + Integer.toHexString(
+                        ((android.graphics.drawable.GradientDrawable) d).getColor()
+                                .getDefaultColor());
+            }
+        } catch (Throwable ignored) {
+        }
+        return d.getClass().getSimpleName();
+    }
+
     private void updateGeometry() {
         if (!installed && renderer == null) {
             return;
         }
+        suppressTaskBarHeader();
         forceContentBehindTop();
         View contentRoot = decor.findViewById(android.R.id.content);
         clearTopPaddings(contentRoot);
         clearAncestorPaddingForLists(contentRoot);
-        applyListTopInset(contentRoot);
-        hideLegacyBars(decor);
-        removeLegacyBars(decor);
-        removeTaskBarLine();
-        removeTaskBarHeader();
-        forceWrapperEtE();
         View freshTitle = findTitleView();
         if (freshTitle != null) {
             titleView = freshTitle;
         }
+        applyListTopInset(contentRoot);
+        hideLegacyBars(decor);
+        removeTaskBarLine();
+        removeTaskBarHeader();
+        forceWrapperEtE();
         updateTabState();
         if (tabMode == 2 || actionBar == null) {
             return;
@@ -1030,21 +3461,50 @@ final class HomeGlassHook {
         // Status insets are intentionally consumed globally, so query the
         // physical status bar height and keep the islands below it.
         int status = Math.max(Ui.statusBarHeight(decor), Ui.dp(activity, 24f));
-        int top = Math.max(Ui.dp(activity, 4f), status + Ui.dp(activity, 4f) - abLoc[1]);
+        // The overlay now lives at the decor top (translation 0), so the
+        // islands only have to clear the status bar. The old formula subtracted
+        // the ActionBar's screen y — that view is GONE and WeChat can lay it
+        // out at the bottom, which dragged the whole bar off-screen.
+        int top = Math.max(Ui.dp(activity, 4f), status + Ui.dp(activity, 4f));
         top = Math.min(top, Math.max(0, height - chipHeight - Ui.dp(activity, 2f)));
 
+        // Some ROMs (Flyme) start the window below the status bar, so an overlay
+        // added at decor 0 would sit a whole status-bar height too low once the
+        // chips add their own status offset. Align the overlay to screen 0.
+        if (overlay != null && decor != null) {
+            int[] decorLoc = new int[2];
+            decor.getLocationOnScreen(decorLoc);
+            float want = -decorLoc[1];
+            if (overlay.getTranslationY() != want) {
+                overlay.setTranslationY(want);
+            }
+        }
+
         if (overlay != null) {
-            int overlayHeight = Math.max(height, top + chipHeight + Ui.dp(activity, 4f));
+            int overlayHeight = Math.max(height,
+                    top + chipHeight + Ui.dp(activity, 4f));
+            int minBlurHeight = status + Ui.dp(activity, 76f);
+            int blurHeight = Math.max(overlayHeight + Ui.dp(activity, 24f), minBlurHeight);
             ViewGroup.LayoutParams op = overlay.getLayoutParams();
-            if (op != null && op.height != overlayHeight) {
-                op.height = overlayHeight;
+            if (op != null && op.height != blurHeight) {
+                op.height = blurHeight;
                 overlay.setLayoutParams(op);
             }
-            overlay.setTranslationY(actionBar.getY());
+            ensureHomeProgressiveBlur(blurHeight);
+            if (overlay.getTranslationY() != 0f) {
+                overlay.setTranslationY(0f);
+            }
             // HomeUI can add its FrostedContentView after our overlay, which
             // would cover the chips. Keep the overlay as the topmost decor
-            // child.
-            overlay.bringToFront();
+            // child — but only reorder when it actually is not on top, so a
+            // geometry pass does not force a re-layout every time.
+            ViewParent parent = overlay.getParent();
+            if (parent instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) parent;
+                if (group.getChildAt(group.getChildCount() - 1) != overlay) {
+                    overlay.bringToFront();
+                }
+            }
         }
 
         if (actionBar != null) {
@@ -1057,42 +3517,193 @@ final class HomeGlassHook {
             toolbar.setVisibility(View.GONE);
         }
 
-        int aiWidth = Ui.dp(activity, 72f);
-        int aiX = Ui.dp(activity, 8f);
-
-        int titleW;
-        int titleX;
-        if (titleView != null && titleView.getWidth() > 0) {
-            titleView.getLocationOnScreen(childLoc);
-            int rawX = childLoc[0] - abLoc[0];
-            int rawW = titleView.getWidth();
-            titleW = Math.max(Ui.dp(activity, 110f), rawW + Ui.dp(activity, 30f));
-            titleX = rawX + rawW / 2 - titleW / 2;
-        } else {
-            titleW = Ui.dp(activity, 150f);
-            titleX = (width - titleW) / 2;
-        }
-        titleX = clamp(titleX, aiX + aiWidth + Ui.dp(activity, 4f),
-                width - titleW - Ui.dp(activity, 4f));
-
-        // Fixed right-hand positions. Using the old toolbar child bounds made
-        // the icons sit at the edge of the glass circles after the old bar was
-        // hidden.
+        // Right-hand side: plus, search, then the title. With the category
+        // switch on the left, the title gets whatever room is left.
         int plusX = width - chipHeight - Ui.dp(activity, 8f);
         int searchX = plusX - chipHeight - Ui.dp(activity, 8f);
+        // Scan sits at the left end of the right-hand group: scan | search | plus.
+        int scanX = searchX - chipHeight - Ui.dp(activity, 8f);
 
-        int maxTitle = searchX - Ui.dp(activity, 4f) - titleX;
-        if (titleW > maxTitle) {
-            titleW = Math.max(Ui.dp(activity, 80f), maxTitle);
+        boolean withSwitch = categoryBar != null && tabMode == 0
+                && categoryBar.getVisibility() == View.VISIBLE;
+        int titleX;
+        int titleW;
+        if (withSwitch) {
+            categoryBar.setNight(Ui.isNight(activity));
+            categoryBar.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(chipHeight, View.MeasureSpec.EXACTLY));
+            int switchW = categoryBar.getMeasuredWidth();
+            if (switchW <= 0) {
+                switchW = Ui.dp(activity, 160f);
+            }
+            int switchX = Ui.dp(activity, 20f);
+            int available = searchX - switchX - Ui.dp(activity, 8f);
+            switchW = Math.min(switchW, Math.max(Ui.dp(activity, 160f), available));
+            FrameLayout.LayoutParams cp =
+                    (FrameLayout.LayoutParams) categoryBar.getLayoutParams();
+            if (cp == null) {
+                cp = new FrameLayout.LayoutParams(switchW, chipHeight);
+                cp.gravity = Gravity.TOP | Gravity.LEFT;
+            }
+            boolean changed = cp.width != switchW || cp.height != chipHeight
+                    || cp.leftMargin != switchX
+                    || cp.topMargin != top;
+            cp.width = switchW;
+            cp.height = chipHeight;
+            cp.leftMargin = switchX;
+            cp.topMargin = top;
+            if (changed) {
+                categoryBar.setLayoutParams(cp);
+            }
+            titleX = switchX + switchW + Ui.dp(activity, 8f);
+            titleW = Math.min(searchX - Ui.dp(activity, 6f) - titleX,
+                    Ui.dp(activity, 140f));
+            if (titleW < Ui.dp(activity, 52f)) {
+                titleW = Ui.dp(activity, 52f);
+            }
+        } else {
+            if (titleView != null && titleView.getWidth() > 0) {
+                titleView.getLocationOnScreen(childLoc);
+                int rawX = childLoc[0] - abLoc[0];
+                int rawW = titleView.getWidth();
+                titleW = Math.max(Ui.dp(activity, 110f), rawW + Ui.dp(activity, 30f));
+                titleX = rawX + rawW / 2 - titleW / 2;
+            } else {
+                titleW = Ui.dp(activity, 150f);
+                titleX = (width - titleW) / 2;
+            }
+            titleX = clamp(titleX, Ui.dp(activity, 8f),
+                    width - titleW - Ui.dp(activity, 4f));
+            int maxTitle = searchX - Ui.dp(activity, 4f) - titleX;
+            if (titleW > maxTitle) {
+                titleW = Math.max(Ui.dp(activity, 80f), maxTitle);
+            }
         }
 
+        if (HookConfig.unifiedList(activity)) {
+            String label = wechatLabel();
+            if (titleChip != null) {
+                titleChip.setLabel(label,
+                        Ui.isNight(activity) ? 0xFFF2F2F2 : 0xFF1A1A1A,
+                        Ui.dp(activity, 17f));
+            }
+            titleX = Ui.dp(activity, 8f);
+            titleW = Math.min(Ui.dp(activity, 120f),
+                    searchX - Ui.dp(activity, 6f) - titleX);
+            if (titleW < Ui.dp(activity, 72f)) {
+                titleW = Ui.dp(activity, 72f);
+            }
+        }
         applyChip(titleChip, titleX, top, titleW, chipHeight, Ui.dp(activity, 20f));
-        applyChip(aiChip, aiX, top, aiWidth, chipHeight, chipHeight / 2f);
         applyChip(searchChip, searchX, top, chipHeight, chipHeight, chipHeight / 2f);
         applyChip(plusChip, plusX, top, chipHeight, chipHeight, chipHeight / 2f);
+        applyChip(scanChip, scanX, top, chipHeight, chipHeight, chipHeight / 2f);
         if (DEBUG_HIDE_OVERLAY && overlay != null) {
             overlay.setVisibility(View.GONE);
         }
+    }
+
+    /** Scan glyph drawn in code: no resources needed inside WeChat's process. */
+    private android.graphics.drawable.Drawable scanIcon(boolean night) {
+        int size = Ui.dp(activity, 22f);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setStyle(android.graphics.Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.5f, size / 11f));
+        paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        paint.setColor(night ? 0xFFF2F2F2 : 0xFF1A1A1A);
+        float inset = size * 0.16f;
+        float len = size * 0.24f;
+        float left = inset;
+        float top = inset;
+        float right = size - inset;
+        float bottom = size - inset;
+        canvas.drawLine(left, top, left + len, top, paint);
+        canvas.drawLine(left, top, left, top + len, paint);
+        canvas.drawLine(right - len, top, right, top, paint);
+        canvas.drawLine(right, top, right, top + len, paint);
+        canvas.drawLine(left, bottom - len, left, bottom, paint);
+        canvas.drawLine(left, bottom, left + len, bottom, paint);
+        canvas.drawLine(right, bottom - len, right, bottom, paint);
+        canvas.drawLine(right - len, bottom, right, bottom, paint);
+        canvas.drawLine(left + len * 0.4f, size / 2f, right - len * 0.4f, size / 2f, paint);
+        return new android.graphics.drawable.BitmapDrawable(activity.getResources(), bitmap);
+    }
+
+    /** Opens WeChat's scanner page through its own activity. */
+    private void openScan() {
+        try {
+            android.content.Intent intent = new android.content.Intent();
+            intent.setClassName(activity, "com.tencent.mm.plugin.scanner.ui.BaseScanUI");
+            intent.putExtra("key_scan_scene", 0);
+            activity.startActivity(intent);
+        } catch (Throwable throwable) {
+            Log.w(TAG, "open scan failed", throwable);
+            try {
+                if (plusView != null) {
+                    plusView.callOnClick();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void ensureHomeProgressiveBlur(int height) {
+        if (overlay == null || activity == null) {
+            return;
+        }
+        if (progressiveBlur != null && progressiveBlur.getParent() == overlay) {
+            ViewGroup.LayoutParams lp = progressiveBlur.getLayoutParams();
+            if (lp != null && lp.height != height) {
+                lp.height = height;
+                progressiveBlur.setLayoutParams(lp);
+            }
+            return;
+        }
+        View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+        if (!(bg instanceof ViewGroup) || bg == decor || bg == overlay) {
+            return;
+        }
+        View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                activity, (ViewGroup) bg, Ui.isNight(activity), 16f);
+        if (blur == null) {
+            return;
+        }
+        progressiveBlur = blur;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height);
+        lp.gravity = Gravity.TOP;
+        overlay.addView(blur, 0, lp);
+        ensureHomeBottomProgressiveBlur((ViewGroup) bg);
+    }
+
+    private void ensureHomeBottomProgressiveBlur(ViewGroup bg) {
+        if (bottomProgressiveBlur != null || activity == null
+                || bg == null || decor == null) {
+            return;
+        }
+        // Wait until LiquidGlassHostLayout is mounted so we always insert
+        // strictly below it in the same parent container.
+        View liquidHost = Ui.findByClassContains(decor, "LiquidGlassHostLayout");
+        if (liquidHost == null || !(liquidHost.getParent() instanceof ViewGroup)) {
+            return;
+        }
+        ViewGroup host = (ViewGroup) liquidHost.getParent();
+        int insertIdx = host.indexOfChild(liquidHost);
+        View blur = com.wechatglass.liquid.LiquidPanelFactory.createProgressiveBlur(
+                activity, bg, Ui.isNight(activity), 16f, true);
+        if (blur == null) {
+            return;
+        }
+        bottomProgressiveBlur = blur;
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 116f));
+        lp.gravity = Gravity.BOTTOM;
+        host.addView(blur, Math.max(0, insertIdx), lp);
     }
 
     private void applyChip(GlassChipView chip, int x, int y, int width, int height, float radius) {
@@ -1114,33 +3725,59 @@ final class HomeGlassHook {
             chip.setLayoutParams(params);
         }
         chip.setGlass(radius, tint, border);
+        syncChipLiquid(chip, x, y, width, height);
     }
 
-    private void dumpTop(View view, int depth) {
-        if (view == null || depth > 5) {
+    private void syncChipLiquid(View chip, int x, int y, int width, int height) {
+        if (overlay == null || activity == null) {
             return;
         }
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < depth; i++) {
-            builder.append("  ");
+        View liquid = null;
+        for (int i = 0; i < overlay.getChildCount(); i++) {
+            View child = overlay.getChildAt(i);
+            if (child.getTag() == chip) {
+                liquid = child;
+                break;
+            }
         }
-        builder.append(view.getClass().getName());
-        builder.append(" id=0x").append(Integer.toHexString(view.getId()));
-        builder.append(" ").append(view.getLeft()).append(',').append(view.getTop())
-                .append(',').append(view.getRight()).append(',').append(view.getBottom());
-        builder.append(" vis=").append(view.getVisibility());
-        if (view instanceof TextView) {
-            builder.append(" text=").append(((TextView) view).getText());
+        boolean visible = chip.getVisibility() == View.VISIBLE && width > 0 && height > 0;
+        if (liquid == null) {
+            if (!visible) {
+                return;
+            }
+            View bg = categoryPage != null ? categoryPage : findVisibleList(decor);
+            if (!(bg instanceof ViewGroup)) {
+                return;
+            }
+            liquid = com.wechatglass.liquid.LiquidPanelFactory.create(
+                    activity, (ViewGroup) bg,
+                    activity.getResources().getDisplayMetrics().density,
+                    Ui.isNight(activity));
+            if (liquid == null) {
+                return;
+            }
+            liquid.setTag(chip);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height);
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            lp.leftMargin = x;
+            lp.topMargin = y;
+            overlay.addView(liquid, Math.max(0, overlay.indexOfChild(chip)), lp);
+            return;
         }
-        CharSequence desc = view.getContentDescription();
-        if (desc != null) {
-            builder.append(" desc=").append(desc);
+        liquid.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) {
+            return;
         }
-        Log.i(TAG, builder.toString());
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                dumpTop(group.getChildAt(i), depth + 1);
+        ViewGroup.LayoutParams raw = liquid.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            if (lp.width != width || lp.height != height
+                    || lp.leftMargin != x || lp.topMargin != y) {
+                lp.width = width;
+                lp.height = height;
+                lp.leftMargin = x;
+                lp.topMargin = y;
+                liquid.setLayoutParams(lp);
             }
         }
     }
@@ -1148,6 +3785,10 @@ final class HomeGlassHook {
     private void destroy() {
         installed = false;
         handler.removeCallbacksAndMessages(null);
+        if (pages != null) {
+            pages.destroy();
+            pages = null;
+        }
         if (renderer != null) {
             renderer.destroy();
             renderer = null;
@@ -1156,9 +3797,16 @@ final class HomeGlassHook {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
         overlay = null;
+        categoryBar = null;
+        homeListView = null;
+        HomeConversationFilter.detach();
         if (actionBar != null) {
             actionBar.setVisibility(View.VISIBLE);
             actionBar.setAlpha(1f);
+        }
+        if (toolbar != null && toolbar != actionBar) {
+            toolbar.setVisibility(View.VISIBLE);
+            toolbar.setAlpha(1f);
         }
         if (list != null) {
             list.setPadding(list.getPaddingLeft(), listTopInset(),
@@ -1173,3 +3821,4 @@ final class HomeGlassHook {
         return Math.max(min, Math.min(value, max));
     }
 }
+
