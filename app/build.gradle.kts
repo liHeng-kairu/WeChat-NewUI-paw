@@ -23,7 +23,7 @@ android {
         applicationId = "io.github.yingxingyswx_design.wechatglass"
         minSdk = 24
         targetSdk = 34
-        versionCode = 141
+        versionCode = 142
         versionName = "1.4.2.release"
     }
 

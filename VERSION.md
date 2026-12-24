@@ -1,6 +1,6 @@
 # 微信NewUI v1.4.2
 
-- versionCode：`141`（当前测试构建；正式发布改为 `142`）
+- versionCode：`142`
 - versionName：`1.4.2.release`
 - Release tag：`v1.4.2`
 - 更新属性：**可跳过更新**
