@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
@@ -150,6 +151,9 @@ final class AboutPageView extends ScrollView {
 
         root.addView(section("组件贡献者"));
         LinearLayout components = card();
+        addContributor(components, "WeKit", "Ujhhgtg",
+                R.drawable.avatar_wekit,
+                "https://github.com/Ujhhgtg/WeKit");
         addContributor(components, "miuix", "",
                 R.drawable.avatar_miuix,
                 "https://github.com/compose-miuix-ui/miuix?utm_source");
@@ -211,7 +215,12 @@ final class AboutPageView extends ScrollView {
         }
 
         ImageView avatar = new ImageView(activity);
-        avatar.setImageResource(avatarRes);
+        Drawable avatarDrawable = activity.getDrawable(avatarRes);
+        if (avatarDrawable != null) {
+            avatar.setImageDrawable(new OvalClipDrawable(avatarDrawable));
+        } else {
+            avatar.setImageResource(avatarRes);
+        }
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
         int avatarSize = dp(48);
         LinearLayout.LayoutParams avatarLp = new LinearLayout.LayoutParams(

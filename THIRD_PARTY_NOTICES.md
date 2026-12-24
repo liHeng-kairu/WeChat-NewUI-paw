@@ -1,25 +1,25 @@
 # Third-party notices
 
-This project is licensed under the Apache License 2.0; see [LICENSE](LICENSE).
+This project is licensed under the GNU General Public License v3.0; see [LICENSE](LICENSE).
 
 ## Miuix
 
 - Project: <https://github.com/compose-miuix-ui/miuix>
 - Organization: compose-miuix-ui
 - Maintainer: YuKongA
-- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+- License: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
 ## Material Components for Android
 
 - Project: <https://github.com/material-components/material-components-android>
 - Organization: Google / material-components
-- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+- License: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
 ## blur-engine
 
 - Project: <https://github.com/MrSluffy/blur-engine>
 - Author: MrSluffy
-- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+- License: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>)
 
 ## WeChat-LiquidGlass
 
@@ -73,3 +73,13 @@ Android artifact and adapts the project's `LiquidBottomTabs` example. The
 adapted Kotlin files under `app/src/main/java/com/wechatglass/liquidnav/`
 keep the Apache-2.0 attribution header. The full license is available at
 <https://www.apache.org/licenses/LICENSE-2.0>.
+
+## WeKit
+
+- Project: <https://github.com/Ujhhgtg/WeKit>
+- Author / Organization: Ujhhgtg
+- License: GNU General Public License v3.0 (see [LICENSE](LICENSE))
+
+WeKit is acknowledged with thanks as a reference implementation for the
+message data layer, real-time message monitoring, and native message
+send/delete paths.

@@ -220,6 +220,12 @@ private fun MiuixAboutPage(version: String) {
                 ContributorCard(
                     listOf(
                         Contributor(
+                            name = "WeKit",
+                            handle = "Ujhhgtg",
+                            avatar = R.drawable.avatar_wekit,
+                            url = "https://github.com/Ujhhgtg/WeKit",
+                        ),
+                        Contributor(
                             name = "miuix",
                             handle = "",
                             avatar = R.drawable.avatar_miuix,
