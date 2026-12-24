@@ -2,6 +2,7 @@ package com.wechatglass.m3;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -11,6 +12,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
@@ -91,10 +93,19 @@ public final class M3EDialog {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         if (content != null) {
+            // Long release notes used to push the action row off screen and
+            // leave the dialog unscrollable. Keep title/actions fixed and cap
+            // only the content area; it scrolls when it does not fit.
+            int maxBodyHeight = Math.max(M3Theme.dp(activity, 220f),
+                    Math.round(activity.getResources().getDisplayMetrics().heightPixels * 0.52f));
+            MaxHeightScrollView scroll = new MaxHeightScrollView(activity, maxBodyHeight);
+            scroll.setFillViewport(false);
+            scroll.addView(content, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cp.topMargin = title == null || title.length() == 0 ? 0 : M3Theme.dp(activity, 16f);
-            card.addView(content, cp);
+            card.addView(scroll, cp);
         }
 
         LinearLayout actions = new LinearLayout(activity);
@@ -136,6 +147,27 @@ public final class M3EDialog {
             }
         });
         return dialog;
+    }
+
+    private static final class MaxHeightScrollView extends ScrollView {
+        private final int maxHeight;
+
+        MaxHeightScrollView(Context context, int maxHeight) {
+            super(context);
+            this.maxHeight = maxHeight;
+            setVerticalScrollBarEnabled(true);
+            setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int mode = MeasureSpec.getMode(heightMeasureSpec);
+            int size = MeasureSpec.getSize(heightMeasureSpec);
+            int bounded = mode == MeasureSpec.UNSPECIFIED
+                    ? maxHeight : Math.min(size, maxHeight);
+            super.onMeasure(widthMeasureSpec,
+                    MeasureSpec.makeMeasureSpec(bounded, MeasureSpec.AT_MOST));
+        }
     }
 
     private static void addAction(Activity activity, LinearLayout row, final Dialog dialog,

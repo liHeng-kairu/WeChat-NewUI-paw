@@ -137,16 +137,24 @@ final class UpdateChecker {
                     return;
                 }
                 final boolean[] downloadStarted = {false};
-                Dialog dialog = com.wechatglass.m3.M3EDialog.showMessage(
-                        activity, "此更新修复恶性bug，不可跳过", message,
-                        "下载最新包", () -> {
-                            if (downloadStarted[0]) {
-                                toast(activity, "正在下载最新包…");
-                                return;
-                            }
-                            downloadStarted[0] = startApkDownload(activity, release);
-                        },
-                        null, null, null, null, false, false);
+                final Runnable download = () -> {
+                    if (downloadStarted[0]) {
+                        toast(activity, "正在下载最新包…");
+                        return;
+                    }
+                    downloadStarted[0] = startApkDownload(activity, release);
+                };
+                Dialog dialog;
+                if (Miuix.enabled(activity)) {
+                    dialog = new MiuixUpdateDialog(
+                            activity, "此更新修复恶性bug，不可跳过", message,
+                            "下载最新包", download);
+                } else {
+                    dialog = com.wechatglass.m3.M3EDialog.showMessage(
+                            activity, "此更新修复恶性bug，不可跳过", message,
+                            "下载最新包", download,
+                            null, null, null, null, false, false);
+                }
                 mandatoryDialog = dialog;
                 dialog.setCancelable(false);
                 dialog.setCanceledOnTouchOutside(false);
