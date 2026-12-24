@@ -75,6 +75,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
+    implementation("com.google.android.material:material:1.14.0")
 }
 
 val copyApk = tasks.register<Copy>("copyApk") {
