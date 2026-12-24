@@ -146,9 +146,10 @@ final class UpdateChecker {
                 };
                 Dialog dialog;
                 if (Miuix.enabled(activity)) {
-                    dialog = new MiuixUpdateDialog(
+                    dialog = MiuixDialogs.showMessage(
                             activity, "此更新修复恶性bug，不可跳过", message,
-                            "下载最新包", download);
+                            "下载最新包", download, null, null,
+                            false, false, false);
                 } else {
                     dialog = com.wechatglass.m3.M3EDialog.showMessage(
                             activity, "此更新修复恶性bug，不可跳过", message,

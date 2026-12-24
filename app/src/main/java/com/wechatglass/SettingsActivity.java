@@ -943,6 +943,10 @@ public class SettingsActivity extends ComponentActivity {
     private void showEasterEgg() {
         android.graphics.drawable.Drawable image =
                 getResources().getDrawable(R.drawable.easter_egg, getTheme());
+        if (Miuix.enabled(this)) {
+            MiuixDialogs.showEasterEgg(this, image);
+            return;
+        }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -1702,14 +1706,21 @@ public class SettingsActivity extends ComponentActivity {
 
     /** Red warning shown before the balance card can be enabled. */
     private void showBalanceWarning() {
+        Runnable enable = () -> {
+            balanceCardSwitch.setCheckedNoAnim(true);
+            getSharedPreferences(PREFS, 0).edit()
+                    .putBoolean(KEY_BALANCE_CARD, true).commit();
+            pushConfig();
+        };
+        if (Miuix.enabled(this)) {
+            MiuixDialogs.showMessage(this, "警告",
+                    "开启后会大幅度提高封号风险，如果账号封禁，本模块的开发者概不负责",
+                    "仍然开启", enable, "取消", null, true, true, true);
+            return;
+        }
         com.wechatglass.m3.M3EDialog.showMessage(this, "警告",
                 "开启后会大幅度提高封号风险，如果账号封禁，本模块的开发者概不负责",
-                "仍然开启", () -> {
-                    balanceCardSwitch.setCheckedNoAnim(true);
-                    getSharedPreferences(PREFS, 0).edit()
-                            .putBoolean(KEY_BALANCE_CARD, true).commit();
-                    pushConfig();
-                },
+                "仍然开启", enable,
                 null, null, "取消", null, true);
     }
     /** Keeps the Material Design dependent switches in sync with the mode. */
