@@ -198,13 +198,13 @@ public class SettingsActivity extends ComponentActivity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button stopButton = new Button(this);
+        Button stopButton = newSettingsButton(true);
         stopButton.setText("强制停止微信");
         stopButton.setAllCaps(false);
         stopButton.setTextSize(15f);
         stopButton.setOnClickListener(v -> forceStopWeChat());
         styleButton(stopButton, true);
-        Button openButton = new Button(this);
+        Button openButton = newSettingsButton(false);
         openButton.setText("打开微信");
         openButton.setAllCaps(false);
         openButton.setTextSize(15f);
@@ -265,7 +265,7 @@ public class SettingsActivity extends ComponentActivity {
         addGlassSlider(root, onBg, "折射半径", KEY_GLASS_REFRACTION, 10, 60, 38);
         addGlassSlider(root, onBg, "折射强度", KEY_GLASS_AMOUNT, 50, 200, 140);
         addGlassSlider(root, onBg, "玻璃染色浓度", KEY_GLASS_WASH, 0, 160, 51);
-        Button resetGlass = new Button(this);
+        Button resetGlass = newSettingsButton(false);
         resetGlass.setText("复原默认参数");
         resetGlass.setAllCaps(false);
         resetGlass.setTextSize(15f);
@@ -731,7 +731,7 @@ public class SettingsActivity extends ComponentActivity {
         autoConflictRow.addView(autoConflictSwitch);
         root.addView(autoConflictRow, lp(-1, -2, 0, dp(8)));
 
-        Button conflictButton = new Button(this);
+        Button conflictButton = newSettingsButton(false);
         conflictButton.setText("检测并停用" + NAV_BAR_MODULE);
         conflictButton.setAllCaps(false);
         conflictButton.setTextSize(15f);
@@ -1215,18 +1215,52 @@ public class SettingsActivity extends ComponentActivity {
         int value = getSharedPreferences(PREFS, 0).getInt(key, def);
         value = Math.max(min, Math.min(max, value));
         title.setText(label + "：" + value);
-        M3Slider slider = new M3Slider(this, min, max, value);
-        slider.setOnChange((v, committed) -> {
-            title.setText(label + "：" + v);
-            if (committed) {
-                userToggled = true;
-                getSharedPreferences(PREFS, 0).edit().putInt(key, v).apply();
-                pushConfig();
-            }
-        });
+        com.google.android.material.slider.Slider slider =
+                new com.google.android.material.slider.Slider(this);
+        slider.setValueFrom(min);
+        slider.setValueTo(max);
+        slider.setStepSize(1f);
+        slider.setValue(value);
+        com.wechatglass.m3.M3ColorScheme scheme =
+                com.wechatglass.m3.M3Theme.colors(this);
+        slider.setTrackActiveTintList(
+                android.content.res.ColorStateList.valueOf(scheme.primary));
+        slider.setThumbTintList(
+                android.content.res.ColorStateList.valueOf(scheme.primary));
+        slider.setTrackInactiveTintList(
+                android.content.res.ColorStateList.valueOf(scheme.surfaceContainerHighest));
+        slider.addOnChangeListener((s, v, fromUser) ->
+                title.setText(label + "：" + Math.round(v)));
+        slider.addOnSliderTouchListener(
+                new com.google.android.material.slider.Slider.OnSliderTouchListener() {
+                    @Override
+                    public void onStartTrackingTouch(
+                            com.google.android.material.slider.Slider s) {
+                    }
+
+                    @Override
+                    public void onStopTrackingTouch(
+                            com.google.android.material.slider.Slider s) {
+                        int rounded = Math.round(s.getValue());
+                        userToggled = true;
+                        getSharedPreferences(PREFS, 0).edit()
+                                .putInt(key, rounded).apply();
+                        pushConfig();
+                    }
+                });
         box.addView(title, lp(-1, -2, 0, 0));
         box.addView(slider, lp(-1, -2, 0, 0));
         root.addView(box, lp(-1, -2, 0, dp(6)));
+    }
+
+    private Button newSettingsButton(boolean filled) {
+        if (Miuix.enabled(this)) {
+            return new Button(this);
+        }
+        int style = filled
+                ? com.google.android.material.R.attr.materialButtonStyle
+                : com.google.android.material.R.attr.materialButtonTonalStyle;
+        return new com.google.android.material.button.MaterialButton(this, null, style);
     }
 
     private void styleButton(Button button, boolean filled) {
@@ -1235,6 +1269,16 @@ public class SettingsActivity extends ComponentActivity {
         if (!Miuix.enabled(this)) {
             com.wechatglass.m3.M3ColorScheme scheme =
                     com.wechatglass.m3.M3Theme.colors(this);
+            if (button instanceof com.google.android.material.button.MaterialButton) {
+                com.google.android.material.button.MaterialButton materialButton =
+                        (com.google.android.material.button.MaterialButton) button;
+                materialButton.setBackgroundTintList(
+                        android.content.res.ColorStateList.valueOf(
+                                filled ? scheme.primary : scheme.primaryContainer));
+                materialButton.setTextColor(
+                        filled ? scheme.onPrimary : scheme.onPrimaryContainer);
+                return;
+            }
             button.setTextColor(filled ? scheme.onPrimary : scheme.onPrimaryContainer);
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(filled ? scheme.primary : scheme.primaryContainer);
