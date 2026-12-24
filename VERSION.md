@@ -1,3 +1,20 @@
+# 微信NewUI v1.4.1
+
+- versionCode：`141`
+- versionName：`1.4.1.release`
+- Release tag：`v1.4.1`
+- APK：`wechat-glass-1.4.1.apk`
+- 源码：`wechat-glass-1.4.1-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.4.1 变更
+
+- 修复强制更新弹窗内容过长时底部按钮不可见、无法滚动的问题。
+- 开启 Miuix 设计后，强制更新、警告、彩蛋弹窗全部使用 Miuix 风格。
+- 关于页更新卡片新增「检查更新」按钮，结果用 Android Toast 提示。
+- 「下载最新包」恢复后台下载，并跳转默认浏览器下载页，避免 MIUI 文件管理器接管。
+- 保持旧版 1.3.14 / 1.4.0 Release 不删除。
+
 # 微信NewUI v1.4.0
 
 - versionCode：`140`

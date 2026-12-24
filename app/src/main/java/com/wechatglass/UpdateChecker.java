@@ -277,30 +277,54 @@ final class UpdateChecker {
         }
     }
 
-    /** Opens the default browser's "Downloads" screen so the new task is visible. */
+    /**
+     * Opens the default browser's downloads screen. Chrome's current activity
+     * is {@code ...app.download.home.DownloadActivity}; never fall back to
+     * ACTION_VIEW_DOWNLOADS because MIUI routes that to the file manager.
+     */
     private static void openBrowserDownloads(Activity activity) {
+        String browserPackage = null;
         try {
             Intent probe = new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://www.example.com"));
             ResolveInfo info = activity.getPackageManager().resolveActivity(
                     probe, PackageManager.MATCH_DEFAULT_ONLY);
-            String pkg = info == null || info.activityInfo == null
-                    ? null : info.activityInfo.packageName;
-            if (pkg != null && (pkg.equals("com.android.chrome")
-                    || pkg.startsWith("com.chrome."))) {
-                Intent downloads = new Intent();
-                downloads.setComponent(new ComponentName(pkg,
-                        "org.chromium.chrome.browser.download.DownloadActivity"));
-                downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                activity.startActivity(downloads);
-                return;
+            if (info != null && info.activityInfo != null) {
+                browserPackage = info.activityInfo.packageName;
             }
         } catch (Throwable ignored) {
         }
+        if (browserPackage != null
+                && (browserPackage.equals("com.android.chrome")
+                || browserPackage.equals("com.google.android.apps.chrome")
+                || browserPackage.startsWith("com.chrome."))) {
+            String[] activities = {
+                    "org.chromium.chrome.browser.app.download.home.DownloadActivity",
+                    "org.chromium.chrome.browser.download.DownloadActivity",
+                    "org.chromium.chrome.browser.download.home.DownloadActivity"
+            };
+            for (String name : activities) {
+                try {
+                    Intent downloads = new Intent();
+                    downloads.setComponent(new ComponentName(browserPackage, name));
+                    downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(downloads);
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        // Other browsers expose no stable downloads activity. Open the browser
+        // itself, but never the file manager/shell Downloads screen.
         try {
-            Intent downloads = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
-            downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            activity.startActivity(downloads);
+            if (browserPackage != null) {
+                Intent launch = activity.getPackageManager()
+                        .getLaunchIntentForPackage(browserPackage);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(launch);
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
