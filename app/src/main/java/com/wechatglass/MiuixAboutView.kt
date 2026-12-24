@@ -154,6 +154,11 @@ private fun MiuixAboutPage(version: String) {
             item {
                 Card(insideMargin = PaddingValues(0.dp)) {
                     ArrowPreference(
+                        title = "检查更新",
+                        summary = "检查 GitHub Release 是否有新版本",
+                        onClick = { activity?.let { UpdateChecker.checkNowToast(it) } },
+                    )
+                    ArrowPreference(
                         title = "下载最新包",
                         summary = "从 GitHub Release 直接下载最新 APK",
                         onClick = { activity?.let { UpdateChecker.downloadLatest(it) } },

@@ -30,6 +30,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -102,6 +106,12 @@ private class MiuixDialogWindow(
         setCanceledOnTouchOutside(cancelable)
 
         val compose = ComposeView(activity)
+        // A Dialog's ComposeView is a separate window from the Activity's
+        // decor, so it does not inherit these owners from the view tree.
+        (activity as? LifecycleOwner)?.let { compose.setViewTreeLifecycleOwner(it) }
+        (activity as? SavedStateRegistryOwner)?.let {
+            compose.setViewTreeSavedStateRegistryOwner(it)
+        }
         setContentView(compose)
         compose.setContent {
             val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()

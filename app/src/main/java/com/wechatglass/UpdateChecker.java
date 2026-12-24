@@ -69,6 +69,34 @@ final class UpdateChecker {
         check(activity, true);
     }
 
+    /** About-page button: always report the result with a plain Android Toast. */
+    static void checkNowToast(final Activity activity) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Release release = fetch();
+                final boolean fetched = release != null;
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) {
+                            return;
+                        }
+                        if (!fetched) {
+                            toast(activity, "检查更新失败：网络不可用或被系统限制");
+                            return;
+                        }
+                        if (ModuleVersion.CODE >= release.code) {
+                            toast(activity, "已经是最新版本");
+                        } else {
+                            toast(activity, "检测到新版本，可前往下载");
+                        }
+                    }
+                });
+            }
+        }, "wxglass-update").start();
+    }
+
     private static void check(final Activity activity, final boolean manual) {
         new Thread(new Runnable() {
             @Override
