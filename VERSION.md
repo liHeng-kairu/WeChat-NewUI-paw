@@ -1,3 +1,19 @@
+# 微信NewUI v1.4.2
+
+- versionCode：`141`（当前测试构建；正式发布改为 `142`）
+- versionName：`1.4.2.release`
+- Release tag：`v1.4.2`
+- 更新属性：**可跳过更新**
+- APK：`wechat-glass-1.4.2.apk`
+- 源码：`wechat-glass-1.4.2-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.4.2 变更
+
+- 项目开源协议由 Apache-2.0 改为 GPL-3.0。
+- 关于页组件贡献者新增 WeKit（`https://github.com/Ujhhgtg/WeKit`），组件贡献者头像统一圆形裁剪。
+- 保持旧版 1.3.14 / 1.4.0 / 1.4.1 Release 不删除。
+
 # 微信NewUI v1.4.1
 
 - versionCode：`141`
