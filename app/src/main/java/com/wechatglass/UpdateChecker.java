@@ -3,11 +3,8 @@ package com.wechatglass;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.DownloadManager;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -234,6 +231,19 @@ final class UpdateChecker {
             toast(activity, "最新版本没有可下载的 APK");
             return false;
         }
+        // Let the default browser handle the direct APK URL. This is the
+        // standard ACTION_VIEW path; Chrome decides to download from the
+        // response headers/MIME type.
+        try {
+            Intent browser = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(release.apkUrl));
+            browser.addCategory(Intent.CATEGORY_BROWSABLE);
+            activity.startActivity(browser);
+            toast(activity, "正在浏览器中下载最新包");
+            return true;
+        } catch (Throwable throwable) {
+            android.util.Log.e("WeChatGlassUpdate", "browser download failed", throwable);
+        }
         try {
             String fileName = Uri.parse(release.apkUrl).getLastPathSegment();
             if (fileName == null
@@ -260,72 +270,12 @@ final class UpdateChecker {
             request.setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS, fileName);
             manager.enqueue(request);
-            toast(activity, "开始下载最新包：" + fileName);
-            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        openBrowserDownloads(activity);
-                    }
-                }
-            }, 150L);
+            toast(activity, "已开始下载，请在通知栏查看：" + fileName);
             return true;
         } catch (Throwable throwable) {
             android.util.Log.e("WeChatGlassUpdate", "download failed", throwable);
             toast(activity, "下载最新包失败");
             return false;
-        }
-    }
-
-    /**
-     * Opens the default browser's downloads screen. Chrome's current activity
-     * is {@code ...app.download.home.DownloadActivity}; never fall back to
-     * ACTION_VIEW_DOWNLOADS because MIUI routes that to the file manager.
-     */
-    private static void openBrowserDownloads(Activity activity) {
-        String browserPackage = null;
-        try {
-            Intent probe = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://www.example.com"));
-            ResolveInfo info = activity.getPackageManager().resolveActivity(
-                    probe, PackageManager.MATCH_DEFAULT_ONLY);
-            if (info != null && info.activityInfo != null) {
-                browserPackage = info.activityInfo.packageName;
-            }
-        } catch (Throwable ignored) {
-        }
-        if (browserPackage != null
-                && (browserPackage.equals("com.android.chrome")
-                || browserPackage.equals("com.google.android.apps.chrome")
-                || browserPackage.startsWith("com.chrome."))) {
-            String[] activities = {
-                    "org.chromium.chrome.browser.app.download.home.DownloadActivity",
-                    "org.chromium.chrome.browser.download.DownloadActivity",
-                    "org.chromium.chrome.browser.download.home.DownloadActivity"
-            };
-            for (String name : activities) {
-                try {
-                    Intent downloads = new Intent();
-                    downloads.setComponent(new ComponentName(browserPackage, name));
-                    downloads.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    activity.startActivity(downloads);
-                    return;
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        // Other browsers expose no stable downloads activity. Open the browser
-        // itself, but never the file manager/shell Downloads screen.
-        try {
-            if (browserPackage != null) {
-                Intent launch = activity.getPackageManager()
-                        .getLaunchIntentForPackage(browserPackage);
-                if (launch != null) {
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    activity.startActivity(launch);
-                }
-            }
-        } catch (Throwable ignored) {
         }
     }
 
