@@ -1,5 +1,26 @@
 # Third-party notices
 
+This project is licensed under the Apache License 2.0; see [LICENSE](LICENSE).
+
+## Miuix
+
+- Project: <https://github.com/compose-miuix-ui/miuix>
+- Organization: compose-miuix-ui
+- Maintainer: YuKongA
+- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+
+## Material Components for Android
+
+- Project: <https://github.com/material-components/material-components-android>
+- Organization: Google / material-components
+- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+
+## blur-engine
+
+- Project: <https://github.com/MrSluffy/blur-engine>
+- Author: MrSluffy
+- License: Apache License 2.0 (full text in [LICENSE](LICENSE))
+
 ## WeChat-LiquidGlass
 
 - Project: <https://github.com/liuran001/WeChat-LiquidGlass>

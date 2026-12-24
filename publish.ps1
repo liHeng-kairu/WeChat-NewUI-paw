@@ -26,7 +26,7 @@ foreach ($dir in 'app', 'docs', 'gradle') {
 }
 $rootFiles = @(
     'build.ps1', 'README.md', 'BACKUP.md', 'HANDOFF.md', 'VERSION.md',
-    'THIRD_PARTY_NOTICES.md', '.gitignore', 'debug.keystore',
+    'THIRD_PARTY_NOTICES.md', 'LICENSE', '.gitignore', 'debug.keystore',
     'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties',
     'gradlew', 'gradlew.bat'
 )

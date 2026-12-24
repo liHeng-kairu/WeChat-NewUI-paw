@@ -1,3 +1,21 @@
+# 微信NewUI v1.4.0
+
+- versionCode：`140`
+- versionName：`1.4.0.release`
+- Release tag：`v1.4.0`
+- APK：`wechat-glass-1.4.0.apk`
+- 源码：`wechat-glass-1.4.0-source.zip`
+- 作用域：仅 `com.tencent.mm`（微信）
+
+## 1.4.0 变更
+
+- App 接入 Miuix 0.9.5-rc06：关于页、液态玻璃设置页改为 Miuix Compose。
+- 关于页组件致谢与链接更新：miuix、material-components、WeChat-LiquidGlass、blur-engine、Android Liquid Glass。
+- Material 模式接入 Material Components 1.14.0，使用 Material 3 Expressive 主题、动画开关/滑块/按钮。
+- 新增「统一分组会话列表」原生支持，移到「其他」页并提示需要重启微信。
+- 修复原生选择器显示时机、宽度、状态栏颜色、冷启动高度、消息气泡分组与约束等问题。
+- 组件贡献者头像与致谢、启动器语言、GitHub 所属名等同步更新。
+
 # 微信NewUI v1.3.14
 
 - versionCode：`22`
