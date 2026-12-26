@@ -30,7 +30,7 @@ import java.util.WeakHashMap;
  * bar, plus transparent status bar. Only the home ActionBar and list padding are
  * touched.
  */
-final class HomeGlassHook {
+public final class HomeGlassHook {
 
     private static final String TAG = "WeChatGlassHome";
     private static final boolean DEBUG_HIDE_OVERLAY = false;
@@ -125,12 +125,31 @@ final class HomeGlassHook {
             lastTab = tab;
         }
         if (bottomTab == tab) {
+            // Returning from 服务 makes WeChat call setTo(3) while the value is
+            // already 3. Do not drop that call: MoreTabUI may rebuild its
+            // container right after it and drop the MD page. Re-sync after the
+            // rebuild instead of waiting for a tab value that never changes.
+            if (tab > 0) {
+                for (HomeGlassHook hook : INSTANCES.values()) {
+                    try {
+                        hook.scheduleMdResync();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
             return;
         }
         bottomTab = tab;
         for (HomeGlassHook hook : INSTANCES.values()) {
             try {
-                hook.updateTabState();
+                if (hook.currentTabIndex() == tab) {
+                    hook.updateTabState();
+                } else {
+                    // The tab bar changed before the Pager did. Do not let
+                    // updateTabState's strong Pager signal immediately undo the
+                    // tab the host just selected; verify/correct the Pager first.
+                    hook.scheduleMdResync();
+                }
             } catch (Throwable ignored) {
             }
         }
@@ -143,6 +162,21 @@ final class HomeGlassHook {
      * full-screen page does not.
      */
     static int tabToKeepOnProgrammaticZero(View tabView) {
+        return programmaticReturnTab();
+    }
+
+    /**
+     * Also protect the Pager itself. WeChat's return path can call
+     * {@code ViewPager.setCurrentItem(0)} separately from the bottom-tab
+     * {@code setTo(0)} call; swallowing only the latter still leaves the Pager
+     * (and therefore the visible page) on tab 0. This is used by the existing
+     * pager intercept in TabBarBridge.
+     */
+    public static int tabToKeepOnProgrammaticPager(int targetTab) {
+        return targetTab == 0 ? programmaticReturnTab() : -1;
+    }
+
+    private static int programmaticReturnTab() {
         if (bottomTab <= 0) {
             return -1;
         }
@@ -311,12 +345,38 @@ final class HomeGlassHook {
     /** 8.0.81+ home list can be a RecyclerView instead of ConversationListView. */
     private ViewGroup homeListAnchor;
     private View taskBarContainer;
+    /** Original chrome of TaskBarContainer's fake top bar (field o). */
+    private int taskBarFakeHeight = Integer.MIN_VALUE;
+    private int taskBarFakeVisibility = View.VISIBLE;
+    private float taskBarFakeAlpha = 1f;
     private boolean miniProgramShown;
     private int miniHits;
     private long attachedAt;
     private View topMask;
     private int tabMode; // 0 = full, 1 = title only, 2 = no bar
     private int actionBarHeight;
+    /** Native chrome saved before the home page turns the ActionBar invisible. */
+    private Drawable actionBarOriginalBackground;
+    private float actionBarOriginalElevation;
+    private Drawable toolbarOriginalBackground;
+    private float toolbarOriginalElevation;
+    private Drawable leftViewOriginalBackground;
+    private float leftViewOriginalElevation;
+    private boolean nativeBarChromeActive;
+    private boolean tabSignalMismatchLogged;
+
+    /** Native bar visibility/alpha captured before the home hook hides it. */
+    private final WeakHashMap<View, BarState> hiddenNativeBars = new WeakHashMap<>();
+
+    private static final class BarState {
+        final int visibility;
+        final float alpha;
+
+        BarState(int visibility, float alpha) {
+            this.visibility = visibility;
+            this.alpha = alpha;
+        }
+    }
     private int legacyTopInset;
     private boolean legacyRemoved;
     private View frostedContent;
@@ -332,12 +392,72 @@ final class HomeGlassHook {
     private boolean embeddedChatActive;
     private boolean launcherResumed;
     private final UiStateArbiter uiState = new UiStateArbiter();
+    private boolean indexFallbackApplied;
     private long lastGeometrySignature = Long.MIN_VALUE;
+    private String lastStatusLayerLog;
+    private int lastWindowStatusBarColor = Integer.MIN_VALUE;
+
+    private final Runnable mdResync = new Runnable() {
+        @Override
+        public void run() {
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                    || !launcherResumed || embeddedChatActive) {
+                return;
+            }
+            refreshPagerReference();
+            // A tab-bar callback can arrive before the Pager finishes moving.
+            // If the Pager is still on the old page, correct it before the
+            // strong Pager signal in updateTabState is allowed to win.
+            final int desired = bottomTab;
+            if (desired > 0 && pagerView != null && pagerView.isAttachedToWindow()) {
+                int current = currentTabIndex();
+                if (current >= 0 && current != desired) {
+                    try {
+                        XposedHelpers.callMethod(
+                                pagerView, "setCurrentItem", desired, true);
+                        if (HookConfig.debugModeEnabled(activity)) {
+                            android.util.Log.i(TAG, "MD pager fix "
+                                    + current + " -> " + desired);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            // The native tab (MoreTabUI) can rebuild its fragment/container while
+            // the pager stays on tab 3. That rebuild detaches or covers the MD
+            // page, so re-run show(3) after it settles instead of relying on a
+            // tab-change callback that will never happen.
+            updateTabState();
+            // updateTabState() resolves the tab through several fallback
+            // signals. The tab bar can already be on 3 while one of those
+            // signals is briefly unavailable, so explicitly re-show the tab the
+            // host was told to keep.
+            if (pages != null && bottomTab > 0) {
+                pages.show(bottomTab);
+            }
+            if (HookConfig.debugModeEnabled(activity)) {
+                android.util.Log.i(TAG, "MD resync tab=" + bottomTab);
+            }
+        }
+    };
+
+    private void scheduleMdResync() {
+        handler.removeCallbacks(mdResync);
+        handler.postDelayed(mdResync, 250L);
+        handler.postDelayed(mdResync, 700L);
+        handler.postDelayed(mdResync, 1200L);
+    }
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             if (!installed) {
+                return;
+            }
+            if (!launcherResumed) {
+                // A full ChattingUI is on top: keep only a low-frequency
+                // fallback instead of scanning the hidden home list every 600ms.
+                handler.postDelayed(this, 3000L);
                 return;
             }
             UiStateSnapshot snapshot = captureUiSnapshot();
@@ -352,7 +472,7 @@ final class HomeGlassHook {
             } else if (embeddedVisible) {
                 // LauncherUI's status-bar frame otherwise paints an opaque
                 // strip over the embedded chat's top progressive blur.
-                clearStatusBarScrim();
+                clearStatusBarScrim("embedded-tick");
                 handler.postDelayed(this, 600L);
                 return;
             }
@@ -366,20 +486,38 @@ final class HomeGlassHook {
                 }
             }
             suppressTaskBarHeader();
-            clearStatusBarScrim();
+            if (allowNativeBars()) {
+                applyNativeStatusBar();
+                ensureNativeListTopInset();
+            }
+            clearStatusBarScrim("tick");
             if (tabMode == 0) {
                 // WeChat repaints the status strip on resume/scroll; re-clear it
                 // on the existing tick instead of hooking its setter.
                 paintStatusStrip();
             }
+            checkWindowStatusBarColor();
+            applyMdStatusBarTransparent(bottomTab);
             if (homeListView != null) {
                 // WeChat can replace the adapter again on resume; this is a
                 // cheap identity check, not a re-wrap.
                 HomeConversationFilter.attach(homeListView);
-            } else if (homeListAnchor != null && HookConfig.nativeList(activity)) {
-                // 8.0.81's native home is a RecyclerView; attach its adapter so
-                // category changes can refresh the filtered source.
+            } else if (homeListAnchor != null) {
+                // 8.0.81's native home is a RecyclerView. Attach its adapter in
+                // both modes: with MD on, the hidden native list still provides
+                // the real long-click model; category switches must refresh it
+                // too or some group chats disappear from the menu lookup.
                 HomeConversationFilter.attachNative(homeListAnchor);
+            }
+            if (ConversationIndex.failed() && !indexFallbackApplied) {
+                indexFallbackApplied = true;
+                android.util.Log.w("WeChatGlass", "HL index unavailable; showing WeChat's own list");
+                updateTabState();
+            }
+            if (ConversationIndex.loaded() && indexFallbackApplied) {
+                indexFallbackApplied = false;
+                Log.i(TAG, "HL index recovered; restoring the MD list");
+                updateTabState();
             }
             if (categoryPage != null && ConversationIndex.loaded()) {
                 // The index loads on a background thread; the first show() can
@@ -568,7 +706,7 @@ final class HomeGlassHook {
         Log.i(TAG, "embedded chat " + (active ? "active" : "inactive")
                 + " pagerShown=" + (pagerView != null && pagerView.isShown()));
         if (active) {
-            clearStatusBarScrim();
+            clearStatusBarScrim("embedded");
             if (overlay != null) {
                 overlay.setVisibility(View.GONE);
             }
@@ -616,6 +754,25 @@ final class HomeGlassHook {
         }
         HomeGlassHook hook = INSTANCES.get(context);
         return hook != null && hook.embeddedChatActive;
+    }
+
+    /**
+     * Context-aware interceptor state for the global ActionBar visibility hook.
+     * The home tab and the Material-on pages keep the native bar hidden; the
+     * native 通讯录 / 发现 pages must be allowed to show it again.
+     */
+    static boolean isNativeBarAllowed(android.content.Context context) {
+        while (context instanceof android.content.ContextWrapper) {
+            if (context instanceof Activity) {
+                break;
+            }
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        if (!(context instanceof Activity)) {
+            return false;
+        }
+        HomeGlassHook hook = INSTANCES.get(context);
+        return hook != null && hook.allowNativeBars();
     }
 
     /**
@@ -753,14 +910,22 @@ final class HomeGlassHook {
         HomeGlassHook hook = INSTANCES.get(activity);
         if (hook != null) {
             hook.launcherResumed = true;
+            hook.handler.removeCallbacks(hook.tick);
+            hook.handler.postDelayed(hook.tick, 0L);
             if (hook.embeddedChatActive) {
                 return;
             }
-            // Transparency is a home-tab-only behaviour; leave WeChat's own
-            // status bar colour untouched on the other tabs.
+            hook.refreshPagerReference();
+            // Returning from a full-screen page (service, album, etc.) can
+            // rebuild MoreTabUI's container without changing the pager tab.
+            // Re-apply the MD host after the rebuild has settled.
+            hook.scheduleMdResync();
+            // Home is transparent; MD pages must also stay transparent because
+            // WeChat otherwise repaints their window status bar #EDEDED.
             if (bottomTab <= 0) {
                 hook.applyStatusBar(false);
             }
+            hook.applyMdStatusBarTransparent(bottomTab);
             hook.logResumeState();
         }
     }
@@ -886,6 +1051,182 @@ final class HomeGlassHook {
      */
     private static final int BAR_GUARD_TAG_KEY = 0x7F0A7778;
 
+    /**
+     * Strong signal: the live pager's current item. A detached pager can keep
+     * reporting the tab it had before the Activity rebuilt its view tree, so
+     * attachment is part of the signal.
+     */
+    private int strongTabSignal() {
+        if (pagerView == null || !pagerView.isAttachedToWindow()) {
+            return -1;
+        }
+        try {
+            Object item = XposedHelpers.callMethod(pagerView, "getCurrentItem");
+            if (item instanceof Integer) {
+                int tab = (Integer) item;
+                if (tab >= 0 && tab <= 3) {
+                    return tab;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return -1;
+    }
+
+    /** Weak signal: the last tab updateTabState observed. */
+    private int weakTabSignal() {
+        return (bottomTab >= 0 && bottomTab <= 3) ? bottomTab : -1;
+    }
+
+    /** Weakest signal: the title WeChat is painting in the shared ActionBar. */
+    private int titleTabSignal() {
+        String text = titleView instanceof TextView
+                ? String.valueOf(((TextView) titleView).getText()) : "";
+        String t = text.trim();
+        if (t.contains("通讯录") || t.contains("通訊錄") || t.contains("連絡先")
+                || t.equalsIgnoreCase("Contacts")) {
+            return 1;
+        }
+        if (t.contains("发现") || t.contains("發現") || t.contains("発見")
+                || t.equalsIgnoreCase("Discover")) {
+            return 2;
+        }
+        if (t.equals("我") || t.equals("自分")
+                || t.equalsIgnoreCase("Me") || t.equalsIgnoreCase("Mine")) {
+            return 3;
+        }
+        if (t.equals("微信") || t.equalsIgnoreCase("WeChat")
+                || t.equalsIgnoreCase("Weixin")) {
+            return 0;
+        }
+        return -1;
+    }
+
+    /**
+     * Combines strong/weak tab evidence. The live pager wins; bottomTab and the
+     * painted title only cover the window before the pager is attached.
+     */
+    private int resolveTabSignal() {
+        int strong = strongTabSignal();
+        int weak = weakTabSignal();
+        if (strong >= 0) {
+            if (weak >= 0 && weak != strong && !tabSignalMismatchLogged) {
+                tabSignalMismatchLogged = true;
+                Log.i(TAG, "tab signal mismatch strong=" + strong + " weak=" + weak);
+            }
+            return strong;
+        }
+        if (weak >= 0) {
+            return weak;
+        }
+        return titleTabSignal();
+    }
+
+    /**
+     * Interceptor policy. With Material Design off, 通讯录/发现 must be
+     * WeChat's original pages, including the native ActionBar. The home tab
+     * stays hooked, and with Material Design on the custom pages own their
+     * headers so the native bar remains hidden.
+     */
+    private boolean allowNativeBars() {
+        if (embeddedChatActive) {
+            return false;
+        }
+        if (!HookConfig.nativeList(activity)) {
+            return false;
+        }
+        int tab = resolveTabSignal();
+        return tab == 1 || tab == 2;
+    }
+
+    /** Swaps the shared ActionBar between home glass chrome and native chrome. */
+    private void applyNativeBarChrome(boolean nativeChrome) {
+        if (nativeBarChromeActive == nativeChrome) {
+            return;
+        }
+        nativeBarChromeActive = nativeChrome;
+        if (nativeChrome) {
+            // Give every bar the home hook hid back exactly the visibility and
+            // alpha WeChat had before the hide. Per-view state is essential:
+            // ActionMenuViews and page-owned Toolbars are not all meant to be
+            // visible on every tab.
+            for (Map.Entry<View, BarState> entry : hiddenNativeBars.entrySet()) {
+                View bar = entry.getKey();
+                BarState state = entry.getValue();
+                if (bar == null || state == null) {
+                    continue;
+                }
+                if (bar.getVisibility() != state.visibility) {
+                    bar.setVisibility(state.visibility);
+                }
+                if (bar.getAlpha() != state.alpha) {
+                    bar.setAlpha(state.alpha);
+                }
+            }
+            hiddenNativeBars.clear();
+            Ui.restoreActionBarBackground(actionBar, actionBarOriginalBackground,
+                    actionBarOriginalElevation);
+            restoreChrome(toolbar, toolbarOriginalBackground, toolbarOriginalElevation);
+            restoreChrome(leftView, leftViewOriginalBackground, leftViewOriginalElevation);
+        } else {
+            Ui.clearActionBarBackground(actionBar);
+            Ui.transparent(toolbar);
+            Ui.transparent(leftView);
+        }
+    }
+
+    private static void restoreChrome(View view, Drawable background, float elevation) {
+        if (view == null) {
+            return;
+        }
+        view.setBackground(background);
+        if (Build.VERSION.SDK_INT >= 21) {
+            view.setElevation(elevation);
+        }
+        view.invalidate();
+    }
+
+    /**
+     * Interceptor for every native bar visibility path (layout listeners,
+     * pre-draw refresh and updateTabState). It either restores WeChat's bar or
+     * applies the home/M3 hide policy.
+     */
+    private void interceptNativeBar(View view) {
+        if (view == null || embeddedChatActive) {
+            return;
+        }
+        boolean allow = allowNativeBars();
+        if (allow) {
+            // applyNativeBarChrome restores every bar this hook hid to the
+            // exact state WeChat had before we touched it.
+            applyNativeBarChrome(true);
+            if (view == actionBar || view == toolbar) {
+                if (view.getVisibility() != View.VISIBLE) {
+                    view.setVisibility(View.VISIBLE);
+                }
+                if (view.getAlpha() != 1f) {
+                    view.setAlpha(1f);
+                }
+            }
+        } else {
+            if (view.getVisibility() != View.GONE || view.getAlpha() != 0f) {
+                logStatusLayers("bar-intercept "
+                        + view.getClass().getSimpleName());
+            }
+            if (!hiddenNativeBars.containsKey(view)) {
+                hiddenNativeBars.put(view,
+                        new BarState(view.getVisibility(), view.getAlpha()));
+            }
+            applyNativeBarChrome(false);
+            if (view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
+            }
+            if (view.getAlpha() != 0f) {
+                view.setAlpha(0f);
+            }
+        }
+    }
+
     private final View.OnLayoutChangeListener barGuardListener = new View.OnLayoutChangeListener() {
         @Override
         public void onLayoutChange(View v, int left, int top, int right, int bottom,
@@ -893,12 +1234,7 @@ final class HomeGlassHook {
             if (embeddedChatActive) {
                 return;
             }
-            if (v.getVisibility() != View.GONE) {
-                v.setVisibility(View.GONE);
-            }
-            if (v.getAlpha() != 0f) {
-                v.setAlpha(0f);
-            }
+            interceptNativeBar(v);
         }
     };
 
@@ -928,19 +1264,14 @@ final class HomeGlassHook {
         if (name.contains("ActionBarContainer")
                 || name.endsWith(".Toolbar")
                 || name.contains("ActionMenuView")) {
-            if (view.getVisibility() != View.GONE) {
-                view.setVisibility(View.GONE);
-            }
-            if (view.getAlpha() != 0f) {
-                view.setAlpha(0f);
-            }
-            if (!Boolean.TRUE.equals(view.getTag(BAR_GUARD_TAG_KEY))) {
-                view.setTag(BAR_GUARD_TAG_KEY, Boolean.TRUE);
-                view.addOnLayoutChangeListener(barGuardListener);
-            }
             if (name.contains("ActionBarContainer")
                     && (actionBar == null || !actionBar.isAttachedToWindow())) {
                 actionBar = view;
+            }
+            interceptNativeBar(view);
+            if (!Boolean.TRUE.equals(view.getTag(BAR_GUARD_TAG_KEY))) {
+                view.setTag(BAR_GUARD_TAG_KEY, Boolean.TRUE);
+                view.addOnLayoutChangeListener(barGuardListener);
             }
         }
         // Skip heavy list/self-built subtrees, but allow descending through
@@ -978,6 +1309,34 @@ final class HomeGlassHook {
         });
     }
 
+    /**
+     * The WeChat storage kernel can initialize later than the first 2.5s on
+     * some ROMs. Retry with bounded exponential backoff instead of turning one
+     * early failure into a permanent native-list fallback.
+     */
+    private void startIndexLoad(final ClassLoader cl, final int attempt) {
+        if (!installed || activity == null || ConversationIndex.loaded()) {
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                ConversationIndex.load(cl);
+                if (ConversationIndex.loaded() || attempt >= 8) {
+                    return;
+                }
+                final int next = attempt + 1;
+                long delay = Math.min(30000L, 2000L << Math.min(attempt, 4));
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        startIndexLoad(cl, next);
+                    }
+                }, delay);
+            }
+        }, "wxglass-index-" + attempt).start();
+    }
+
     private boolean tryInstall() {
         if (installed) {
             return true;
@@ -997,13 +1356,7 @@ final class HomeGlassHook {
                 if (embeddedChatActive) {
                     return;
                 }
-                if (actionBar != null && actionBar.getVisibility() != View.GONE) {
-                    actionBar.setAlpha(0f);
-                    actionBar.setVisibility(View.GONE);
-                    if (toolbar != null && toolbar != actionBar) {
-                        toolbar.setVisibility(View.GONE);
-                    }
-                }
+                interceptNativeBar(actionBar);
             }
         });
         // The layout listener still lets one frame through on a freshly created
@@ -1031,15 +1384,28 @@ final class HomeGlassHook {
 
         applyStatusBar();
         
+        actionBarOriginalBackground = actionBar.getBackground();
+        actionBarOriginalElevation = actionBar.getElevation();
+        if (toolbar != null) {
+            toolbarOriginalBackground = toolbar.getBackground();
+            toolbarOriginalElevation = toolbar.getElevation();
+        }
         Ui.clearActionBarBackground(actionBar);
         Ui.transparent(toolbar);
 
         titleView = findTitleView();
         leftView = findLeftView();
         rightView = findRightView();
+        if (leftView != null) {
+            leftViewOriginalBackground = leftView.getBackground();
+            leftViewOriginalElevation = leftView.getElevation();
+        }
         Ui.transparent(leftView);
 
         View rightGroup = toolbar.findViewById(Ui.wechatId(activity, "cor", 0x7f0a183e));
+        if (!isActionButtonGroup(rightGroup)) {
+            rightGroup = findActionButtonGroup(toolbar);
+        }
         if (rightGroup instanceof ViewGroup) {
             ViewGroup rg = (ViewGroup) rightGroup;
             if (rg.getChildCount() > 0) {
@@ -1114,6 +1480,12 @@ final class HomeGlassHook {
         FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, actionBarHeight);
         overlayParams.gravity = Gravity.TOP;
+        // The list scrolls under the floating bar. Without a scrim the rows ran
+        // straight through the switcher, the chips and the status bar.
+        int surface = com.wechatglass.m3.M3Theme.colors(activity).surface & 0x00FFFFFF;
+        overlay.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF000000 | surface, 0xEB000000 | surface, surface}));
         ((ViewGroup) decor).addView(overlay, overlayParams);
 
         leftChip = new GlassChipView(activity, renderer, chipHeight / 2f, tint, border);
@@ -1246,12 +1618,7 @@ final class HomeGlassHook {
         decor.postDelayed(new Runnable() {
             @Override
             public void run() {
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        ConversationIndex.load(indexLoader);
-                    }
-                }, "wxglass-index").start();
+                startIndexLoad(indexLoader, 0);
             }
         }, 2500L);
         if (list != null && list.getParent() instanceof ViewGroup) {
@@ -1454,19 +1821,31 @@ final class HomeGlassHook {
      * background, so zeroing the colour is the only way to hide it without a
      * draw hook.
      */
-    private void clearStatusBarScrim() {
+    private void clearStatusBarScrim(String source) {
         if (decor == null) {
             return;
         }
         View scrim = Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
         if (scrim == null) {
+            logStatusLayers("scrim-missing " + source);
             return;
         }
         try {
-            if (readIntField(scrim, "i") != 0) {
+            int color = readIntField(scrim, "i");
+            int foreground = readIntField(scrim, "m");
+            boolean changed = color != 0 || foreground != 0
+                    || scrim.getBackground() != null
+                    || scrim.getPaddingTop() != 0 || scrim.getPaddingBottom() != 0;
+            if (changed) {
+                // Log the native strip's own colour before clearing it. This is
+                // what tells us whether WeChat repainted the top after a tab
+                // switch or an ActionBar restore.
+                logStatusLayers("scrim-before " + source);
+            }
+            if (color != 0) {
                 setField(scrim, "i", 0);
             }
-            if (readIntField(scrim, "m") != 0) {
+            if (foreground != 0) {
                 setField(scrim, "m", 0);
             }
             if (scrim.getBackground() != null) {
@@ -1476,6 +1855,104 @@ final class HomeGlassHook {
             // strip is where the grey band shows once the colour is cleared.
             if (scrim.getPaddingTop() != 0 || scrim.getPaddingBottom() != 0) {
                 scrim.setPadding(0, 0, 0, 0);
+            }
+            if (changed) {
+                logStatusLayers("scrim-after " + source);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Debug-only snapshot of everything that can paint the top band: the
+     * window colour, WeChat's DrawStatusBarFrameLayout scrim (i/m paint colours
+     * and background), the native ActionBar/Toolbar and the TaskBar container.
+     * The state part is deduplicated; different call sources still log so the
+     * last writer and its timing can be reconstructed from one logcat capture.
+     */
+    private void logStatusLayers(String source) {
+        if (activity == null || decor == null
+                || !HookConfig.debugModeEnabled(activity)) {
+            return;
+        }
+        try {
+            Window window = activity.getWindow();
+            View scrim = Ui.findByClassContains(decor, "DrawStatusBarFrameLayout");
+            View taskBar = Ui.findByClassContains(decor, "TaskBarContainer");
+            String signature = "statuslayer source=" + source
+                    + " tab=" + bottomTab
+                    + " nativeList=" + HookConfig.nativeList(activity)
+                    + " embedded=" + embeddedChatActive
+                    + " window=0x" + Integer.toHexString(window.getStatusBarColor())
+                    + " nav=0x" + Integer.toHexString(window.getNavigationBarColor())
+                    + " ui=0x" + Integer.toHexString(decor.getSystemUiVisibility())
+                    + " scrim=" + describeStatusLayer(scrim, true)
+                    + " actionBar=" + describeStatusLayer(actionBar, false)
+                    + " toolbar=" + (toolbar == actionBar
+                            ? "same" : describeStatusLayer(toolbar, false))
+                    + " taskBar=" + describeStatusLayer(taskBar, false);
+            if (signature.equals(lastStatusLayerLog)) {
+                return;
+            }
+            lastStatusLayerLog = signature;
+            Log.i("WeChatGlassStatusBar", signature);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private String describeStatusLayer(View view, boolean scrim) {
+        if (view == null) {
+            return "null";
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(view.getClass().getSimpleName())
+                .append('@').append(Integer.toHexString(System.identityHashCode(view)))
+                .append(" vis=").append(view.getVisibility())
+                .append(" a=").append(view.getAlpha())
+                .append(" h=").append(view.getHeight())
+                .append(" ty=").append(view.getTranslationY())
+                .append(" attached=").append(view.isAttachedToWindow())
+                .append(" bg=").append(describeBg(view.getBackground()));
+        if (scrim) {
+            out.append(" i=0x").append(Integer.toHexString(readIntField(view, "i")))
+                    .append(" m=0x").append(Integer.toHexString(readIntField(view, "m")))
+                    .append(" padT=").append(view.getPaddingTop())
+                    .append(" padB=").append(view.getPaddingBottom());
+        }
+        return out.toString();
+    }
+
+    /** Called from the ActionBarContainer.setVisibility hook when WeChat tries to show it. */
+    static void logBarReviveState(View bar) {
+        if (bar == null) {
+            return;
+        }
+        android.content.Context context = bar.getContext();
+        int guard = 0;
+        while (context instanceof android.content.ContextWrapper
+                && !(context instanceof Activity) && guard++ < 8) {
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        if (!(context instanceof Activity)) {
+            return;
+        }
+        HomeGlassHook hook = INSTANCES.get(context);
+        if (hook != null) {
+            hook.logStatusLayers("bar-revive " + bar.getClass().getSimpleName());
+        }
+    }
+
+    /** Logs the window status-bar colour when a 600ms tick observes a change. */
+    private void checkWindowStatusBarColor() {
+        if (activity == null || decor == null
+                || !HookConfig.debugModeEnabled(activity)) {
+            return;
+        }
+        try {
+            int color = activity.getWindow().getStatusBarColor();
+            if (color != lastWindowStatusBarColor) {
+                lastWindowStatusBarColor = color;
+                logStatusLayers("window-color 0x" + Integer.toHexString(color));
             }
         } catch (Throwable ignored) {
         }
@@ -1522,8 +1999,19 @@ final class HomeGlassHook {
         if (taskBar == null) {
             return;
         }
+        if (allowNativeBars()) {
+            // 通讯录 / 发现 in native mode use WeChat's own TaskBar header.
+            restoreTaskBarHeader(taskBar);
+            ensureNativeListTopInset();
+            return;
+        }
         boolean otherTab = currentTab() > 0;
         if (otherTab) {
+            if (taskBar.getVisibility() != View.GONE
+                    || taskBar.getAlpha() != 0f
+                    || taskBar.getTranslationY() != -taskBar.getHeight()) {
+                logStatusLayers("taskbar-revive tab=" + bottomTab);
+            }
             // WeChat re-shows this header from its own scroll/animation code, so
             // GONE alone is not enough: also fade it out and push it off-screen.
             if (taskBar.getVisibility() != View.GONE) {
@@ -1541,6 +2029,88 @@ final class HomeGlassHook {
             taskBar.setVisibility(View.VISIBLE);
             taskBar.setAlpha(1f);
             taskBar.setTranslationY(0f);
+        }
+    }
+
+    /** Restore the native TaskBar header that the home hook previously killed. */
+    private void restoreTaskBarHeader(View taskBar) {
+        if (taskBar == null) {
+            return;
+        }
+        if (taskBar.getVisibility() != View.VISIBLE) {
+            taskBar.setVisibility(View.VISIBLE);
+        }
+        if (taskBar.getAlpha() != 1f) {
+            taskBar.setAlpha(1f);
+        }
+        if (taskBar.getTranslationY() != 0f) {
+            taskBar.setTranslationY(0f);
+        }
+        taskBarSuppressed = false;
+        if (taskBarFakeHeight == Integer.MIN_VALUE) {
+            return;
+        }
+        Object fake = getField(taskBar, "o");
+        if (!(fake instanceof View)) {
+            return;
+        }
+        View fakeBar = (View) fake;
+        if (fakeBar.getVisibility() != taskBarFakeVisibility) {
+            fakeBar.setVisibility(taskBarFakeVisibility);
+        }
+        if (fakeBar.getAlpha() != taskBarFakeAlpha) {
+            fakeBar.setAlpha(taskBarFakeAlpha);
+        }
+        ViewGroup.LayoutParams lp = fakeBar.getLayoutParams();
+        if (lp != null && lp.height != taskBarFakeHeight) {
+            lp.height = taskBarFakeHeight;
+            fakeBar.setLayoutParams(lp);
+        }
+    }
+
+    /**
+     * WeChat's floating TaskBar/ActionBar only draws on top of the native
+     * 通讯录 / 发现 pages; it does not push the list down. Restore the missing
+     * top inset so the first rows do not sit under the status bar and title.
+     */
+    private void ensureNativeListTopInset() {
+        if (decor == null || actionBar == null) {
+            return;
+        }
+        if (actionBar.getVisibility() != View.VISIBLE || actionBar.getHeight() <= 0) {
+            return;
+        }
+        int tab = resolveTabSignal();
+        View list;
+        if (tab == 1) {
+            list = Ui.findByClassContains(decor, "WxRecyclerView");
+        } else if (tab == 2) {
+            list = Ui.findByClassContains(decor, "PullDownListView");
+        } else {
+            return;
+        }
+        if (list == null || !list.isShown() || list.getWidth() <= 0
+                || list.getHeight() <= 0) {
+            return;
+        }
+        int[] al = new int[2];
+        int[] ll = new int[2];
+        actionBar.getLocationOnScreen(al);
+        list.getLocationOnScreen(ll);
+        int statusHeight = Ui.statusBarHeight(decor);
+        // Some ROMs lay the ActionBar out at y=0 while the status strip is
+        // transparent; the native top inset is still status + ActionBar.
+        int barBottom = Math.max(al[1] + actionBar.getHeight(),
+                statusHeight + actionBar.getHeight());
+        // Keep the native list below the floating top bar even if WeChat
+        // re-applies its own padding while switching tabs. This must not depend
+        // on scroll position: a recycled page may come back scrolled.
+        int required = Math.max(0, barBottom - ll[1]);
+        if (list.getPaddingTop() < required) {
+            list.setPadding(list.getPaddingLeft(), required,
+                    list.getPaddingRight(), list.getPaddingBottom());
+            android.util.Log.i(TAG, "native inset " + list.getClass().getSimpleName()
+                    + " pt=" + required + " barBottom=" + barBottom);
         }
     }
 
@@ -1564,6 +2134,13 @@ final class HomeGlassHook {
             Object fake = getField(taskBar, "o");
             if (fake instanceof View) {
                 View fakeBar = (View) fake;
+                if (taskBarFakeHeight == Integer.MIN_VALUE) {
+                    taskBarFakeVisibility = fakeBar.getVisibility();
+                    taskBarFakeAlpha = fakeBar.getAlpha();
+                    ViewGroup.LayoutParams original = fakeBar.getLayoutParams();
+                    taskBarFakeHeight = original != null
+                            ? original.height : ViewGroup.LayoutParams.WRAP_CONTENT;
+                }
                 if (fakeBar.getVisibility() != View.GONE) {
                     fakeBar.setVisibility(View.GONE);
                 }
@@ -1672,6 +2249,51 @@ final class HomeGlassHook {
             }
         } catch (Throwable throwable) {
             Log.w(TAG, "status bar failed", throwable);
+        }
+    }
+
+    /**
+     * Contacts / Discover use the native WeChat chrome. Its status bar is
+     * opaque (the same surface as the native ActionBar), unlike the home tab's
+     * transparent strip. This is only applied when the strong/weak tab policy
+     * confirms a native tab.
+     */
+    private void applyNativeStatusBar() {
+        if (activity == null || decor == null) {
+            return;
+        }
+        try {
+            int color = Ui.isNight(activity) ? 0xFF191919 : 0xFFEDEDED;
+            android.graphics.drawable.Drawable background =
+                    actionBar != null ? actionBar.getBackground() : null;
+            if (background instanceof android.graphics.drawable.ColorDrawable) {
+                int candidate = ((android.graphics.drawable.ColorDrawable) background)
+                        .getColor();
+                if (android.graphics.Color.alpha(candidate) == 255) {
+                    color = candidate;
+                }
+            }
+            Window window = activity.getWindow();
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            window.setStatusBarColor(color);
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+                    controller.setSystemBarsAppearance(
+                            Ui.isNight(activity) ? 0 : mask, mask);
+                }
+            } else {
+                int flags = decor.getSystemUiVisibility();
+                if (Ui.isNight(activity)) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                } else {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                }
+                decor.setSystemUiVisibility(flags);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1860,6 +2482,42 @@ final class HomeGlassHook {
         }
     }
 
+    /** The toolbar group that holds the search and "+" buttons, found by shape. */
+    private View findActionButtonGroup(View root) {
+        if (isActionButtonGroup(root)) {
+            return root;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findActionButtonGroup(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** At least two direct children, the first two clickable and holding an image. */
+    private boolean isActionButtonGroup(View view) {
+        if (!(view instanceof ViewGroup)) {
+            return false;
+        }
+        ViewGroup group = (ViewGroup) view;
+        if (group.getChildCount() < 2) {
+            return false;
+        }
+        for (int i = 0; i < 2; i++) {
+            View child = group.getChildAt(i);
+            if (!child.isClickable() || child instanceof ImageView
+                    || !(findImage(child) instanceof ImageView)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private View findRightView() {
         View menu = Ui.findByClass(toolbar, "androidx.appcompat.widget.ActionMenuView");
         if (menu != null && menu.getWidth() > 0) {
@@ -1925,10 +2583,9 @@ final class HomeGlassHook {
         if (name.contains("ActionBarContainer")
                 || name.endsWith(".Toolbar")
                 || name.contains("ActionMenuView")) {
-            if (view.getVisibility() != View.GONE) {
-                view.setVisibility(View.GONE);
-            }
-            view.setAlpha(0f);
+            // Go through the stateful interceptor so a page-owned bar hidden
+            // here can be restored when switching to a native tab.
+            interceptNativeBar(view);
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
@@ -2013,10 +2670,13 @@ final class HomeGlassHook {
         if (drawable == null) {
             return null;
         }
-        drawable = drawable.mutate();
-        if (Build.VERSION.SDK_INT >= 21) {
-            drawable.setTint(night ? Color.WHITE : 0xFF1A1A1A);
-        }
+        // Copy before recolouring: the drawable is shared with WeChat's own
+        // (hidden) button. A colour filter wins over WeChat's icon tinting,
+        // which kept the search / + icons black on the dark theme.
+        Drawable.ConstantState state = drawable.getConstantState();
+        drawable = state != null ? state.newDrawable().mutate() : drawable.mutate();
+        drawable.setColorFilter(new android.graphics.PorterDuffColorFilter(
+                night ? Color.WHITE : 0xFF1A1A1A, android.graphics.PorterDuff.Mode.SRC_IN));
         return drawable;
     }
 
@@ -2125,7 +2785,7 @@ final class HomeGlassHook {
 
     /** Applies a live GUI change (native list / glass / wallpaper). */
     private void applyConfig() {
-        boolean nativeList = HookConfig.nativeList(activity);
+        boolean nativeList = HookConfig.nativeList(activity) || ConversationIndex.failed();
         boolean unified = HookConfig.unifiedList(activity);
         HomeConversationFilter.setUnified(unified);
         // A colour change replaces the M3 scheme; rebuild the page so every
@@ -2149,6 +2809,9 @@ final class HomeGlassHook {
         if (categoryPage != null && ConversationIndex.loaded()) {
             categoryPage.show(HomeConversationFilter.mode());
         }
+        if (pages != null) {
+            pages.show(bottomTab);
+        }
         // Visibility alone does not move the unified title capsule; recompute
         // the full top-bar geometry immediately after the setting changes.
         updateGeometry();
@@ -2170,6 +2833,15 @@ final class HomeGlassHook {
         if (bottomTab <= 0) {
             applyStatusBar(false);
             paintStatusStrip();
+            logStatusLayers("system");
+            return;
+        }
+        if (!HookConfig.nativeList(activity)) {
+            // Self-built MD pages extend behind the status bar. WeChat writes
+            // #EDEDED to the window on 通讯录/发现 after the tab switch; clear
+            // it here instead of letting it paint over the MD surface.
+            applyMdStatusBarTransparent(bottomTab);
+            logStatusLayers("system");
             return;
         }
         try {
@@ -2188,6 +2860,33 @@ final class HomeGlassHook {
                 flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             window.getDecorView().setSystemUiVisibility(scheme.dark ? 0 : flags);
+        } catch (Throwable ignored) {
+        }
+        logStatusLayers("system");
+    }
+
+    /**
+     * MD self-built pages (通讯录/发现/我) draw their own full-bleed surface.
+     * WeChat's HomeUI/MMActivityController writes #EDEDED to the window status
+     * bar shortly after those tabs appear; that colour is now visible above the
+     * MD page and looks like an opaque strip. Re-assert transparency only for
+     * the MD tabs, leaving native-list mode and the home tab untouched.
+     */
+    private void applyMdStatusBarTransparent(int tab) {
+        if (activity == null || tab <= 0 || embeddedChatActive
+                || HookConfig.nativeList(activity)) {
+            return;
+        }
+        try {
+            Window window = activity.getWindow();
+            int before = window.getStatusBarColor();
+            if (before == Color.TRANSPARENT) {
+                return;
+            }
+            logStatusLayers("md-statusbar-before 0x"
+                    + Integer.toHexString(before));
+            applyStatusBar(false);
+            logStatusLayers("md-statusbar-after");
         } catch (Throwable ignored) {
         }
     }
@@ -2211,19 +2910,17 @@ final class HomeGlassHook {
         if (embeddedChatActive) {
             return;
         }
-        int tab = bottomTab;
-        if (pagerView != null) {
-            try {
-                tab = (Integer) de.robv.android.xposed.XposedHelpers
-                        .callMethod(pagerView, "getCurrentItem");
-            } catch (Throwable ignored) {
-            }
-        }
+        refreshPagerReference();
+        int tab = resolveTabSignal();
         bottomTab = tab;
         suppressTaskBarHeader();
+        if (allowNativeBars()) {
+            applyNativeStatusBar();
+            ensureNativeListTopInset();
+        }
         int mode;
         if (tab >= 0) {
-            // 0 = Weixin, 1 = Discover, 2 = Contacts, 3 = Me. Only the Weixin
+            // 0 = Weixin, 1 = Contacts, 2 = Discover, 3 = Me. Only the Weixin
             // page keeps a floating bar.
             mode = tab == 0 ? 0 : 1;
         } else {
@@ -2247,22 +2944,21 @@ final class HomeGlassHook {
         if (pages != null) {
             pages.show(tab);
         }
-        // Status bar: transparent on the home tab only; the guard also rewrites
-        // WeChat's own repaint calls (HomeUI.x / ka.W0) so the strip cannot snap
-        // back to #EDEDED.
-        
+        // Status bar: transparent on the home tab and on the MD self-built
+        // pages. The guard also rewrites WeChat's own repaint calls (HomeUI.z /
+        // pa.W0) so the strip cannot snap back to #EDEDED.
         if (tab <= 0) {
             applyStatusBar(false);
             // MainUI keeps a status-bar-height mask at the page top; clearing
             // its fill is what actually makes the bar read as transparent.
             paintStatusStrip();
         }
+        applyMdStatusBarTransparent(tab);
         if (actionBar != null) {
-            actionBar.setVisibility(View.GONE);
-            actionBar.setAlpha(0f);
+            interceptNativeBar(actionBar);
         }
-        if (toolbar != null) {
-            toolbar.setVisibility(View.GONE);
+        if (toolbar != null && toolbar != actionBar) {
+            interceptNativeBar(toolbar);
         }
         suppressNativeBars(decor);
         if (tab >= 1 && decor != null) {
@@ -2281,7 +2977,7 @@ final class HomeGlassHook {
         }
         boolean full = mode == 0;
         boolean unified = HookConfig.unifiedList(activity);
-        boolean nativeList = HookConfig.nativeList(activity);
+        boolean nativeList = HookConfig.nativeList(activity) || ConversationIndex.failed();
         // Native 8.0.81 uses a RecyclerView adapter with its own filtered data
         // source; keep the switcher visible when that adapter is attached.
         boolean groupingAvailable = HomeConversationFilter.active()
@@ -2334,6 +3030,7 @@ final class HomeGlassHook {
             list.setPadding(list.getPaddingLeft(), listTopInset(),
                     list.getPaddingRight(), listBaseBottom);
         }
+        logStatusLayers("tab " + tab);
     }
 
     /**
@@ -2687,8 +3384,8 @@ final class HomeGlassHook {
                 },
                 new HomeCategoryPage.LongPress() {
                     @Override
-                    public boolean open(String username) {
-                        return openNativeConversationMenu(username);
+                    public boolean open(String username, View row) {
+                        return openNativeConversationMenu(username, row);
                     }
                 });
         parent.addView(categoryPage, index + 1,
@@ -2847,6 +3544,30 @@ final class HomeGlassHook {
                 + " note=" + nativeNoteText);
         if (categoryPage != null) {
             categoryPage.setHeaderTexts(nativeDeviceText, nativeNoteText);
+        }
+    }
+
+    /** LauncherUI can replace its pager during a native tab rebuild. */
+    private void refreshPagerReference() {
+        if (decor == null) {
+            return;
+        }
+        if (pagerView != null && pagerView.isAttachedToWindow()) {
+            return;
+        }
+        View current = findViewPager(decor);
+        if (current == null || current == pagerView) {
+            return;
+        }
+        View old = pagerView;
+        pagerView = current;
+        if (pages != null) {
+            pages.setPager(current);
+        }
+        if (HookConfig.debugModeEnabled(activity)) {
+            android.util.Log.i(TAG, "MD pager rebind old="
+                    + Integer.toHexString(System.identityHashCode(old))
+                    + " new=" + Integer.toHexString(System.identityHashCode(current)));
         }
     }
 
@@ -3026,63 +3747,12 @@ final class HomeGlassHook {
     }
 
     /**
-     * Long-press on our own row forwards to WeChat's conversation menu: fill the
-     * native position for that username, then call the list's own long-click
-     * listener. No database writes by us.
+     * Long-press on our own row forwards to WeChat's conversation menu. The
+     * dispatcher handles both the old ListView and the 8.0.81 RecyclerView.
      */
-    private boolean openNativeConversationMenu(String username) {
-        try {
-            if (!(homeListView instanceof android.widget.AbsListView)) {
-                return false;
-            }
-            android.widget.AbsListView list = homeListView;
-            android.widget.ListAdapter adapter = list.getAdapter();
-            if (adapter == null) {
-                return false;
-            }
-            int position = -1;
-            for (int i = 0; i < adapter.getCount(); i++) {
-                if (username.equals(HomeConversationFilter.talkerOf(adapter, i))) {
-                    position = i;
-                    break;
-                }
-            }
-            if (position < 0) {
-                Log.i(TAG, "no native row for " + username);
-                return false;
-            }
-            View row = list.getChildAt(position - list.getFirstVisiblePosition());
-            if (row == null) {
-                list.setSelection(position);
-                row = list.getChildAt(position - list.getFirstVisiblePosition());
-            }
-            Object listener = readObjectField(list, "mOnItemLongClickListener");
-            if (listener instanceof android.widget.AdapterView.OnItemLongClickListener) {
-                return ((android.widget.AdapterView.OnItemLongClickListener) listener)
-                        .onItemLongClick(list, row, position, adapter.getItemId(position));
-            }
-            Log.i(TAG, "no native long-click listener");
-            return false;
-        } catch (Throwable throwable) {
-            Log.w(TAG, "native menu failed", throwable);
-            return false;
-        }
-    }
-
-    private static Object readObjectField(Object target, String name) {
-        Class<?> type = target.getClass();
-        while (type != null) {
-            try {
-                java.lang.reflect.Field field = type.getDeclaredField(name);
-                field.setAccessible(true);
-                return field.get(target);
-            } catch (NoSuchFieldException ignored) {
-                type = type.getSuperclass();
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-        return null;
+    private boolean openNativeConversationMenu(String username, View row) {
+        return NativeConversationMenu.open(homeListView, homeListAnchor,
+                username, row);
     }
     private void openChat(String username) {        try {
             android.content.Intent intent = new android.content.Intent();
@@ -3432,6 +4102,17 @@ final class HomeGlassHook {
         if (!installed && renderer == null) {
             return;
         }
+        // State isolation: 通讯录 / 发现 in native mode are WeChat's own pages.
+        // Home-only padding, title and list mutations must not leak into them.
+        if (allowNativeBars()) {
+            if (actionBar != null) {
+                interceptNativeBar(actionBar);
+            }
+            if (toolbar != null && toolbar != actionBar) {
+                interceptNativeBar(toolbar);
+            }
+            return;
+        }
         suppressTaskBarHeader();
         forceContentBehindTop();
         View contentRoot = decor.findViewById(android.R.id.content);
@@ -3472,8 +4153,12 @@ final class HomeGlassHook {
         // islands only have to clear the status bar. The old formula subtracted
         // the ActionBar's screen y — that view is GONE and WeChat can lay it
         // out at the bottom, which dragged the whole bar off-screen.
-        int top = Math.max(Ui.dp(activity, 4f), status + Ui.dp(activity, 4f));
-        top = Math.min(top, Math.max(0, height - chipHeight - Ui.dp(activity, 2f)));
+        int minTop = Math.max(Ui.dp(activity, 4f), status + Ui.dp(activity, 4f));
+        int heightTop = Math.max(0, height - chipHeight - Ui.dp(activity, 2f));
+        // Never let a short stale ActionBar height pull the home chips above
+        // the status bar. 通讯录/发现 can leave the native ActionBar at a
+        // smaller height than the home bar expects.
+        int top = heightTop >= minTop ? Math.min(minTop, heightTop) : minTop;
 
         // Some ROMs (Flyme) start the window below the status bar, so an overlay
         // added at decor 0 would sit a whole status-bar height too low once the

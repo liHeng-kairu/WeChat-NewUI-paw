@@ -44,6 +44,9 @@ final class ConversationIndex {
     private static final List<Entry> GROUPS = new ArrayList<>();
     private static final List<Entry> SYSTEM = new ArrayList<>();
     private static volatile boolean loaded;
+    private static volatile boolean failed;
+    /** WeChat DB rawQuery(String, String[]) -> Cursor; its name changes per build. */
+    private static volatile java.lang.reflect.Method rawQueryMethod;
     private static volatile int version;
     /** Conversation storage handle, cached so refresh() re-queries without re-resolving. */
     private static Object conversationDb;
@@ -57,6 +60,15 @@ final class ConversationIndex {
     private static volatile String selfUsername = "";
 
     private ConversationIndex() {
+    }
+
+    /**
+     * True once {@link #load} has given up (for example on a WeChat build whose
+     * obfuscated names are not known yet). The home page then keeps WeChat's
+     * own list on screen instead of an empty custom list.
+     */
+    static boolean failed() {
+        return failed;
     }
 
     static boolean loaded() {
@@ -129,14 +141,22 @@ final class ConversationIndex {
         try {
             Object[] handles;
             try {
+                // 8.0.81 moved the storage entry to o61.i9 and its DB wrapper
+                // to a (String, String[]) -> Cursor method.
                 handles = resolveStorage(cl, "o61.i9");
                 modernStorage = true;
             } catch (Throwable modernMissing) {
-                // Keep the 8.0.79 entry point for older WeChat builds. The
-                // class name alone is not proof: obfuscated names get reused,
-                // so require r()/s() and the database field to resolve.
-                handles = resolveStorage(cl, "l51.i9");
-                modernStorage = false;
+                try {
+                    // 8.0.80 renamed the same entry to w41.i9.
+                    handles = resolveStorage(cl, "w41.i9");
+                    modernStorage = false;
+                } catch (Throwable v80Missing) {
+                    // 8.0.79 entry point. The class name alone is not proof:
+                    // obfuscated names get reused, so require b(), r()/s() and
+                    // the database field to resolve.
+                    handles = resolveStorage(cl, "l51.i9");
+                    modernStorage = false;
+                }
             }
             Object contactDb = handles[0];
             conversationDb = handles[1];
@@ -166,6 +186,8 @@ final class ConversationIndex {
                             + " and (username like '%@chatroom'"
                             + " or username like '%@im.chatroom')");
 
+            // Build the complete index before exposing it. A failed query must
+            // not turn into a successful empty index; retry can rebuild later.
             FRIENDS.clear();
             GROUPS.clear();
             SYSTEM.clear();
@@ -227,6 +249,7 @@ final class ConversationIndex {
             dedupe(GROUPS);
             dedupe(SYSTEM);
             version++;
+            failed = false;
             loaded = true;
             android.util.Log.i("WeChatGlass", "HL index friends=" + FRIENDS.size()
                     + " (with conv=" + countWithConversation(FRIENDS) + ")"
@@ -262,8 +285,53 @@ final class ConversationIndex {
                         + " name=" + e.display + " conv=" + e.hasConversation);
             }
         } catch (Throwable throwable) {
+            failed = true;
             android.util.Log.e("WeChatGlass", "HL index failed", throwable);
         }
+    }
+
+    /**
+     * Runs a read-only query on WeChat's DB wrapper. The method is found by its
+     * shape (String, String[]) -> Cursor, not by name: WeChat 8.0.80 renamed it
+     * from A to B (8.0.81 uses C) and reused A for another overload.
+     */
+    private static Cursor rawQuery(Object db, String sql) throws Exception {
+        java.lang.reflect.Method m = rawQueryMethod;
+        if (m == null || !m.getDeclaringClass().isInstance(db)) {
+            m = null;
+            // Prefer the DB interface WeChat's storages hold: it declares one
+            // method of this shape, while the implementation may have more.
+            for (Class<?> c = db.getClass(); c != null && m == null; c = c.getSuperclass()) {
+                for (Class<?> i : c.getInterfaces()) {
+                    m = findRawQuery(i.getMethods());
+                    if (m != null) {
+                        break;
+                    }
+                }
+            }
+            if (m == null) {
+                m = findRawQuery(db.getClass().getMethods());
+            }
+            if (m == null) {
+                throw new NoSuchMethodException("rawQuery(String, String[]) on "
+                        + db.getClass().getName());
+            }
+            m.setAccessible(true);
+            rawQueryMethod = m;
+        }
+        return (Cursor) m.invoke(db, sql, modernStorage ? new String[0] : null);
+    }
+
+    private static java.lang.reflect.Method findRawQuery(java.lang.reflect.Method[] methods) {
+        for (java.lang.reflect.Method m : methods) {
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 2 && p[0] == String.class && p[1] == String[].class
+                    && Cursor.class.isAssignableFrom(m.getReturnType())
+                    && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
+                return m;
+            }
+        }
+        return null;
     }
 
     private static int countPinned(List<Entry> list) {
@@ -311,16 +379,6 @@ final class ConversationIndex {
         return new Object[]{contactDb, conversationDb};
     }
 
-    /** Runs a read-only raw SQL query across old and new WeChat storage APIs. */
-    private static Cursor rawQuery(Object db, String sql) throws Throwable {
-        if (modernStorage) {
-            return (Cursor) de.robv.android.xposed.XposedHelpers
-                    .callMethod(db, "C", sql, new String[0]);
-        }
-        return (Cursor) de.robv.android.xposed.XposedHelpers
-                .callMethod(db, "A", sql, null);
-    }
-
     private static void logCount(Object db, String label, String sql) {
         Cursor cursor = null;
         try {
@@ -347,6 +405,9 @@ final class ConversationIndex {
             cursor = rawQuery(db, sql);
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
+                if (userCol < 0) {
+                    throw new IllegalStateException("rcontact has no username column");
+                }
                 int nickCol = cursor.getColumnIndex("nickname");
                 int remarkCol = cursor.getColumnIndex("conRemark");
                 int pyCol = cursor.getColumnIndex("pyInitial");
@@ -373,6 +434,7 @@ final class ConversationIndex {
             }
         } catch (Throwable throwable) {
             android.util.Log.e("WeChatGlass", "HL query failed: " + sql, throwable);
+            throw new IllegalStateException("rcontact query failed", throwable);
         } finally {
             if (cursor != null) {
                 try {
@@ -394,6 +456,9 @@ final class ConversationIndex {
                             + " order by flag desc, conversationTime desc");
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
+                if (userCol < 0) {
+                    throw new IllegalStateException("rconversation has no username column");
+                }
                 int digestCol = cursor.getColumnIndex("digest");
                 int contentCol = cursor.getColumnIndex("content");
                 int typeCol = cursor.getColumnIndex("msgType");
@@ -429,6 +494,7 @@ final class ConversationIndex {
             }
         } catch (Throwable throwable) {
             android.util.Log.e("WeChatGlass", "HL conv query failed", throwable);
+            throw new IllegalStateException("rconversation query failed", throwable);
         } finally {
             if (cursor != null) {
                 try {
@@ -444,8 +510,7 @@ final class ConversationIndex {
         Map<String, String> out = new HashMap<>();
         Cursor cursor = null;
         try {
-            cursor = rawQuery(db,
-                    "select username, nickname, conRemark from rcontact");
+            cursor = rawQuery(db, "select username, nickname, conRemark from rcontact");
             if (cursor != null) {
                 int userCol = cursor.getColumnIndex("username");
                 int nickCol = cursor.getColumnIndex("nickname");
@@ -638,8 +703,7 @@ final class ConversationIndex {
     private static String querySelfUsername(Object db) {
         Cursor cursor = null;
         try {
-            cursor = rawQuery(db,
-                    "select value from userinfo where id=2 and type=3 limit 1");
+            cursor = rawQuery(db, "select value from userinfo where id=2 and type=3 limit 1");
             if (cursor != null && cursor.moveToFirst()) {
                 String value = cursor.getString(0);
                 return value == null ? "" : value;

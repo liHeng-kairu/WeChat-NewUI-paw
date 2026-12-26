@@ -380,7 +380,13 @@ public class HookEntry implements IXposedHookLoadPackage {
      */
     private static void hookHomeAdapterSetter(ClassLoader cl) {
         try {
-            XposedHelpers.findAndHookMethod("iq5.a1", cl, "Z",
+            String[] adapter = WxNames.homeAdapter(cl);
+            if (adapter == null) {
+                XposedBridge.log(TAG + " home filter skipped: no known home adapter"
+                        + " for this WeChat build");
+                return;
+            }
+            XposedHelpers.findAndHookMethod(adapter[0], cl, adapter[1],
                     android.widget.ListView.class, new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
@@ -394,7 +400,7 @@ public class HookEntry implements IXposedHookLoadPackage {
                             }
                         }
                     });
-            XposedBridge.log(TAG + " home filter hooked: iq5.a1.Z");
+            XposedBridge.log(TAG + " home filter hooked: " + adapter[0] + "." + adapter[1]);
         } catch (Throwable throwable) {
             XposedBridge.log(TAG + " home filter Z skipped: " + throwable);
         }
@@ -653,7 +659,7 @@ private static void hookHomeBottomTab(ClassLoader cl) {
     private static long lastBarReviveLog;
 
     /** Diagnostic: prints who is re-showing the native top bar. */
-    private static void logBarRevive() {
+    private static void logBarRevive(View view) {
         long now = android.os.SystemClock.uptimeMillis();
         if (now - lastBarReviveLog < 1500L) {
             return;
@@ -661,6 +667,7 @@ private static void hookHomeBottomTab(ClassLoader cl) {
         lastBarReviveLog = now;
         android.util.Log.i("WeChatGlassBar",
                 "ActionBarContainer -> VISIBLE", new Throwable("bar-revive"));
+        HomeGlassHook.logBarReviveState(view);
     }
 
     private static void hookExactBarVisibility(final ClassLoader cl) {
@@ -674,8 +681,9 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                     }
                     View view = (View) param.thisObject;
                     if (isLauncherContext(view.getContext())
-                            && !HomeGlassHook.isEmbeddedChatActive(view.getContext())) {
-                        logBarRevive();
+                            && !HomeGlassHook.isEmbeddedChatActive(view.getContext())
+                            && !HomeGlassHook.isNativeBarAllowed(view.getContext())) {
+                        logBarRevive(view);
                         param.args[0] = View.GONE;
                     }
                 } catch (Throwable ignored) {
@@ -696,6 +704,8 @@ private static void hookHomeBottomTab(ClassLoader cl) {
                                         && param.thisObject instanceof View
                                         && isLauncherContext(((View) param.thisObject).getContext())
                                         && !HomeGlassHook.isEmbeddedChatActive(
+                                                ((View) param.thisObject).getContext())
+                                        && !HomeGlassHook.isNativeBarAllowed(
                                                 ((View) param.thisObject).getContext())) {
                                     param.args[0] = 0f;
                                 }
